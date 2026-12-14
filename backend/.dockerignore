@@ -1,0 +1,15 @@
+$path = "backend\.dockerignore"
+
+$content = @'
+.git
+.vscode
+.idea
+*.log
+tmp
+'@
+
+[System.IO.File]::WriteAllText(
+    (Join-Path (Get-Location) $path),
+    $content,
+    (New-Object System.Text.UTF8Encoding($false))
+)

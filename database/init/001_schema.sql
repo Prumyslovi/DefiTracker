@@ -1,0 +1,485 @@
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+\getenv app_password APP_DB_PASSWORD
+
+CREATE ROLE defitracker_app
+    LOGIN
+    PASSWORD :'app_password';
+
+GRANT CONNECT ON DATABASE defitracker TO defitracker_app;
+GRANT USAGE ON SCHEMA public TO defitracker_app;
+
+-- Enumerations
+CREATE TYPE user_role AS ENUM ('admin', 'user');
+
+CREATE TYPE task_type AS ENUM ('standard', 'regular');
+
+CREATE TYPE task_status AS ENUM (
+    'planned',
+    'in_progress',
+    'reassessment',
+    'testing',
+    'successful',
+    'not_relevant'
+);
+
+CREATE TYPE task_priority AS ENUM (
+    'low',
+    'normal',
+    'high',
+    'critical'
+);
+
+CREATE TYPE regular_series_status AS ENUM (
+    'active',
+    'paused',
+    'stopped'
+);
+
+CREATE TYPE continuation_decision AS ENUM (
+    'pending',
+    'continued',
+    'skipped'
+);
+
+CREATE TYPE notification_type AS ENUM (
+    'deadline_approaching',
+    'deadline_overdue',
+    'task_assigned',
+    'task_status_changed',
+    'regular_task_ready',
+    'regular_continuation'
+);
+
+-- Users
+CREATE TABLE users (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    email VARCHAR(255) NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+
+    first_name VARCHAR(100) NOT NULL,
+    last_name VARCHAR(100) NOT NULL,
+    avatar_path TEXT,
+
+    role user_role NOT NULL DEFAULT 'user',
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_users_name
+    ON users(last_name, first_name);
+
+-- Authentication sessions
+CREATE TABLE user_sessions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+
+    refresh_token_hash TEXT NOT NULL UNIQUE,
+    token_family_id UUID NOT NULL DEFAULT gen_random_uuid(),
+
+    device_name VARCHAR(255),
+    ip_address INET,
+
+    expires_at TIMESTAMPTZ NOT NULL,
+    revoked_at TIMESTAMPTZ,
+    last_used_at TIMESTAMPTZ,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_user_sessions_user
+    ON user_sessions(user_id);
+
+CREATE INDEX idx_user_sessions_family
+    ON user_sessions(token_family_id);
+
+-- Authentication audit
+CREATE TABLE auth_events (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    user_id UUID REFERENCES users(id) ON DELETE RESTRICT,
+    email VARCHAR(255),
+    ip_address INET,
+
+    event_type VARCHAR(50) NOT NULL,
+    success BOOLEAN NOT NULL,
+    details JSONB NOT NULL DEFAULT '{}'::JSONB,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_auth_events_user
+    ON auth_events(user_id, created_at DESC);
+
+-- User preferences
+CREATE TABLE user_preferences (
+    user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE RESTRICT,
+
+    theme VARCHAR(10) NOT NULL DEFAULT 'system'
+        CHECK (theme IN ('light', 'dark', 'system')),
+
+    settings JSONB NOT NULL DEFAULT '{}'::JSONB,
+    saved_filters JSONB NOT NULL DEFAULT '{}'::JSONB,
+
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Tasks
+CREATE TABLE tasks (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    title VARCHAR(255) NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+
+    type task_type NOT NULL DEFAULT 'standard',
+    status task_status NOT NULL DEFAULT 'planned',
+    priority task_priority NOT NULL DEFAULT 'normal',
+
+    created_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+
+    archived_at TIMESTAMPTZ,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_tasks_status
+    ON tasks(status);
+
+CREATE INDEX idx_tasks_type
+    ON tasks(type);
+
+CREATE INDEX idx_tasks_priority
+    ON tasks(priority);
+
+CREATE INDEX idx_tasks_created_by
+    ON tasks(created_by);
+
+CREATE INDEX idx_tasks_created_at
+    ON tasks(created_at DESC);
+
+CREATE INDEX idx_tasks_search
+    ON tasks USING GIN (
+        to_tsvector('russian', title || ' ' || description)
+    );
+
+-- Task assignees
+CREATE TABLE task_assignees (
+    task_id UUID NOT NULL REFERENCES tasks(id) ON DELETE RESTRICT,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+
+    assigned_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    assigned_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    PRIMARY KEY (task_id, user_id)
+);
+
+CREATE INDEX idx_task_assignees_user
+    ON task_assignees(user_id);
+
+-- Task execution cycles
+CREATE TABLE task_cycles (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    task_id UUID NOT NULL REFERENCES tasks(id) ON DELETE RESTRICT,
+
+    cycle_number INTEGER NOT NULL CHECK (cycle_number > 0),
+
+    planned_start_date DATE,
+    planned_due_date DATE,
+
+    started_at TIMESTAMPTZ,
+    completed_at TIMESTAMPTZ,
+
+    rework_reason TEXT,
+
+    is_current BOOLEAN NOT NULL DEFAULT TRUE,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    UNIQUE (task_id, cycle_number),
+
+    CHECK (
+        planned_due_date IS NULL
+        OR planned_start_date IS NULL
+        OR planned_due_date >= planned_start_date
+    ),
+
+    CHECK (
+        cycle_number = 1
+        OR NULLIF(TRIM(rework_reason), '') IS NOT NULL
+    )
+);
+
+CREATE UNIQUE INDEX idx_task_cycles_current
+    ON task_cycles(task_id)
+    WHERE is_current = TRUE;
+
+CREATE INDEX idx_task_cycles_due_date
+    ON task_cycles(planned_due_date);
+
+-- Complete task versions
+CREATE TABLE task_versions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    task_id UUID NOT NULL REFERENCES tasks(id) ON DELETE RESTRICT,
+    version_number INTEGER NOT NULL,
+
+    snapshot JSONB NOT NULL,
+
+    changed_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    UNIQUE (task_id, version_number)
+);
+
+CREATE INDEX idx_task_versions_task
+    ON task_versions(task_id, changed_at DESC);
+
+-- Task event history
+CREATE TABLE task_events (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    task_id UUID NOT NULL REFERENCES tasks(id) ON DELETE RESTRICT,
+    cycle_id UUID REFERENCES task_cycles(id) ON DELETE RESTRICT,
+
+    actor_id UUID REFERENCES users(id) ON DELETE RESTRICT,
+
+    event_type VARCHAR(80) NOT NULL,
+    old_value JSONB,
+    new_value JSONB,
+    reason TEXT,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_task_events_task
+    ON task_events(task_id, created_at DESC);
+
+CREATE INDEX idx_task_events_actor
+    ON task_events(actor_id, created_at DESC);
+
+-- Status transitions
+CREATE TABLE task_status_history (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    task_id UUID NOT NULL REFERENCES tasks(id) ON DELETE RESTRICT,
+    cycle_id UUID REFERENCES task_cycles(id) ON DELETE RESTRICT,
+
+    previous_status task_status,
+    new_status task_status NOT NULL,
+
+    changed_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    reason TEXT,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    CHECK (
+        new_status <> 'not_relevant'
+        OR NULLIF(TRIM(reason), '') IS NOT NULL
+    )
+);
+
+CREATE INDEX idx_task_status_history_task
+    ON task_status_history(task_id, created_at DESC);
+
+-- Task comments and notes
+CREATE TABLE task_comments (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    task_id UUID NOT NULL REFERENCES tasks(id) ON DELETE RESTRICT,
+    author_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+
+    content TEXT NOT NULL,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_task_comments_task
+    ON task_comments(task_id, created_at);
+
+-- Comment edit history
+CREATE TABLE task_comment_versions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    comment_id UUID NOT NULL REFERENCES task_comments(id) ON DELETE RESTRICT,
+    previous_content TEXT NOT NULL,
+
+    changed_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_comment_versions_comment
+    ON task_comment_versions(comment_id, changed_at DESC);
+
+-- Regular task templates / series
+CREATE TABLE regular_series (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    title VARCHAR(255) NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+
+    responsible_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+
+    interval_value INTEGER NOT NULL CHECK (interval_value > 0),
+    interval_unit VARCHAR(20) NOT NULL
+        CHECK (interval_unit IN ('day', 'week', 'month', 'year')),
+
+    next_due_date DATE NOT NULL,
+
+    status regular_series_status NOT NULL DEFAULT 'active',
+
+    created_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_regular_series_responsible
+    ON regular_series(responsible_id);
+
+CREATE INDEX idx_regular_series_status
+    ON regular_series(status);
+
+CREATE INDEX idx_regular_series_due_date
+    ON regular_series(next_due_date);
+
+-- Regular series assignees
+CREATE TABLE regular_series_assignees (
+    series_id UUID NOT NULL REFERENCES regular_series(id) ON DELETE RESTRICT,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+
+    PRIMARY KEY (series_id, user_id)
+);
+
+-- Regular series versions
+CREATE TABLE regular_series_versions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    series_id UUID NOT NULL REFERENCES regular_series(id) ON DELETE RESTRICT,
+    version_number INTEGER NOT NULL,
+
+    snapshot JSONB NOT NULL,
+
+    changed_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    UNIQUE (series_id, version_number)
+);
+
+CREATE INDEX idx_regular_series_versions
+    ON regular_series_versions(series_id, changed_at DESC);
+
+-- Regular series event history
+CREATE TABLE regular_series_events (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    series_id UUID NOT NULL REFERENCES regular_series(id) ON DELETE RESTRICT,
+    actor_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+
+    event_type VARCHAR(80) NOT NULL,
+    old_value JSONB,
+    new_value JSONB,
+    reason TEXT,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_regular_series_events
+    ON regular_series_events(series_id, created_at DESC);
+
+-- Regular task occurrences
+CREATE TABLE regular_occurrences (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    series_id UUID NOT NULL REFERENCES regular_series(id) ON DELETE RESTRICT,
+    task_id UUID NOT NULL UNIQUE REFERENCES tasks(id) ON DELETE RESTRICT,
+
+    previous_occurrence_id UUID
+        REFERENCES regular_occurrences(id) ON DELETE RESTRICT,
+
+    period_number INTEGER NOT NULL CHECK (period_number > 0),
+
+    period_start DATE NOT NULL,
+    period_due DATE NOT NULL,
+
+    continuation continuation_decision NOT NULL DEFAULT 'pending',
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    UNIQUE (series_id, period_number),
+
+    CHECK (period_due >= period_start)
+);
+
+CREATE INDEX idx_regular_occurrences_series
+    ON regular_occurrences(series_id, period_number);
+
+-- Tags
+CREATE TABLE tags (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    name VARCHAR(100) NOT NULL UNIQUE,
+    color VARCHAR(20),
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE task_tags (
+    task_id UUID NOT NULL REFERENCES tasks(id) ON DELETE RESTRICT,
+    tag_id UUID NOT NULL REFERENCES tags(id) ON DELETE RESTRICT,
+
+    PRIMARY KEY (task_id, tag_id)
+);
+
+-- In-app notifications
+CREATE TABLE notifications (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    task_id UUID REFERENCES tasks(id) ON DELETE RESTRICT,
+
+    type notification_type NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    message TEXT NOT NULL DEFAULT '',
+
+    is_read BOOLEAN NOT NULL DEFAULT FALSE,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    read_at TIMESTAMPTZ
+);
+
+CREATE INDEX idx_notifications_user_unread
+    ON notifications(user_id, created_at DESC)
+    WHERE is_read = FALSE;
+
+-- Application permissions
+GRANT SELECT, INSERT, UPDATE
+    ON ALL TABLES IN SCHEMA public
+    TO defitracker_app;
+
+REVOKE DELETE
+    ON ALL TABLES IN SCHEMA public
+    FROM defitracker_app;
+
+-- History records are immutable
+REVOKE UPDATE
+    ON task_versions,
+       task_events,
+       task_status_history,
+       task_comment_versions,
+       regular_series_versions,
+       regular_series_events,
+       auth_events
+    FROM defitracker_app;
+
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+    GRANT SELECT, INSERT, UPDATE
+    ON TABLES TO defitracker_app;
+
+COMMIT;

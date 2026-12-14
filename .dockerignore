@@ -1,0 +1,10 @@
+# Keep local configuration, credentials, and generated files out of the build context.
+.env
+.env.*
+!.env.example
+.git
+.gitignore
+**/node_modules
+**/dist
+**/build
+*.log

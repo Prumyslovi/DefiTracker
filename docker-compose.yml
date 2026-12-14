@@ -1,0 +1,60 @@
+
+services:
+  postgres:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: defitracker-postgres:local
+    container_name: defitracker-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: defitracker
+      POSTGRES_USER: defitracker_admin
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD in .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - defitracker_postgres_data:/var/lib/postgresql/data
+    networks:
+      - defitracker-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U defitracker_admin -d defitracker"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    container_name: defitracker-backend
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      ACCESS_TOKEN_TTL: ${ACCESS_TOKEN_TTL:-10m}
+      REFRESH_TOKEN_TTL: ${REFRESH_TOKEN_TTL:-168h}
+      HTTP_ADDR: ":8080"
+      GIN_MODE: "release"
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: defitracker
+      DB_USER: defitracker_app
+      DB_PASSWORD: ${APP_DB_PASSWORD}
+      DB_SSLMODE: disable
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - defitracker-network
+
+volumes:
+  defitracker_postgres_data:
+    name: defitracker_postgres_data
+
+networks:
+  defitracker-network:
+    name: defitracker-network
+    driver: bridge
