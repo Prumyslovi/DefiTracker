@@ -1,4 +1,4 @@
-﻿package http
+package http
 
 import (
 	"errors"
@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	authapp "defitracker/internal/application/auth"
+	"defitracker/internal/infrastructure/security"
 )
 
 type AuthHandler struct {
@@ -43,16 +44,28 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	)
 
 	if err != nil {
-		if errors.Is(err, authapp.ErrInvalidCredentials) {
+		switch {
+		case errors.Is(err, authapp.ErrInvalidCredentials):
 			c.JSON(http.StatusUnauthorized, gin.H{
 				"error": "invalid email or password",
 			})
-			return
+
+		case errors.Is(err, authapp.ErrLoginRateLimited):
+			c.JSON(http.StatusTooManyRequests, gin.H{
+				"error": "too many login attempts",
+			})
+
+		case errors.Is(err, security.ErrPasswordVerificationBusy):
+			c.JSON(http.StatusServiceUnavailable, gin.H{
+				"error": "authentication temporarily unavailable",
+			})
+
+		default:
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"error": "authentication failed",
+			})
 		}
 
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"error": "authentication failed",
-		})
 		return
 	}
 

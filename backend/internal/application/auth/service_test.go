@@ -4,15 +4,28 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"defitracker/internal/domain"
 )
 
 type mockUserRepository struct {
-	user        *domain.User
-	findErr     error
-	authEvents  int
-	lastSuccess bool
+	user                *domain.User
+	findErr             error
+	authEvents          int
+	lastSuccess         bool
+	failedEmailAttempts int
+	failedIPAttempts    int
+}
+
+func (m *mockUserRepository) CountRecentFailedAuthEvents(
+	ctx context.Context,
+	email string,
+	ipAddress string,
+	emailSince time.Time,
+	ipSince time.Time,
+) (int, int, error) {
+	return m.failedEmailAttempts, m.failedIPAttempts, nil
 }
 
 func (m *mockUserRepository) FindByEmail(
@@ -261,5 +274,37 @@ func TestLoginTokenGenerationFailure(t *testing.T) {
 
 	if repository.authEvents != 0 {
 		t.Fatal("successful login event should not be recorded")
+	}
+}
+
+func TestLoginRateLimit(t *testing.T) {
+	repository := &mockUserRepository{
+		failedEmailAttempts: 5,
+	}
+
+	passwordChecked := false
+
+	service := NewService(
+		repository,
+		&mockTokenIssuer{token: "test-token"},
+		func(password, hash string) (bool, error) {
+			passwordChecked = true
+			return true, nil
+		},
+	)
+
+	_, err := service.Login(
+		context.Background(),
+		"user@example.com",
+		"correct-password",
+		"127.0.0.1",
+	)
+
+	if !errors.Is(err, ErrLoginRateLimited) {
+		t.Fatalf("expected ErrLoginRateLimited, got %v", err)
+	}
+
+	if passwordChecked {
+		t.Fatal("password verification should not run when rate limited")
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -114,6 +115,58 @@ func (r *UserRepository) FindByID(
 	}
 
 	return user, nil
+}
+
+func (r *UserRepository) CountRecentFailedAuthEvents(
+	ctx context.Context,
+	email string,
+	ipAddress string,
+	emailSince time.Time,
+	ipSince time.Time,
+) (int, int, error) {
+	const query = `
+		SELECT
+			COUNT(*) FILTER (
+				WHERE lower(email) = lower($1)
+				AND created_at >= $3
+			),
+			COUNT(*) FILTER (
+				WHERE ip_address = NULLIF($2, '')::inet
+				AND created_at >= $4
+			)
+		FROM auth_events
+		WHERE success = FALSE
+			AND event_type = 'login'
+			AND (
+				(
+					lower(email) = lower($1)
+					AND created_at >= $3
+				)
+				OR
+				(
+					ip_address = NULLIF($2, '')::inet
+					AND created_at >= $4
+				)
+			)
+	`
+
+	var emailAttempts int
+	var ipAttempts int
+
+	err := r.pool.QueryRow(
+		ctx,
+		query,
+		email,
+		ipAddress,
+		emailSince,
+		ipSince,
+	).Scan(&emailAttempts, &ipAttempts)
+
+	if err != nil {
+		return 0, 0, fmt.Errorf("count failed auth events: %w", err)
+	}
+
+	return emailAttempts, ipAttempts, nil
 }
 
 func (r *UserRepository) CreateAuthEvent(

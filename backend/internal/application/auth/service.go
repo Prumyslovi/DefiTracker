@@ -4,11 +4,23 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"defitracker/internal/domain"
 )
 
-var ErrInvalidCredentials = errors.New("invalid email or password")
+var (
+	ErrInvalidCredentials = errors.New("invalid email or password")
+	ErrLoginRateLimited   = errors.New("login rate limit exceeded")
+)
+
+const (
+	maxFailedAttemptsPerEmail = 5
+	maxFailedAttemptsPerIP    = 10
+
+	emailAttemptWindow = 15 * time.Minute
+	ipAttemptWindow    = time.Minute
+)
 
 type TokenIssuer interface {
 	GenerateAccessToken(userID, role string) (string, error)
@@ -49,6 +61,24 @@ func (s *Service) Login(
 
 	if email == "" || password == "" {
 		return nil, ErrInvalidCredentials
+	}
+
+	now := time.Now()
+
+	emailAttempts, ipAttempts, err := s.users.CountRecentFailedAuthEvents(
+		ctx,
+		email,
+		ipAddress,
+		now.Add(-emailAttemptWindow),
+		now.Add(-ipAttemptWindow),
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	if emailAttempts >= maxFailedAttemptsPerEmail ||
+		ipAttempts >= maxFailedAttemptsPerIP {
+		return nil, ErrLoginRateLimited
 	}
 
 	user, err := s.users.FindByEmail(ctx, email)

@@ -1,4 +1,4 @@
-﻿package http
+package http
 
 import (
 	"net/http"
@@ -15,6 +15,11 @@ func NewRouter(
 	authHandler *AuthHandler,
 ) *gin.Engine {
 	router := gin.New()
+
+	// Не доверяем заголовкам X-Forwarded-For от произвольных прокси.
+	if err := router.SetTrustedProxies(nil); err != nil {
+		panic(err)
+	}
 
 	router.Use(gin.Logger())
 	router.Use(gin.Recovery())
