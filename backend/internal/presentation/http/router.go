@@ -9,7 +9,7 @@ import (
 	"defitracker/internal/infrastructure/security"
 )
 
-func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHandler *AuthHandler, taskHandler *TaskHandler) *gin.Engine {
+func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHandler *AuthHandler, taskHandler *TaskHandler, userHandler *UserHandler) *gin.Engine {
 	router := gin.New()
 
 	if err := router.SetTrustedProxies(nil); err != nil {
@@ -55,5 +55,15 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
 	tasks.GET("/:id/comments", taskHandler.Comments)
 	tasks.POST("/:id/comments", taskHandler.AddComment)
 	tasks.PATCH("/comments/:comment_id", taskHandler.EditComment)
+	users := api.Group("/users", AuthMiddleware(tokenManager))
+	users.GET("/me", userHandler.Get)
+	users.PATCH("/me/profile", userHandler.UpdateProfile)
+	users.PATCH("/me/password", userHandler.ChangeOwnPassword)
+	users.GET("", RequireRoles("admin"), userHandler.List)
+	users.POST("", RequireRoles("admin"), userHandler.Create)
+	users.GET("/:id", userHandler.Get)
+	users.PATCH("/:id/profile", userHandler.UpdateProfile)
+	users.PATCH("/:id/access", RequireRoles("admin"), userHandler.UpdateAccess)
+	users.PATCH("/:id/password", RequireRoles("admin"), userHandler.ResetPassword)
 	return router
 }

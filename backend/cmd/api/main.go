@@ -16,6 +16,7 @@ import (
 
 	authapp "defitracker/internal/application/auth"
 	taskapp "defitracker/internal/application/tasks"
+	userapp "defitracker/internal/application/users"
 	"defitracker/internal/config"
 	"defitracker/internal/infrastructure/postgres"
 	"defitracker/internal/infrastructure/security"
@@ -26,6 +27,16 @@ func main() {
 	cfg, err := config.Load()
 	if err != nil {
 		log.Fatalf("config error: %v", err)
+	}
+	if len(os.Args) > 1 && os.Args[1] == "bootstrap-admin" {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		pool, err := postgres.NewPool(ctx, cfg)
+		if err != nil { log.Fatalf("database connection error: %v", err) }
+		defer pool.Close()
+		if err := bootstrapAdmin(ctx, pool); err != nil { log.Fatalf("administrator bootstrap failed: %v", err) }
+		log.Println("Первый администратор создан.")
+		return
 	}
 	gin.SetMode(cfg.GinMode)
 
@@ -60,7 +71,10 @@ func main() {
 	taskRepository := postgres.NewTaskRepository(pool)
 	taskService := taskapp.NewService(taskRepository)
 	taskHandler := httpserver.NewTaskHandler(taskService)
-	router := httpserver.NewRouter(pool, tokenManager, authHandler, taskHandler)
+	userRepository := postgres.NewUserManagementRepository(pool)
+	userService := userapp.NewService(userRepository, security.HashPasswordContext, security.VerifyPasswordContext)
+	userHandler := httpserver.NewUserHandler(userService)
+	router := httpserver.NewRouter(pool, tokenManager, authHandler, taskHandler, userHandler)
 
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
