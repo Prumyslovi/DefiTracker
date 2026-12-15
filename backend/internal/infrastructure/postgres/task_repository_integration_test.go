@@ -22,13 +22,13 @@ func TestTaskLifecyclePostgres(t *testing.T) {
 	defer pool.Close()
 	if err := pool.Ping(ctx); err != nil { t.Fatal(err) }
 
-	createUser := func(email string) string {
+	createUser := func() string {
 		var id string
 		err := pool.QueryRow(ctx, `
 			INSERT INTO users(email,password_hash,first_name,last_name,role,is_active)
-			VALUES($1,'integration-test-hash','Integration','User','user',TRUE)
+			VALUES('task-it-'||gen_random_uuid()::text||'@example.test','integration-test-hash','Integration','User','user',TRUE)
 			RETURNING id::text
-		`, email).Scan(&id)
+		`).Scan(&id)
 		if err != nil { t.Fatalf("create test user: %v", err) }
 		return id
 	}
