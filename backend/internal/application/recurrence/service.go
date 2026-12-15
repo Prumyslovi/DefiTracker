@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 	"time"
+
+	"defitracker/internal/domain"
 )
 
 var (
@@ -24,7 +26,9 @@ func(s *Service)Create(ctx context.Context,actorID,role string,in CreateInput)(*
 		in.IntervalValue<1||in.IntervalValue>365||!validUnit(in.IntervalUnit)||
 		in.NextDueDate.IsZero()||len(in.AssigneeIDs)>100{return nil,ErrInvalidInput}
 	if role!="admin"||strings.TrimSpace(in.ResponsibleID)==""{in.ResponsibleID=actorID}
+	if !domain.ValidUUID(in.ResponsibleID) { return nil, ErrInvalidInput }
 	in.AssigneeIDs=unique(in.AssigneeIDs)
+	for _, id := range in.AssigneeIDs { if !domain.ValidUUID(id) { return nil, ErrInvalidInput } }
 	return s.repo.Create(ctx,actorID,in)
 }
 
@@ -34,16 +38,19 @@ func(s *Service)List(ctx context.Context,actorID,role string,limit int)([]Series
 }
 
 func(s *Service)UpdateStatus(ctx context.Context,actorID,role,id,status string)(*Series,error){
+	if !domain.ValidUUID(id) { return nil, ErrInvalidInput }
 	if status!="active"&&status!="paused"&&status!="stopped"{return nil,ErrInvalidInput}
 	return s.repo.UpdateStatus(ctx,actorID,role=="admin",id,status)
 }
 
 func(s *Service)DecideContinuation(ctx context.Context,actorID,role,id,decision string)error{
+	if !domain.ValidUUID(id) { return ErrInvalidInput }
 	if decision!="continued"&&decision!="skipped"{return ErrInvalidInput}
 	return s.repo.DecideContinuation(ctx,actorID,role=="admin",id,decision)
 }
 
 func(s *Service)ListOccurrences(ctx context.Context,actorID,role,seriesID string,limit int)([]Occurrence,error){
+	if !domain.ValidUUID(seriesID) { return nil, ErrInvalidInput }
 	if limit==0{limit=50};if limit<1||limit>100{return nil,ErrInvalidInput}
 	return s.repo.ListOccurrences(ctx,actorID,role=="admin",seriesID,limit)
 }

@@ -35,6 +35,7 @@ func (s *Service) List(ctx context.Context, search string, limit, page int) ([]U
 }
 
 func (s *Service) Get(ctx context.Context,id string)(*domain.User,error) {
+	if !domain.ValidUUID(id) { return nil, ErrInvalidInput }
 	return s.repo.Get(ctx,id)
 }
 
@@ -52,6 +53,7 @@ func (s *Service) Create(ctx context.Context,in CreateInput)(*User,error) {
 }
 
 func (s *Service) UpdateProfile(ctx context.Context,id string,in ProfileInput)(*User,error) {
+	if !domain.ValidUUID(id) { return nil, ErrInvalidInput }
 	in.Email=normalizeEmail(in.Email)
 	in.FirstName=strings.TrimSpace(in.FirstName)
 	in.LastName=strings.TrimSpace(in.LastName)
@@ -61,12 +63,14 @@ func (s *Service) UpdateProfile(ctx context.Context,id string,in ProfileInput)(*
 }
 
 func (s *Service) UpdateAccess(ctx context.Context,id,role string,active *bool)(*User,error) {
+	if !domain.ValidUUID(id) { return nil, ErrInvalidInput }
 	role=strings.TrimSpace(role)
 	if role!="" && role!="admin" && role!="user" {return nil,ErrInvalidInput}
 	return s.repo.UpdateAccess(ctx,id,role,active)
 }
 
 func (s *Service) ResetPassword(ctx context.Context,id,password string) error {
+	if !domain.ValidUUID(id) { return ErrInvalidInput }
 	if len(password)<12||len(password)>128{return ErrInvalidInput}
 	hash,err:=s.hash(ctx,password)
 	if err!=nil{return err}
@@ -74,6 +78,7 @@ func (s *Service) ResetPassword(ctx context.Context,id,password string) error {
 }
 
 func (s *Service) ChangeOwnPassword(ctx context.Context,id,currentPassword,newPassword string) error {
+	if !domain.ValidUUID(id) { return ErrInvalidInput }
 	if len(newPassword)<12||len(newPassword)>128{return ErrInvalidInput}
 	user,err:=s.repo.Get(ctx,id)
 	if err!=nil{return err}

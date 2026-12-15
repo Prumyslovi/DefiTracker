@@ -95,6 +95,9 @@ func (r *UserManagementRepository) UpdateProfile(ctx context.Context,id,email,fi
 func (r *UserManagementRepository) UpdateAccess(ctx context.Context,id,role string,active *bool)(*userapp.User,error) {
 	tx,err:=r.pool.Begin(ctx);if err!=nil{return nil,fmt.Errorf("begin access update: %w",err)}
 	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(804221609)`); err != nil {
+		return nil, fmt.Errorf("lock administrator access changes: %w", err)
+	}
 	var oldRole string
 	var oldActive bool
 	err=tx.QueryRow(ctx,` SELECT role::text,is_active FROM users WHERE id=$1 FOR UPDATE `,id).Scan(&oldRole,&oldActive)

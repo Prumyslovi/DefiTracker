@@ -1,0 +1,28 @@
+package analytics
+
+import (
+	"context"
+	"testing"
+	"time"
+)
+
+type fakeRepository struct{ from,to time.Time; admin bool }
+func(f *fakeRepository)Dashboard(_ context.Context,_ string,admin bool,from,to time.Time)(*Dashboard,error){
+	f.from,f.to,f.admin=from,to,admin
+	return &Dashboard{From:from,To:to},nil
+}
+
+func TestDashboardPassesPeriodAndAccessScope(t *testing.T){
+	repo:=&fakeRepository{}
+	from:=time.Date(2026,12,1,0,0,0,0,time.UTC)
+	to:=time.Date(2026,12,31,0,0,0,0,time.UTC)
+	result,err:=NewService(repo).Dashboard(context.Background(),"user-id","user",from,to)
+	if err!=nil{t.Fatal(err)}
+	if !repo.from.Equal(from)||!repo.to.Equal(to)||repo.admin{t.Fatal("period or access scope is incorrect")}
+	if !result.From.Equal(from){t.Fatal("period is missing")}
+}
+func TestDashboardRejectsInvalidPeriod(t *testing.T){
+	_,err:=NewService(&fakeRepository{}).Dashboard(context.Background(),"user-id","user",
+		time.Date(2024,1,1,0,0,0,0,time.UTC),time.Date(2026,1,2,0,0,0,0,time.UTC))
+	if err!=ErrInvalidPeriod{t.Fatalf("expected ErrInvalidPeriod, got %v",err)}
+}

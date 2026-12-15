@@ -3,14 +3,13 @@ package postgres
 import (
 	"context"
 	"encoding/base64"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	notifyapp "defitracker/internal/application/notifications"
+	"defitracker/internal/domain"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -24,7 +23,7 @@ func(r *NotificationRepository)List(ctx context.Context,userID string,filter not
 		data,err:=base64.RawURLEncoding.DecodeString(filter.Cursor)
 		if err!=nil{return nil,notifyapp.ErrInvalidInput}
 		parts:=strings.SplitN(string(data),"|",2)
-		if len(parts)!=2||parts[1]==""{return nil,notifyapp.ErrInvalidInput}
+		if len(parts)!=2||!domain.ValidUUID(parts[1]){return nil,notifyapp.ErrInvalidInput}
 		parsed,err:=time.Parse(time.RFC3339Nano,parts[0])
 		if err!=nil{return nil,notifyapp.ErrInvalidInput}
 		cursorAt,cursorID=&parsed,parts[1]
@@ -97,14 +96,14 @@ func(r *NotificationRepository)GenerateDeadlineReminders(ctx context.Context)(in
 	tag,err:=tx.Exec(ctx,`
 		WITH due_tasks AS (
 			SELECT t.id,t.title,t.created_by,c.planned_due_date,
-				CASE WHEN c.planned_due_date=CURRENT_DATE+1 THEN 'deadline_approaching'::notification_type
+				CASE WHEN c.planned_due_date=((NOW() AT TIME ZONE 'Europe/Moscow')::date + 1) THEN 'deadline_approaching'::notification_type
 					ELSE 'deadline_overdue'::notification_type END AS reminder_type
 			FROM tasks t
 			JOIN task_cycles c ON c.task_id=t.id AND c.is_current=TRUE
 			WHERE t.archived_at IS NULL
 				AND t.status IN ('planned','in_progress','reassessment','testing')
 				AND c.planned_due_date IS NOT NULL
-				AND (c.planned_due_date=CURRENT_DATE+1 OR c.planned_due_date<CURRENT_DATE)
+				AND (c.planned_due_date=((NOW() AT TIME ZONE 'Europe/Moscow')::date + 1) OR c.planned_due_date<(NOW() AT TIME ZONE 'Europe/Moscow')::date)
 		), recipients AS (
 			SELECT d.id AS task_id,d.title,d.planned_due_date,d.reminder_type,d.created_by AS user_id
 			FROM due_tasks d

@@ -269,7 +269,7 @@ func (r *RecurrenceRepository) ProcessDue(ctx context.Context, limit int) (int, 
 			s.created_by::text, s.created_at, s.updated_at,
 			ARRAY(SELECT a.user_id::text FROM regular_series_assignees a WHERE a.series_id = s.id)
 		FROM regular_series s
-		WHERE s.status = 'active' AND s.next_due_date <= CURRENT_DATE
+		WHERE s.status = 'active' AND s.next_due_date <= (NOW() AT TIME ZONE 'Europe/Moscow')::date
 			AND NOT EXISTS (SELECT 1 FROM regular_occurrences o
 				WHERE o.series_id = s.id AND o.continuation = 'pending')
 		ORDER BY s.next_due_date, s.id

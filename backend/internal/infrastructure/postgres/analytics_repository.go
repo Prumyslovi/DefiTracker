@@ -29,7 +29,7 @@ func(r *AnalyticsRepository)Dashboard(ctx context.Context,userID string,admin bo
 		SELECT
 			COUNT(*) FILTER (WHERE status NOT IN ('successful','not_relevant')),
 			COUNT(*) FILTER (WHERE status NOT IN ('successful','not_relevant')
-				AND planned_due_date<CURRENT_DATE),
+				AND planned_due_date<(NOW() AT TIME ZONE 'Europe/Moscow')::date),
 			COUNT(*) FILTER (WHERE created_at >= $3::date AND created_at < $4::date+1),
 			COALESCE((
 				SELECT COUNT(DISTINCT h.task_id)
