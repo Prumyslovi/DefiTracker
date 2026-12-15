@@ -4,7 +4,6 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
-	"errors"
 	"fmt"
 	"strings"
 
@@ -21,8 +20,6 @@ const (
 )
 
 var passwordSlots = make(chan struct{}, maxConcurrentPasswordOperations)
-
-var ErrPasswordVerificationBusy = errors.New("too many simultaneous password operations")
 
 func argon2IDKey(password, salt []byte, time, memory uint32, threads uint8, keyLen uint32) []byte {
 	return argon2.IDKey(password, salt, time, memory, threads, keyLen)
@@ -69,7 +66,7 @@ func VerifyPassword(password, encodedHash string) (bool, error) {
 	if _, err := fmt.Sscanf(parts[3], "m=%d,t=%d,p=%d", &memory, &iterations, &threads); err != nil {
 		return false, fmt.Errorf("invalid Argon2 parameters: %w", err)
 	}
-	// Верхняя граница памяти соответствует текущему формату хешей и защищает от тяжёлых параметров в БД.
+	// Верхняя граница памяти соответствует текущему формату хешей и ограничивает стоимость проверки.
 	if memory < 8*1024 || memory > argonMemory || iterations < 1 || iterations > 4 || threads < 1 || threads > 4 {
 		return false, fmt.Errorf("Argon2 parameters out of allowed range")
 	}

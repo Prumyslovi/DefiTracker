@@ -8,6 +8,21 @@ import (
 	"time"
 )
 
+func waitForWaiters(t *testing.T, queue *LoginQueue, expected int) {
+	t.Helper()
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		queue.mu.Lock()
+		count := len(queue.waiters)
+		queue.mu.Unlock()
+		if count == expected {
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+	t.Fatalf("ожидалось %d ожидающих запросов", expected)
+}
+
 func TestLoginQueueRejectsWhenWaitingLimitReached(t *testing.T) {
 	queue := NewLoginQueue(1, 1, time.Second)
 	release, err := queue.Acquire(context.Background())
@@ -24,7 +39,7 @@ func TestLoginQueueRejectsWhenWaitingLimitReached(t *testing.T) {
 		}
 		waiting <- err
 	}()
-	time.Sleep(20 * time.Millisecond)
+	waitForWaiters(t, queue, 1)
 
 	_, err = queue.Acquire(context.Background())
 	if !errors.Is(err, ErrLoginQueueFull) {
@@ -78,7 +93,7 @@ func TestLoginQueueFIFO(t *testing.T) {
 			mu.Unlock()
 			release()
 		}()
-		time.Sleep(10 * time.Millisecond)
+		waitForWaiters(t, queue, i)
 	}
 	firstRelease()
 	wg.Wait()

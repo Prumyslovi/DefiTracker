@@ -94,7 +94,7 @@ func (h *AuthHandler) writeAuthError(c *gin.Context, err error) {
 		c.JSON(http.StatusGone, gin.H{"error": "login session expired"})
 	case errors.Is(err, authapp.ErrLoginSessionBusy):
 		c.JSON(http.StatusConflict, gin.H{"error": "login session is already processing"})
-	case errors.Is(err, authapp.ErrLoginQueueFull), errors.Is(err, authapp.ErrLoginSessionLimit), errors.Is(err, authapp.ErrLoginRateLimited):
+	case errors.Is(err, authapp.ErrLoginQueueFull), errors.Is(err, authapp.ErrLoginSessionLimit):
 		c.Header("Retry-After", "30")
 		c.JSON(http.StatusTooManyRequests, gin.H{"error": "authentication temporarily limited"})
 	case errors.Is(err, authapp.ErrLoginQueueTimeout):

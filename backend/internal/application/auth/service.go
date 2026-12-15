@@ -11,7 +11,6 @@ import (
 
 var (
 	ErrInvalidCredentials = errors.New("invalid email or password")
-	ErrLoginRateLimited   = errors.New("login rate limit exceeded")
 	ErrSessionExpired     = errors.New("login session expired")
 )
 
