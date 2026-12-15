@@ -32,8 +32,8 @@ func TestTaskLifecyclePostgres(t *testing.T) {
 		if err != nil { t.Fatalf("create test user: %v", err) }
 		return id
 	}
-	creator := createUser("task-it-creator-"+time.Now().Format("150405.000000")+"@example.test")
-	assignee := createUser("task-it-assignee-"+time.Now().Format("150405.000000")+"@example.test")
+	creator := createUser()
+	assignee := createUser()
 	repo := NewTaskRepository(pool)
 
 	startDate, _ := time.Parse("2006-01-02", "2026-12-11")
