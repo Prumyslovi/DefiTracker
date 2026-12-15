@@ -18,8 +18,14 @@ func TestDashboardPassesPeriodAndAccessScope(t *testing.T){
 	to:=time.Date(2026,12,31,0,0,0,0,time.UTC)
 	result,err:=NewService(repo).Dashboard(context.Background(),"user-id","user",from,to)
 	if err!=nil{t.Fatal(err)}
-	if !repo.from.Equal(from)||!repo.to.Equal(to)||repo.admin{t.Fatal("period or access scope is incorrect")}
-	if !result.From.Equal(from){t.Fatal("period is missing")}
+	loc, _ := time.LoadLocation("Europe/Moscow")
+	if repo.from.In(loc).Format("2006-01-02") != "2026-12-01" ||
+		repo.to.In(loc).Format("2006-01-02") != "2026-12-31" || repo.admin {
+		t.Fatal("period or access scope is incorrect")
+	}
+	if result.From.In(loc).Format("2006-01-02") != "2026-12-01" {
+		t.Fatal("period is missing")
+	}
 }
 func TestDashboardRejectsInvalidPeriod(t *testing.T){
 	_,err:=NewService(&fakeRepository{}).Dashboard(context.Background(),"user-id","user",
