@@ -64,6 +64,31 @@ func unique(values []string)[]string{
 	return out
 }
 
-func nextDue(date time.Time,value int,unit string)time.Time{
-	switch unit{case "day":return date.AddDate(0,0,value);case "week":return date.AddDate(0,0,value*7);case "month":return date.AddDate(0,value,0);default:return date.AddDate(value,0,0)}
+// NextDueDate вычисляет следующий срок, не перенося конец месяца на следующий месяц.
+func NextDueDate(date time.Time, value int, unit string) time.Time {
+	switch unit {
+	case "day":
+		return date.AddDate(0, 0, value)
+	case "week":
+		return date.AddDate(0, 0, value*7)
+	case "month":
+		return addCalendarMonths(date, value)
+	case "year":
+		return addCalendarMonths(date, value*12)
+	default:
+		return date
+	}
+}
+
+func addCalendarMonths(date time.Time, months int) time.Time {
+	first := time.Date(date.Year(), date.Month(), 1, date.Hour(), date.Minute(), date.Second(), date.Nanosecond(), date.Location())
+	target := first.AddDate(0, months, 0)
+	lastDay := time.Date(target.Year(), target.Month()+1, 0, 0, 0, 0, 0, date.Location()).Day()
+	day := date.Day()
+	if day > lastDay { day = lastDay }
+	return time.Date(target.Year(), target.Month(), day, date.Hour(), date.Minute(), date.Second(), date.Nanosecond(), date.Location())
+}
+
+func nextDue(date time.Time,value int,unit string)time.Time {
+	return NextDueDate(date, value, unit)
 }

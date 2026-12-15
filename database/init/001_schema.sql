@@ -467,6 +467,9 @@ REVOKE DELETE
     ON ALL TABLES IN SCHEMA public
     FROM defitracker_app;
 
+-- Состав исполнителей — изменяемое состояние, в отличие от истории и версий.
+GRANT DELETE ON task_assignees TO defitracker_app;
+
 -- History records are immutable
 REVOKE UPDATE
     ON task_versions,

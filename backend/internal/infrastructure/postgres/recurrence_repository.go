@@ -175,13 +175,7 @@ func (r *RecurrenceRepository) DecideContinuation(ctx context.Context, actor str
 	if taskStatus != "successful" && taskStatus != "not_relevant" { return recapp.ErrOccurrenceNotReady }
 
 	if decision == "continued" {
-		next := dueDate
-		switch unit {
-		case "day": next = dueDate.AddDate(0, 0, value)
-		case "week": next = dueDate.AddDate(0, 0, value*7)
-		case "month": next = dueDate.AddDate(0, value, 0)
-		case "year": next = dueDate.AddDate(value, 0, 0)
-		}
+		next := recapp.NextDueDate(dueDate, value, unit)
 		if _, err := tx.Exec(ctx, `
 			UPDATE regular_series SET next_due_date = $2, updated_at = NOW()
 			WHERE id = $1 AND status = 'active'
@@ -321,8 +315,8 @@ func (r *RecurrenceRepository) ProcessDue(ctx context.Context, limit int) (int, 
 		switch s.IntervalUnit {
 		case "day": periodStart = periodStart.AddDate(0, 0, -s.IntervalValue)
 		case "week": periodStart = periodStart.AddDate(0, 0, -s.IntervalValue*7)
-		case "month": periodStart = periodStart.AddDate(0, -s.IntervalValue, 0)
-		case "year": periodStart = periodStart.AddDate(-s.IntervalValue, 0, 0)
+		case "month": periodStart = recapp.NextDueDate(periodStart, -s.IntervalValue, "month")
+		case "year": periodStart = recapp.NextDueDate(periodStart, -s.IntervalValue, "year")
 		}
 
 		var taskID, cycleID string

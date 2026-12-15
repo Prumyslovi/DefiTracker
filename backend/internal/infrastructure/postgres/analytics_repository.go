@@ -57,7 +57,7 @@ func(r *AnalyticsRepository)Dashboard(ctx context.Context,userID string,admin bo
 	`
 	result:=&analyticsapp.Dashboard{From:from,To:to,ByStatus:map[string]int64{},ByPriority:map[string]int64{}}
 	var statuses,priorities []byte
-	err:=r.pool.QueryRow(ctx,query,userID,admin,from,to).Scan(
+	err:=r.pool.QueryRow(ctx,query,userID,admin,from.Format("2006-01-02"),to.Format("2006-01-02")).Scan(
 		&result.OpenTasks,&result.OverdueTasks,&result.CreatedInPeriod,&result.CompletedInPeriod,
 		&result.AverageCycleHours,&statuses,&priorities,
 	)

@@ -83,11 +83,17 @@ func (s *Service) Update(ctx context.Context, actorID, role, taskID string, in U
 	if in.Priority != nil && !validPriority(*in.Priority) {
 		return nil, ErrInvalidInput
 	}
-	if len(in.AddAssigneeIDs) > 100 {
+	if len(in.AddAssigneeIDs) > 100 || len(in.RemoveAssigneeIDs) > 100 {
 		return nil, ErrInvalidInput
 	}
 	in.AddAssigneeIDs = uniqueStrings(in.AddAssigneeIDs)
-	for _, id := range in.AddAssigneeIDs { if !domain.ValidUUID(id) { return nil, ErrInvalidInput } }
+	in.RemoveAssigneeIDs = uniqueStrings(in.RemoveAssigneeIDs)
+	for _, id := range append(append([]string{}, in.AddAssigneeIDs...), in.RemoveAssigneeIDs...) {
+		if !domain.ValidUUID(id) { return nil, ErrInvalidInput }
+	}
+	added := make(map[string]bool, len(in.AddAssigneeIDs))
+	for _, id := range in.AddAssigneeIDs { added[id] = true }
+	for _, id := range in.RemoveAssigneeIDs { if added[id] { return nil, ErrInvalidInput } }
 	if in.PlannedStartDate != nil && in.PlannedDueDate != nil &&
 		!validDateRange(*in.PlannedStartDate, *in.PlannedDueDate) {
 		return nil, ErrInvalidInput

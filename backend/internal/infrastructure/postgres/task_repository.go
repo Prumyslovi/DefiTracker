@@ -128,6 +128,26 @@ func addAssignees(ctx context.Context, tx pgx.Tx, taskID, actor string, ids []st
 	return added, nil
 }
 
+func removeAssignees(ctx context.Context, tx pgx.Tx, taskID string, ids []string) ([]string, error) {
+	removed := make([]string, 0, len(ids))
+	if len(ids) == 0 { return removed, nil }
+	rows, err := tx.Query(ctx, `
+		DELETE FROM task_assignees
+		WHERE task_id = $1 AND user_id = ANY($2::uuid[])
+		RETURNING user_id::text
+	`, taskID, ids)
+	if err != nil { return nil, fmt.Errorf("remove task assignees: %w", err) }
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil { return nil, fmt.Errorf("scan removed assignee: %w", err) }
+		removed = append(removed, id)
+	}
+	if err := rows.Err(); err != nil { return nil, fmt.Errorf("iterate removed assignees: %w", err) }
+	sort.Strings(removed)
+	return removed, nil
+}
+
 func (r *TaskRepository) List(ctx context.Context, actor string, admin bool, f taskapp.Filter) (*taskapp.Page, error) {
 	var cursorAt *time.Time
 	var cursorID any
@@ -228,6 +248,8 @@ func (r *TaskRepository) Update(ctx context.Context, actor string, admin bool, i
 	`, id, t.PlannedStartDate, t.PlannedDueDate)
 	if err != nil { return nil, fmt.Errorf("update task dates: %w", err) }
 
+	removedIDs, err := removeAssignees(ctx, tx, id, in.RemoveAssigneeIDs)
+	if err != nil { return nil, err }
 	addedIDs, err := addAssignees(ctx, tx, id, actor, in.AddAssigneeIDs)
 	if err != nil { return nil, err }
 	for _, assigneeID := range addedIDs {
@@ -238,12 +260,18 @@ func (r *TaskRepository) Update(ctx context.Context, actor string, admin bool, i
 		`, assigneeID, id, t.Title)
 		if err != nil { return nil, fmt.Errorf("notify newly assigned user: %w", err) }
 	}
-	newAssigneeIDs := append(append([]string(nil), oldAssigneeIDs...), addedIDs...)
+	newAssigneeIDs := make([]string, 0, len(oldAssigneeIDs)+len(addedIDs))
+	removedSet := make(map[string]bool, len(removedIDs))
+	for _, id := range removedIDs { removedSet[id] = true }
+	for _, id := range oldAssigneeIDs { if !removedSet[id] { newAssigneeIDs = append(newAssigneeIDs, id) } }
+	newAssigneeIDs = append(newAssigneeIDs, addedIDs...)
 	sort.Strings(newAssigneeIDs)
 	newValue := map[string]any{
 		"title": t.Title, "description": t.Description, "priority": t.Priority,
 		"planned_start_date": t.PlannedStartDate, "planned_due_date": t.PlannedDueDate,
 		"assignee_ids": newAssigneeIDs,
+		"added_assignee_ids": addedIDs,
+		"removed_assignee_ids": removedIDs,
 	}
 	if err := writeTaskEvent(ctx, tx, id, nil, actor, "updated", old, newValue, ""); err != nil { return nil, err }
 
@@ -329,17 +357,28 @@ func (r *TaskRepository) Archive(ctx context.Context, actor string, admin bool, 
 	tx, err := r.pool.Begin(ctx)
 	if err != nil { return fmt.Errorf("begin task archive: %w", err) }
 	defer tx.Rollback(ctx)
-	tag, err := tx.Exec(ctx, `
-		UPDATE tasks SET archived_at=CASE WHEN $4 THEN COALESCE(archived_at,NOW()) ELSE NULL END,
-			updated_at=NOW() WHERE id=$1 AND ($3::boolean OR created_by=$2)
-	`, id, actor, admin, archived)
+
+	t, err := scanTask(tx.QueryRow(ctx, taskSelect+`
+		WHERE t.id=$1 AND ($3::boolean OR t.created_by=$2)
+		FOR UPDATE OF t
+	`, id, actor, admin))
+	if errors.Is(err, pgx.ErrNoRows) { return taskapp.ErrNotFound }
+	if err != nil { return fmt.Errorf("lock task for archive: %w", err) }
+	if (t.ArchivedAt != nil) == archived {
+		return tx.Commit(ctx)
+	}
+	_, err = tx.Exec(ctx, `
+		UPDATE tasks SET archived_at=CASE WHEN $2 THEN NOW() ELSE NULL END,
+			updated_at=NOW() WHERE id=$1
+	`, id, archived)
 	if err != nil { return fmt.Errorf("archive task: %w", err) }
-	if tag.RowsAffected()==0 { return taskapp.ErrNotFound }
 	event := "unarchived"
 	if archived { event = "archived" }
-	if err := writeTaskEvent(ctx, tx, id, nil, actor, event, nil, map[string]any{"archived":archived}, ""); err != nil {
-		return err
-	}
+	if err := writeTaskEvent(ctx, tx, id, nil, actor, event,
+		map[string]any{"archived": !archived}, map[string]any{"archived": archived}, ""); err != nil { return err }
+	t, err = scanTask(tx.QueryRow(ctx, taskSelect+` WHERE t.id=$1 `, id))
+	if err != nil { return fmt.Errorf("reload archived task: %w", err) }
+	if err := saveTaskVersion(ctx, tx, t, actor); err != nil { return err }
 	if err := tx.Commit(ctx); err != nil { return fmt.Errorf("commit task archive: %w", err) }
 	return nil
 }
@@ -461,6 +500,7 @@ func (r *TaskRepository) EditComment(ctx context.Context, actor string, admin bo
 	`,id).Scan(&c.ID,&c.TaskID,&c.AuthorID,&previous,&c.CreatedAt,&c.UpdatedAt)
 	if errors.Is(err,pgx.ErrNoRows){return nil,taskapp.ErrNotFound}
 	if err!=nil{return nil,fmt.Errorf("load comment: %w",err)}
+	if !canAccessTask(ctx, tx, actor, admin, c.TaskID) { return nil, taskapp.ErrNotFound }
 	if c.AuthorID!=actor && !admin{return nil,taskapp.ErrForbidden}
 	_,err=tx.Exec(ctx,` INSERT INTO task_comment_versions(comment_id,previous_content,changed_by) VALUES($1,$2,$3) `,id,previous,actor)
 	if err!=nil{return nil,fmt.Errorf("save comment version: %w",err)}

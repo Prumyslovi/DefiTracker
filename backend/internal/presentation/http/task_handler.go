@@ -33,6 +33,7 @@ type updateTaskRequest struct {
 	PlannedStartDate *string `json:"planned_start_date"`
 	PlannedDueDate *string `json:"planned_due_date"`
 	AddAssigneeIDs []string `json:"add_assignee_ids"`
+	RemoveAssigneeIDs []string `json:"remove_assignee_ids"`
 }
 
 type statusRequest struct {
@@ -105,7 +106,7 @@ func (h *TaskHandler) Update(c *gin.Context) {
 	}
 	result, err := h.service.Update(c.Request.Context(), c.GetString("user_id"), c.GetString("user_role"), c.Param("id"), taskapp.UpdateInput{
 		Title:req.Title, Description:req.Description, Priority:req.Priority,
-		PlannedStartDate:start, PlannedDueDate:due, AddAssigneeIDs:req.AddAssigneeIDs,
+		PlannedStartDate:start, PlannedDueDate:due, AddAssigneeIDs:req.AddAssigneeIDs, RemoveAssigneeIDs:req.RemoveAssigneeIDs,
 	})
 	if err != nil { taskError(c, err); return }
 	c.JSON(http.StatusOK, result)
