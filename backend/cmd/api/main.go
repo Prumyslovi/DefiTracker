@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -94,8 +95,12 @@ func main() {
 		userHandler, recurrenceHandler, notificationHandler, analyticsHandler)
 
 	workerCtx, workerCancel := context.WithCancel(context.Background())
-	defer workerCancel()
-	go runBackgroundWorker(workerCtx, recurrenceService, notificationService)
+	var workerWG sync.WaitGroup
+	workerWG.Add(1)
+	go func() {
+		defer workerWG.Done()
+		runBackgroundWorker(workerCtx, recurrenceService, notificationService)
+	}()
 
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
@@ -129,6 +134,7 @@ func main() {
 		log.Printf("HTTP shutdown error: %v", err)
 	}
 	workerCancel()
+	workerWG.Wait()
 }
 
 
