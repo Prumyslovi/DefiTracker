@@ -1,0 +1,191 @@
+package tasks
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+)
+
+var (
+	ErrNotFound       = errors.New("task not found")
+	ErrForbidden      = errors.New("forbidden")
+	ErrInvalidInput   = errors.New("invalid input")
+	ErrInvalidTransition = errors.New("invalid task status transition")
+	ErrReasonRequired = errors.New("reason is required")
+)
+
+type Service struct {
+	repo Repository
+}
+
+func NewService(repo Repository) *Service {
+	return &Service{repo: repo}
+}
+
+func (s *Service) Create(ctx context.Context, actorID string, in CreateInput) (*Task, error) {
+	in.Title = strings.TrimSpace(in.Title)
+	if in.Title == "" || len([]rune(in.Title)) > 255 || len(in.Description) > 50000 {
+		return nil, ErrInvalidInput
+	}
+	in.Priority = strings.TrimSpace(in.Priority)
+	if in.Priority == "" {
+		in.Priority = "normal"
+	}
+	if !validPriority(in.Priority) || !validDateRange(in.PlannedStartDate, in.PlannedDueDate) || len(in.AssigneeIDs) > 100 {
+		return nil, ErrInvalidInput
+	}
+	in.AssigneeIDs = uniqueStrings(in.AssigneeIDs)
+	return s.repo.Create(ctx, actorID, in)
+}
+
+func (s *Service) List(ctx context.Context, actorID, role string, filter Filter) (*Page, error) {
+	if filter.Limit == 0 {
+		filter.Limit = 25
+	}
+	if filter.Limit < 1 || filter.Limit > 100 || len(filter.Search) > 200 {
+		return nil, ErrInvalidInput
+	}
+	if filter.Status != "" && !validStatus(filter.Status) {
+		return nil, ErrInvalidInput
+	}
+	if filter.Priority != "" && !validPriority(filter.Priority) {
+		return nil, ErrInvalidInput
+	}
+	if filter.Type != "" && filter.Type != "standard" && filter.Type != "regular" {
+		return nil, ErrInvalidInput
+	}
+	return s.repo.List(ctx, actorID, role == "admin", filter)
+}
+
+func (s *Service) Get(ctx context.Context, actorID, role, taskID string) (*Task, error) {
+	return s.repo.Get(ctx, actorID, role == "admin", taskID)
+}
+
+func (s *Service) Update(ctx context.Context, actorID, role, taskID string, in UpdateInput) (*Task, error) {
+	if in.Title != nil {
+		value := strings.TrimSpace(*in.Title)
+		if value == "" || len([]rune(value)) > 255 {
+			return nil, ErrInvalidInput
+		}
+		in.Title = &value
+	}
+	if in.Description != nil && len(*in.Description) > 50000 {
+		return nil, ErrInvalidInput
+	}
+	if in.Priority != nil && !validPriority(*in.Priority) {
+		return nil, ErrInvalidInput
+	}
+	if len(in.AddAssigneeIDs) > 100 {
+		return nil, ErrInvalidInput
+	}
+	in.AddAssigneeIDs = uniqueStrings(in.AddAssigneeIDs)
+	if in.PlannedStartDate != nil && in.PlannedDueDate != nil &&
+		!validDateRange(*in.PlannedStartDate, *in.PlannedDueDate) {
+		return nil, ErrInvalidInput
+	}
+	return s.repo.Update(ctx, actorID, role == "admin", taskID, in)
+}
+
+func (s *Service) Transition(ctx context.Context, actorID, role, taskID, nextStatus, reason string) (*Task, error) {
+	nextStatus = strings.TrimSpace(nextStatus)
+	reason = strings.TrimSpace(reason)
+	if !validStatus(nextStatus) || len(reason) > 2000 {
+		return nil, ErrInvalidInput
+	}
+	if nextStatus == "not_relevant" && reason == "" {
+		return nil, ErrReasonRequired
+	}
+	return s.repo.Transition(ctx, actorID, role == "admin", taskID, nextStatus, reason)
+}
+
+func (s *Service) Archive(ctx context.Context, actorID, role, taskID string, archived bool) error {
+	return s.repo.Archive(ctx, actorID, role == "admin", taskID, archived)
+}
+
+func (s *Service) History(ctx context.Context, actorID, role, taskID string, limit int) ([]HistoryItem, error) {
+	if limit == 0 {
+		limit = 50
+	}
+	if limit < 1 || limit > 100 {
+		return nil, ErrInvalidInput
+	}
+	return s.repo.History(ctx, actorID, role == "admin", taskID, limit)
+}
+
+func (s *Service) ListComments(ctx context.Context, actorID, role, taskID string, limit int) ([]Comment, error) {
+	if limit == 0 {
+		limit = 50
+	}
+	if limit < 1 || limit > 100 {
+		return nil, ErrInvalidInput
+	}
+	return s.repo.ListComments(ctx, actorID, role == "admin", taskID, limit)
+}
+
+func (s *Service) AddComment(ctx context.Context, actorID, role, taskID, content string) (*Comment, error) {
+	content = strings.TrimSpace(content)
+	if content == "" || len(content) > 10000 {
+		return nil, ErrInvalidInput
+	}
+	return s.repo.AddComment(ctx, actorID, role == "admin", taskID, content)
+}
+
+func (s *Service) EditComment(ctx context.Context, actorID, role, commentID, content string) (*Comment, error) {
+	content = strings.TrimSpace(content)
+	if content == "" || len(content) > 10000 {
+		return nil, ErrInvalidInput
+	}
+	return s.repo.EditComment(ctx, actorID, role == "admin", commentID, content)
+}
+
+func validStatus(value string) bool {
+	switch value {
+	case "planned", "in_progress", "reassessment", "testing", "successful", "not_relevant":
+		return true
+	default:
+		return false
+	}
+}
+
+func validPriority(value string) bool {
+	switch value {
+	case "low", "normal", "high", "critical":
+		return true
+	default:
+		return false
+	}
+}
+
+func validDateRange(start, due *time.Time) bool {
+	return start == nil || due == nil || !due.Before(*start)
+}
+
+func uniqueStrings(values []string) []string {
+	seen := make(map[string]struct{}, len(values))
+	result := make([]string, 0, len(values))
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value == "" {
+			continue
+		}
+		if _, ok := seen[value]; ok {
+			continue
+		}
+		seen[value] = struct{}{}
+		result = append(result, value)
+	}
+	return result
+}
+
+func ParseDate(value string) (*time.Time, error) {
+	if strings.TrimSpace(value) == "" {
+		return nil, nil
+	}
+	date, err := time.Parse("2006-01-02", value)
+	if err != nil {
+		return nil, fmt.Errorf("%w: date must use YYYY-MM-DD", ErrInvalidInput)
+	}
+	return &date, nil
+}

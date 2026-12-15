@@ -172,7 +172,7 @@ func (s *Service) Login(
 	if err != nil {
 		return nil, err
 	}
-	if err := s.recordAuthEventSafely(userID, email, ipAddress, true); err != nil {
+	if err := s.recordAuthEventSafely(userID, email, ipAddress, "login", true); err != nil {
 		_ = s.users.RevokeRefreshSession(context.Background(), hashRefreshToken(login.RefreshToken))
 		return nil, err
 	}

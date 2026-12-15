@@ -74,6 +74,9 @@ func VerifyPassword(password, encodedHash string) (bool, error) {
 }
 
 func VerifyPasswordContext(ctx context.Context, password, encodedHash string) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
 	parts := strings.Split(encodedHash, "$")
 	if len(parts) != 6 || parts[1] != "argon2id" || parts[2] != "v=19" {
 		return false, fmt.Errorf("invalid password hash format")

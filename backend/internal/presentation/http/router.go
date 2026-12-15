@@ -9,7 +9,7 @@ import (
 	"defitracker/internal/infrastructure/security"
 )
 
-func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHandler *AuthHandler) *gin.Engine {
+func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHandler *AuthHandler, taskHandler *TaskHandler) *gin.Engine {
 	router := gin.New()
 
 	if err := router.SetTrustedProxies(nil); err != nil {
@@ -42,5 +42,18 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
 	auth.POST("/logout", authHandler.Logout)
 	auth.POST("/logout-all", AuthMiddleware(tokenManager), authHandler.LogoutAll)
 	auth.GET("/me", AuthMiddleware(tokenManager), authHandler.CurrentUser)
+
+	tasks := api.Group("/tasks", AuthMiddleware(tokenManager))
+	tasks.GET("", taskHandler.List)
+	tasks.POST("", taskHandler.Create)
+	tasks.GET("/:id", taskHandler.Get)
+	tasks.PATCH("/:id", taskHandler.Update)
+	tasks.POST("/:id/status", taskHandler.Transition)
+	tasks.POST("/:id/archive", taskHandler.Archive)
+	tasks.POST("/:id/unarchive", taskHandler.Unarchive)
+	tasks.GET("/:id/history", taskHandler.History)
+	tasks.GET("/:id/comments", taskHandler.Comments)
+	tasks.POST("/:id/comments", taskHandler.AddComment)
+	tasks.PATCH("/comments/:comment_id", taskHandler.EditComment)
 	return router
 }

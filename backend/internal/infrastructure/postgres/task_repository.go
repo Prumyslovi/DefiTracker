@@ -1,0 +1,439 @@
+package postgres
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	taskapp "defitracker/internal/application/tasks"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type TaskRepository struct{ pool *pgxpool.Pool }
+
+func NewTaskRepository(pool *pgxpool.Pool) *TaskRepository {
+	return &TaskRepository{pool: pool}
+}
+
+const taskSelect = `
+	SELECT t.id::text, t.title, t.description, t.type::text, t.status::text,
+		t.priority::text, t.created_by::text, t.created_at, t.updated_at,
+		t.archived_at, COALESCE(c.cycle_number, 0), c.started_at, c.completed_at,
+		c.planned_start_date, c.planned_due_date,
+		ARRAY(SELECT a.user_id::text FROM task_assignees a WHERE a.task_id = t.id ORDER BY a.user_id)
+	FROM tasks t
+	LEFT JOIN task_cycles c ON c.task_id = t.id AND c.is_current = TRUE
+`
+
+type scanner interface{ Scan(...any) error }
+
+func scanTask(row scanner) (*taskapp.Task, error) {
+	t := &taskapp.Task{}
+	err := row.Scan(&t.ID, &t.Title, &t.Description, &t.Type, &t.Status,
+		&t.Priority, &t.CreatedBy, &t.CreatedAt, &t.UpdatedAt, &t.ArchivedAt,
+		&t.CycleNumber, &t.StartedAt, &t.CompletedAt, &t.PlannedStartDate,
+		&t.PlannedDueDate, &t.AssigneeIDs)
+	if err != nil { return nil, err }
+	return t, nil
+}
+
+func (r *TaskRepository) Create(ctx context.Context, actor string, in taskapp.CreateInput) (*taskapp.Task, error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil { return nil, fmt.Errorf("begin task creation: %w", err) }
+	defer tx.Rollback(ctx)
+
+	t := &taskapp.Task{}
+	err = tx.QueryRow(ctx, `
+		INSERT INTO tasks (title, description, type, status, priority, created_by)
+		VALUES ($1, $2, 'standard', 'planned', $3, $4)
+		RETURNING id::text, title, description, type::text, status::text,
+			priority::text, created_by::text, created_at, updated_at, archived_at
+	`, in.Title, in.Description, in.Priority, actor).Scan(
+		&t.ID, &t.Title, &t.Description, &t.Type, &t.Status, &t.Priority,
+		&t.CreatedBy, &t.CreatedAt, &t.UpdatedAt, &t.ArchivedAt)
+	if err != nil { return nil, fmt.Errorf("insert task: %w", err) }
+
+	err = tx.QueryRow(ctx, `
+		INSERT INTO task_cycles (task_id, cycle_number, planned_start_date, planned_due_date)
+		VALUES ($1, 1, $2, $3)
+		RETURNING cycle_number, started_at, completed_at, planned_start_date, planned_due_date
+	`, t.ID, in.PlannedStartDate, in.PlannedDueDate).Scan(
+		&t.CycleNumber, &t.StartedAt, &t.CompletedAt, &t.PlannedStartDate, &t.PlannedDueDate)
+	if err != nil { return nil, fmt.Errorf("create initial task cycle: %w", err) }
+
+	_, err = tx.Exec(ctx, `
+		INSERT INTO task_status_history (task_id, cycle_id, previous_status, new_status, changed_by)
+		SELECT $1, id, NULL, 'planned', $2 FROM task_cycles
+		WHERE task_id = $1 AND is_current = TRUE
+	`, t.ID, actor)
+	if err != nil { return nil, fmt.Errorf("write initial status: %w", err) }
+	if err := writeTaskEvent(ctx, tx, t.ID, nil, actor, "created", nil, map[string]any{"title": t.Title, "status": t.Status}, ""); err != nil { return nil, err }
+	if err := addAssignees(ctx, tx, t.ID, actor, in.AssigneeIDs); err != nil { return nil, err }
+	for _, id := range in.AssigneeIDs {
+		if id == actor { continue }
+		_, err = tx.Exec(ctx, `
+			INSERT INTO notifications (user_id, task_id, type, title, message)
+			VALUES ($1, $2, 'task_assigned', 'Новая задача', $3)
+		`, id, t.ID, t.Title)
+		if err != nil { return nil, fmt.Errorf("notify assignee: %w", err) }
+	}
+	t.AssigneeIDs = in.AssigneeIDs
+	if err := saveTaskVersion(ctx, tx, t, actor); err != nil { return nil, err }
+	if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit task creation: %w", err) }
+	return t, nil
+}
+
+func addAssignees(ctx context.Context, tx pgx.Tx, taskID, actor string, ids []string) error {
+	if len(ids) == 0 { return nil }
+	_, err := tx.Exec(ctx, `
+		INSERT INTO task_assignees (task_id, user_id, assigned_by)
+		SELECT $1, u.id, $3 FROM users u
+		WHERE u.id = ANY($2::uuid[]) AND u.is_active = TRUE
+		ON CONFLICT (task_id, user_id) DO NOTHING
+	`, taskID, ids, actor)
+	if err != nil { return fmt.Errorf("assign task users: %w", err) }
+	var count int
+	if err := tx.QueryRow(ctx, `
+		SELECT COUNT(*) FROM users WHERE id = ANY($1::uuid[]) AND is_active = TRUE
+	`, ids).Scan(&count); err != nil { return fmt.Errorf("validate assignees: %w", err) }
+	if count != len(ids) { return taskapp.ErrInvalidInput }
+	return nil
+}
+
+func (r *TaskRepository) List(ctx context.Context, actor string, admin bool, f taskapp.Filter) (*taskapp.Page, error) {
+	var cursorAt *time.Time
+	var cursorID any
+	if f.Cursor != "" {
+		data, err := base64.RawURLEncoding.DecodeString(f.Cursor)
+		if err != nil { return nil, taskapp.ErrInvalidInput }
+		parts := strings.SplitN(string(data), "|", 2)
+		if len(parts) != 2 { return nil, taskapp.ErrInvalidInput }
+		parsed, err := time.Parse(time.RFC3339Nano, parts[0])
+		if err != nil || parts[1] == "" { return nil, taskapp.ErrInvalidInput }
+		cursorAt, cursorID = &parsed, parts[1]
+	}
+	rows, err := r.pool.Query(ctx, taskSelect+`
+		WHERE ($2::boolean OR t.created_by = $1 OR EXISTS (
+			SELECT 1 FROM task_assignees ax WHERE ax.task_id = t.id AND ax.user_id = $1
+		))
+		AND ($3 = '' OR t.status::text = $3)
+		AND ($4 = '' OR t.priority::text = $4)
+		AND ($5 = '' OR t.type::text = $5)
+		AND ($6 = '' OR to_tsvector('russian', t.title || ' ' || t.description)
+			@@ plainto_tsquery('russian', $6))
+		AND ($7::uuid IS NULL OR EXISTS (
+			SELECT 1 FROM task_assignees af WHERE af.task_id = t.id AND af.user_id = $7
+		))
+		AND ($8::boolean OR t.archived_at IS NULL)
+		AND ($9::timestamptz IS NULL OR (t.created_at, t.id) < ($9, $10::uuid))
+		ORDER BY t.created_at DESC, t.id DESC
+		LIMIT $11
+	`, actor, admin, f.Status, f.Priority, f.Type, f.Search, nullableUUID(f.AssignedTo),
+		f.IncludeArchived, cursorAt, cursorID, f.Limit+1)
+	if err != nil { return nil, fmt.Errorf("list tasks: %w", err) }
+	defer rows.Close()
+
+	items := make([]taskapp.Task, 0, f.Limit+1)
+	for rows.Next() {
+		t, scanErr := scanTask(rows)
+		if scanErr != nil { return nil, fmt.Errorf("scan task list: %w", scanErr) }
+		items = append(items, *t)
+	}
+	if err := rows.Err(); err != nil { return nil, fmt.Errorf("iterate tasks: %w", err) }
+	page := &taskapp.Page{Items: items}
+	if len(items) > f.Limit {
+		page.HasMore = true
+		page.Items = items[:f.Limit]
+		last := page.Items[len(page.Items)-1]
+		page.NextCursor = base64.RawURLEncoding.EncodeToString([]byte(last.CreatedAt.Format(time.RFC3339Nano)+"|"+last.ID))
+	}
+	if page.Items == nil { page.Items = []taskapp.Task{} }
+	return page, nil
+}
+
+func nullableUUID(v string) any { if v == "" { return nil }; return v }
+
+func (r *TaskRepository) Get(ctx context.Context, actor string, admin bool, id string) (*taskapp.Task, error) {
+	t, err := scanTask(r.pool.QueryRow(ctx, taskSelect+`
+		WHERE t.id = $1 AND ($3::boolean OR t.created_by = $2 OR
+			EXISTS (SELECT 1 FROM task_assignees a WHERE a.task_id = t.id AND a.user_id = $2))
+	`, id, actor, admin))
+	if errors.Is(err, pgx.ErrNoRows) { return nil, taskapp.ErrNotFound }
+	if err != nil { return nil, fmt.Errorf("get task: %w", err) }
+	return t, nil
+}
+
+func (r *TaskRepository) Update(ctx context.Context, actor string, admin bool, id string, in taskapp.UpdateInput) (*taskapp.Task, error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil { return nil, fmt.Errorf("begin task update: %w", err) }
+	defer tx.Rollback(ctx)
+	t, err := scanTask(tx.QueryRow(ctx, taskSelect+`
+		WHERE t.id = $1 AND ($3::boolean OR t.created_by = $2)
+		FOR UPDATE OF t
+	`, id, actor, admin))
+	if errors.Is(err, pgx.ErrNoRows) { return nil, taskapp.ErrNotFound }
+	if err != nil { return nil, fmt.Errorf("load task: %w", err) }
+
+	old := map[string]any{"title": t.Title, "description": t.Description, "priority": t.Priority}
+	if in.Title != nil { t.Title = *in.Title }
+	if in.Description != nil { t.Description = *in.Description }
+	if in.Priority != nil { t.Priority = *in.Priority }
+	if in.PlannedStartDate != nil { t.PlannedStartDate = *in.PlannedStartDate }
+	if in.PlannedDueDate != nil { t.PlannedDueDate = *in.PlannedDueDate }
+	if t.PlannedStartDate != nil && t.PlannedDueDate != nil && t.PlannedDueDate.Before(*t.PlannedStartDate) {
+		return nil, taskapp.ErrInvalidInput
+	}
+	_, err = tx.Exec(ctx, `
+		UPDATE tasks SET title=$2, description=$3, priority=$4, updated_at=NOW() WHERE id=$1
+	`, id, t.Title, t.Description, t.Priority)
+	if err != nil { return nil, fmt.Errorf("update task: %w", err) }
+	_, err = tx.Exec(ctx, `
+		UPDATE task_cycles SET planned_start_date=$2, planned_due_date=$3
+		WHERE task_id=$1 AND is_current=TRUE
+	`, id, t.PlannedStartDate, t.PlannedDueDate)
+	if err != nil { return nil, fmt.Errorf("update task dates: %w", err) }
+	if err := addAssignees(ctx, tx, id, actor, in.AddAssigneeIDs); err != nil { return nil, err }
+	for _, assigneeID := range in.AddAssigneeIDs {
+		_, err = tx.Exec(ctx, `
+			INSERT INTO notifications (user_id, task_id, type, title, message)
+			VALUES ($1, $2, 'task_assigned', 'Вас назначили на задачу', $3)
+		`, assigneeID, id, t.Title)
+		if err != nil { return nil, fmt.Errorf("notify newly assigned user: %w", err) }
+	}
+	if err := writeTaskEvent(ctx, tx, id, nil, actor, "updated", old,
+		map[string]any{"title": t.Title, "description": t.Description, "priority": t.Priority}, ""); err != nil { return nil, err }
+	t, err = scanTask(tx.QueryRow(ctx, taskSelect+ " WHERE t.id=$1", id))
+	if err != nil { return nil, fmt.Errorf("reload task: %w", err) }
+	if err := saveTaskVersion(ctx, tx, t, actor); err != nil { return nil, err }
+	if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit task update: %w", err) }
+	return t, nil
+}
+
+func (r *TaskRepository) Transition(ctx context.Context, actor string, admin bool, id, next, reason string) (*taskapp.Task, error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil { return nil, fmt.Errorf("begin status transition: %w", err) }
+	defer tx.Rollback(ctx)
+	t, err := scanTask(tx.QueryRow(ctx, taskSelect+`
+		WHERE t.id=$1 AND ($3::boolean OR t.created_by=$2 OR
+			EXISTS (SELECT 1 FROM task_assignees a WHERE a.task_id=t.id AND a.user_id=$2))
+		FOR UPDATE OF t
+	`, id, actor, admin))
+	if errors.Is(err, pgx.ErrNoRows) { return nil, taskapp.ErrNotFound }
+	if err != nil { return nil, fmt.Errorf("lock task: %w", err) }
+	if t.Status == next { return t, nil }
+	if !canTransition(t.Status, next) { return nil, taskapp.ErrInvalidTransition }
+	if t.Status == "successful" && strings.TrimSpace(reason) == "" { return nil, taskapp.ErrReasonRequired }
+
+	var cycleID string
+	err = tx.QueryRow(ctx, `
+		SELECT id::text FROM task_cycles WHERE task_id=$1 AND is_current=TRUE FOR UPDATE
+	`, id).Scan(&cycleID)
+	if err != nil { return nil, fmt.Errorf("lock task cycle: %w", err) }
+
+	if t.Status == "successful" {
+		_, err = tx.Exec(ctx, `
+			UPDATE task_cycles SET is_current=FALSE, completed_at=COALESCE(completed_at,NOW()) WHERE id=$1
+		`, cycleID)
+		if err != nil { return nil, fmt.Errorf("close previous cycle: %w", err) }
+		var number int
+		err = tx.QueryRow(ctx, ` SELECT COALESCE(MAX(cycle_number),0)+1 FROM task_cycles WHERE task_id=$1 `, id).Scan(&number)
+		if err != nil { return nil, fmt.Errorf("next cycle number: %w", err) }
+		err = tx.QueryRow(ctx, `
+			INSERT INTO task_cycles (task_id,cycle_number,started_at,rework_reason)
+			VALUES ($1,$2,NOW(),$3) RETURNING id::text
+		`, id, number, reason).Scan(&cycleID)
+		if err != nil { return nil, fmt.Errorf("create rework cycle: %w", err) }
+	} else if next == "in_progress" {
+		_, err = tx.Exec(ctx, `
+			UPDATE task_cycles SET started_at=COALESCE(started_at,NOW()) WHERE id=$1
+		`, cycleID)
+		if err != nil { return nil, fmt.Errorf("record actual work start: %w", err) }
+	}
+	if next == "successful" || next == "not_relevant" {
+		_, err = tx.Exec(ctx, ` UPDATE task_cycles SET completed_at=NOW() WHERE id=$1 `, cycleID)
+		if err != nil { return nil, fmt.Errorf("complete task cycle: %w", err) }
+	}
+	_, err = tx.Exec(ctx, ` UPDATE tasks SET status=$2,updated_at=NOW() WHERE id=$1 `, id, next)
+	if err != nil { return nil, fmt.Errorf("change task status: %w", err) }
+	_, err = tx.Exec(ctx, `
+		INSERT INTO task_status_history (task_id,cycle_id,previous_status,new_status,changed_by,reason)
+		VALUES ($1,$2,$3,$4,$5,NULLIF($6,''))
+	`, id, cycleID, t.Status, next, actor, reason)
+	if err != nil { return nil, fmt.Errorf("write status history: %w", err) }
+	if err := writeTaskEvent(ctx, tx, id, &cycleID, actor, "status_changed",
+		map[string]any{"status": t.Status}, map[string]any{"status": next}, reason); err != nil { return nil, err }
+	_, err = tx.Exec(ctx, `
+		INSERT INTO notifications (user_id,task_id,type,title,message)
+		SELECT recipients.user_id,$1,'task_status_changed','Изменился статус задачи',$3
+		FROM (
+			SELECT created_by AS user_id FROM tasks WHERE id=$1
+			UNION SELECT user_id FROM task_assignees WHERE task_id=$1
+		) recipients WHERE recipients.user_id<>$2
+	`, id, actor, t.Title+" — "+next)
+	if err != nil { return nil, fmt.Errorf("notify status change: %w", err) }
+	t, err = scanTask(tx.QueryRow(ctx, taskSelect+" WHERE t.id=$1", id))
+	if err != nil { return nil, fmt.Errorf("reload task after transition: %w", err) }
+	if err := saveTaskVersion(ctx, tx, t, actor); err != nil { return nil, err }
+	if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit status transition: %w", err) }
+	return t, nil
+}
+
+func canTransition(from, to string) bool {
+	switch from {
+	case "planned": return to == "in_progress" || to == "not_relevant"
+	case "in_progress": return to == "reassessment" || to == "testing" || to == "not_relevant"
+	case "reassessment": return to == "in_progress" || to == "testing" || to == "not_relevant"
+	case "testing": return to == "in_progress" || to == "reassessment" || to == "successful" || to == "not_relevant"
+	case "successful": return to == "in_progress"
+	default: return false
+	}
+}
+
+func (r *TaskRepository) Archive(ctx context.Context, actor string, admin bool, id string, archived bool) error {
+	tag, err := r.pool.Exec(ctx, `
+		UPDATE tasks SET archived_at=CASE WHEN $4 THEN COALESCE(archived_at,NOW()) ELSE NULL END,
+			updated_at=NOW() WHERE id=$1 AND ($3::boolean OR created_by=$2)
+	`, id, actor, admin, archived)
+	if err != nil { return fmt.Errorf("archive task: %w", err) }
+	if tag.RowsAffected()==0 { return taskapp.ErrNotFound }
+	event := "unarchived"
+	if archived { event = "archived" }
+	return writeTaskEvent(ctx, r.pool, id, nil, actor, event, nil, map[string]any{"archived":archived}, "")
+}
+
+func (r *TaskRepository) History(ctx context.Context, actor string, admin bool, id string, limit int) ([]taskapp.HistoryItem, error) {
+	rows, err := r.pool.Query(ctx, `
+		SELECT id::text,event_type,COALESCE(old_value::text,''),COALESCE(new_value::text,''),
+			COALESCE(reason,''),actor_id::text,created_at
+		FROM (
+			SELECT e.id,e.event_type,e.old_value,e.new_value,e.reason,e.actor_id,e.created_at
+			FROM task_events e WHERE e.task_id=$1
+			UNION ALL
+			SELECT h.id,'status_changed',jsonb_build_object('status',h.previous_status),
+				jsonb_build_object('status',h.new_status),h.reason,h.changed_by,h.created_at
+			FROM task_status_history h WHERE h.task_id=$1
+		) events
+		WHERE EXISTS (SELECT 1 FROM tasks t WHERE t.id=$1 AND ($3::boolean OR t.created_by=$2 OR
+			EXISTS (SELECT 1 FROM task_assignees a WHERE a.task_id=t.id AND a.user_id=$2)))
+		ORDER BY created_at DESC,id DESC LIMIT $4
+	`, id, actor, admin, limit)
+	if err != nil { return nil, fmt.Errorf("list task history: %w", err) }
+	defer rows.Close()
+	result := make([]taskapp.HistoryItem,0,limit)
+	for rows.Next() {
+		var item taskapp.HistoryItem
+		var actorID *string
+		if err := rows.Scan(&item.ID,&item.Type,&item.OldValue,&item.NewValue,&item.Reason,&actorID,&item.CreatedAt); err != nil {
+			return nil, fmt.Errorf("scan task history: %w", err)
+		}
+		item.ActorID=actorID
+		result=append(result,item)
+	}
+	if err:=rows.Err();err!=nil{return nil,fmt.Errorf("iterate task history: %w",err)}
+	if len(result)==0 { if _,err:=r.Get(ctx,actor,admin,id);err!=nil{return nil,err} }
+	return result,nil
+}
+
+func (r *TaskRepository) ListComments(ctx context.Context, actor string, admin bool, id string, limit int) ([]taskapp.Comment,error) {
+	rows,err:=r.pool.Query(ctx,`
+		SELECT c.id::text,c.task_id::text,c.author_id::text,c.content,c.created_at,c.updated_at
+		FROM task_comments c WHERE c.task_id=$1 AND EXISTS (
+			SELECT 1 FROM tasks t WHERE t.id=$1 AND ($3::boolean OR t.created_by=$2 OR
+				EXISTS(SELECT 1 FROM task_assignees a WHERE a.task_id=t.id AND a.user_id=$2)))
+		ORDER BY c.created_at ASC,c.id ASC LIMIT $4
+	`,id,actor,admin,limit)
+	if err!=nil{return nil,fmt.Errorf("list comments: %w",err)}
+	defer rows.Close()
+	result:=make([]taskapp.Comment,0,limit)
+	for rows.Next(){
+		var c taskapp.Comment
+		if err:=rows.Scan(&c.ID,&c.TaskID,&c.AuthorID,&c.Content,&c.CreatedAt,&c.UpdatedAt);err!=nil{return nil,fmt.Errorf("scan comment: %w",err)}
+		result=append(result,c)
+	}
+	if err:=rows.Err();err!=nil{return nil,fmt.Errorf("iterate comments: %w",err)}
+	if _,err:=r.Get(ctx,actor,admin,id);err!=nil{return nil,err}
+	return result,nil
+}
+
+func (r *TaskRepository) AddComment(ctx context.Context, actor string, admin bool, id, content string) (*taskapp.Comment,error) {
+	tx,err:=r.pool.Begin(ctx);if err!=nil{return nil,fmt.Errorf("begin comment creation: %w",err)}
+	defer tx.Rollback(ctx)
+	if !canAccessTask(ctx,tx,actor,admin,id){return nil,taskapp.ErrNotFound}
+	var c taskapp.Comment
+	err=tx.QueryRow(ctx,`
+		INSERT INTO task_comments(task_id,author_id,content) VALUES($1,$2,$3)
+		RETURNING id::text,task_id::text,author_id::text,content,created_at,updated_at
+	`,id,actor,content).Scan(&c.ID,&c.TaskID,&c.AuthorID,&c.Content,&c.CreatedAt,&c.UpdatedAt)
+	if err!=nil{return nil,fmt.Errorf("insert comment: %w",err)}
+	if err:=writeTaskEvent(ctx,tx,id,nil,actor,"comment_added",nil,map[string]any{"comment_id":c.ID},"");err!=nil{return nil,err}
+	if err:=tx.Commit(ctx);err!=nil{return nil,fmt.Errorf("commit comment: %w",err)}
+	return &c,nil
+}
+
+func (r *TaskRepository) EditComment(ctx context.Context, actor string, admin bool, id, content string) (*taskapp.Comment,error) {
+	tx,err:=r.pool.Begin(ctx);if err!=nil{return nil,fmt.Errorf("begin comment edit: %w",err)}
+	defer tx.Rollback(ctx)
+	var c taskapp.Comment
+	var previous string
+	err=tx.QueryRow(ctx,`
+		SELECT id::text,task_id::text,author_id::text,content,created_at,updated_at
+		FROM task_comments WHERE id=$1 FOR UPDATE
+	`,id).Scan(&c.ID,&c.TaskID,&c.AuthorID,&previous,&c.CreatedAt,&c.UpdatedAt)
+	if errors.Is(err,pgx.ErrNoRows){return nil,taskapp.ErrNotFound}
+	if err!=nil{return nil,fmt.Errorf("load comment: %w",err)}
+	if c.AuthorID!=actor && !admin{return nil,taskapp.ErrForbidden}
+	_,err=tx.Exec(ctx,` INSERT INTO task_comment_versions(comment_id,previous_content,changed_by) VALUES($1,$2,$3) `,id,previous,actor)
+	if err!=nil{return nil,fmt.Errorf("save comment version: %w",err)}
+	err=tx.QueryRow(ctx,`
+		UPDATE task_comments SET content=$2,updated_at=NOW() WHERE id=$1 RETURNING content,updated_at
+	`,id,content).Scan(&c.Content,&c.UpdatedAt)
+	if err!=nil{return nil,fmt.Errorf("update comment: %w",err)}
+	if err:=writeTaskEvent(ctx,tx,c.TaskID,nil,actor,"comment_edited",map[string]any{"comment_id":id},map[string]any{"comment_id":id},"");err!=nil{return nil,err}
+	if err:=tx.Commit(ctx);err!=nil{return nil,fmt.Errorf("commit comment edit: %w",err)}
+	return &c,nil
+}
+
+type eventExec interface {
+	Exec(context.Context,string,...any)(pgconn.CommandTag,error)
+}
+
+func writeTaskEvent(ctx context.Context, db eventExec, taskID string, cycleID *string, actor, event string, oldValue,newValue any, reason string) error {
+	oldJSON,err:=json.Marshal(oldValue);if err!=nil{return fmt.Errorf("marshal old value: %w",err)}
+	newJSON,err:=json.Marshal(newValue);if err!=nil{return fmt.Errorf("marshal new value: %w",err)}
+	_,err=db.Exec(ctx,`
+		INSERT INTO task_events(task_id,cycle_id,actor_id,event_type,old_value,new_value,reason)
+		VALUES($1,$2,$3,$4,$5::jsonb,$6::jsonb,NULLIF($7,''))
+	`,taskID,cycleID,actor,event,nullableJSON(oldValue,oldJSON),nullableJSON(newValue,newJSON),reason)
+	if err!=nil{return fmt.Errorf("write task event: %w",err)}
+	return nil
+}
+
+func nullableJSON(value any,data []byte) any { if value==nil{return nil};return data }
+
+func saveTaskVersion(ctx context.Context, tx pgx.Tx, t *taskapp.Task, actor string) error {
+	data,err:=json.Marshal(t);if err!=nil{return fmt.Errorf("marshal task snapshot: %w",err)}
+	var number int
+	err=tx.QueryRow(ctx,` SELECT COALESCE(MAX(version_number),0)+1 FROM task_versions WHERE task_id=$1 `,t.ID).Scan(&number)
+	if err!=nil{return fmt.Errorf("get task version number: %w",err)}
+	_,err=tx.Exec(ctx,`
+		INSERT INTO task_versions(task_id,version_number,snapshot,changed_by) VALUES($1,$2,$3::jsonb,$4)
+	`,t.ID,number,data,actor)
+	if err!=nil{return fmt.Errorf("save task snapshot: %w",err)}
+	return nil
+}
+
+func canAccessTask(ctx context.Context, tx pgx.Tx, actor string, admin bool, id string) bool {
+	var allowed bool
+	err:=tx.QueryRow(ctx,`
+		SELECT EXISTS(SELECT 1 FROM tasks t WHERE t.id=$1 AND ($3::boolean OR t.created_by=$2 OR
+			EXISTS(SELECT 1 FROM task_assignees a WHERE a.task_id=t.id AND a.user_id=$2)))
+	`,id,actor,admin).Scan(&allowed)
+	return err==nil && allowed
+}

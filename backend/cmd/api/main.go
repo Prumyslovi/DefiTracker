@@ -15,6 +15,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	authapp "defitracker/internal/application/auth"
+	taskapp "defitracker/internal/application/tasks"
 	"defitracker/internal/config"
 	"defitracker/internal/infrastructure/postgres"
 	"defitracker/internal/infrastructure/security"
@@ -56,7 +57,10 @@ func main() {
 		userRepository, tokenManager, security.VerifyPasswordContext, dummyHash, cfg.AccessTokenTTL, cfg.RefreshTokenTTL,
 	)
 	authHandler := httpserver.NewAuthHandler(authService)
-	router := httpserver.NewRouter(pool, tokenManager, authHandler)
+	taskRepository := postgres.NewTaskRepository(pool)
+	taskService := taskapp.NewService(taskRepository)
+	taskHandler := httpserver.NewTaskHandler(taskService)
+	router := httpserver.NewRouter(pool, tokenManager, authHandler, taskHandler)
 
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
