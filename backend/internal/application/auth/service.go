@@ -102,6 +102,10 @@ func (s *Service) Login(
 		s.sessions.Abort(sessionID)
 		return nil, findErr
 	}
+	if err := ctx.Err(); err != nil {
+		s.sessions.Abort(sessionID)
+		return nil, err
+	}
 
 	var userID *string
 	hash := s.dummyHash
