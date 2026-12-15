@@ -16,6 +16,7 @@ import (
 
 	authapp "defitracker/internal/application/auth"
 	taskapp "defitracker/internal/application/tasks"
+	recapp "defitracker/internal/application/recurrence"
 	userapp "defitracker/internal/application/users"
 	"defitracker/internal/config"
 	"defitracker/internal/infrastructure/postgres"
@@ -71,10 +72,18 @@ func main() {
 	taskRepository := postgres.NewTaskRepository(pool)
 	taskService := taskapp.NewService(taskRepository)
 	taskHandler := httpserver.NewTaskHandler(taskService)
-	userRepository := postgres.NewUserManagementRepository(pool)
-	userService := userapp.NewService(userRepository, security.HashPasswordContext, security.VerifyPasswordContext)
+	managementUserRepository := postgres.NewUserManagementRepository(pool)
+	userService := userapp.NewService(managementUserRepository, security.HashPasswordContext, security.VerifyPasswordContext)
 	userHandler := httpserver.NewUserHandler(userService)
-	router := httpserver.NewRouter(pool, tokenManager, authHandler, taskHandler, userHandler)
+
+	recurrenceRepository := postgres.NewRecurrenceRepository(pool)
+	recurrenceService := recapp.NewService(recurrenceRepository)
+	recurrenceHandler := httpserver.NewRecurrenceHandler(recurrenceService)
+	router := httpserver.NewRouter(pool, tokenManager, authHandler, taskHandler, userHandler, recurrenceHandler)
+
+	workerCtx, workerCancel := context.WithCancel(context.Background())
+	defer workerCancel()
+	go runRecurringWorker(workerCtx, recurrenceService)
 
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
@@ -106,5 +115,31 @@ func main() {
 	defer shutdownCancel()
 	if err := server.Shutdown(shutdownCtx); err != nil {
 		log.Printf("HTTP shutdown error: %v", err)
+	}
+	workerCancel()
+}
+
+
+func runRecurringWorker(ctx context.Context, service *recapp.Service) {
+	process := func() {
+		count, err := service.ProcessDue(ctx)
+		if err != nil {
+			log.Printf("Обработка повторяющихся задач завершилась ошибкой: %v", err)
+			return
+		}
+		if count > 0 {
+			log.Printf("Создано повторяющихся задач: %d", count)
+		}
+	}
+	process()
+	ticker := time.NewTicker(time.Minute)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			process()
+		}
 	}
 }
