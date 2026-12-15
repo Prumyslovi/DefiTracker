@@ -22,7 +22,7 @@ type CreateLoginSessionRequest struct {
 	Email string `json:"email" binding:"required,email,max=254"`
 }
 
-type LoginRequest struct {
+type RefreshRequest struct {\n\tRefreshToken string `json:"refresh_token" binding:"required,min=40,max=64"`\n}\n\ntype LogoutRequest struct {\n\tRefreshToken string `json:"refresh_token" binding:"required,min=40,max=64"`\n}\n\ntype LoginRequest struct {
 	SessionID string `json:"session_id" binding:"required,min=40,max=64"`
 	Password  string `json:"password" binding:"required,min=12,max=128"`
 }
@@ -74,7 +74,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 
 func loginResponse(result *authapp.LoginResult) gin.H {
 	return gin.H{
-		"access_token": result.AccessToken,
+		"access_token": result.AccessToken,\n\t\t"refresh_token": result.RefreshToken,
 		"token_type": "Bearer",
 		"expires_in": result.ExpiresIn,
 		"user": gin.H{
@@ -103,6 +103,47 @@ func (h *AuthHandler) writeAuthError(c *gin.Context, err error) {
 	default:
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "authentication failed"})
 	}
+}
+
+
+func (h *AuthHandler) Refresh(c *gin.Context) {
+	var request RefreshRequest
+	if err := c.ShouldBindJSON(&request); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
+		return
+	}
+	result, err := h.service.Refresh(c.Request.Context(), request.RefreshToken, c.ClientIP())
+	if err != nil {
+		if errors.Is(err, authapp.ErrInvalidRefreshToken) || errors.Is(err, authapp.ErrRefreshTokenReuse) {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid refresh token"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "token refresh failed"})
+		return
+	}
+	c.JSON(http.StatusOK, loginResponse(result))
+}
+
+func (h *AuthHandler) Logout(c *gin.Context) {
+	var request LogoutRequest
+	if err := c.ShouldBindJSON(&request); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
+		return
+	}
+	if err := h.service.Logout(c.Request.Context(), request.RefreshToken); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "logout failed"})
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func (h *AuthHandler) LogoutAll(c *gin.Context) {
+	userID := c.GetString("user_id")
+	if err := h.service.LogoutAll(c.Request.Context(), userID); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "logout failed"})
+		return
+	}
+	c.Status(http.StatusNoContent)
 }
 
 func (h *AuthHandler) CurrentUser(c *gin.Context) {

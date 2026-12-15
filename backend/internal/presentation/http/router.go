@@ -38,6 +38,9 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
 	auth := api.Group("/auth")
 	auth.POST("/login/session", authHandler.CreateLoginSession)
 	auth.POST("/login", authHandler.Login)
+	auth.POST("/refresh", authHandler.Refresh)
+	auth.POST("/logout", authHandler.Logout)
+	auth.POST("/logout-all", AuthMiddleware(tokenManager), authHandler.LogoutAll)
 	auth.GET("/me", AuthMiddleware(tokenManager), authHandler.CurrentUser)
 	return router
 }

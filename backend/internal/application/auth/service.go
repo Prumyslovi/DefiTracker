@@ -2,6 +2,10 @@ package auth
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"strings"
 	"time"
@@ -28,12 +32,14 @@ type Service struct {
 	sessions       *LoginSessions
 	queue          *LoginQueue
 	accessTokenTTL time.Duration
+	refreshTokenTTL time.Duration
 }
 
 type LoginResult struct {
-	AccessToken string
-	User        *domain.User
-	ExpiresIn   int64
+	AccessToken  string
+	RefreshToken string
+	User         *domain.User
+	ExpiresIn    int64
 }
 
 type LoginAttemptResult struct {
@@ -47,16 +53,17 @@ func NewService(
 	tokens TokenIssuer,
 	verifyPassword PasswordVerifier,
 	dummyHash string,
-	accessTokenTTL time.Duration,
+	accessTokenTTL, refreshTokenTTL time.Duration,
 ) *Service {
 	return &Service{
-		users:          users,
-		tokens:         tokens,
+		users: users,
+		tokens: tokens,
 		verifyPassword: verifyPassword,
-		dummyHash:      dummyHash,
-		sessions:       NewLoginSessions(),
-		queue:          NewLoginQueue(10, 30, 30*time.Second),
+		dummyHash: dummyHash,
+		sessions: NewLoginSessions(),
+		queue: NewLoginQueue(10, 30, 30*time.Second),
 		accessTokenTTL: accessTokenTTL,
+		refreshTokenTTL: refreshTokenTTL,
 	}
 }
 
@@ -96,6 +103,9 @@ func (s *Service) Login(
 
 	if err := verificationCtx.Err(); err != nil {
 		s.sessions.Abort(sessionID)
+		if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+			return nil, ErrLoginQueueTimeout
+		}
 		return nil, err
 	}
 	if !s.sessions.Valid(sessionID) {
@@ -150,7 +160,6 @@ func (s *Service) Login(
 		return &LoginAttemptResult{Remaining: remaining, SessionGone: gone}, ErrInvalidCredentials
 	}
 
-	// Успешная проверка уничтожает временную сессию, даже если клиент уже отключился.
 	s.sessions.Finish(sessionID, true)
 	if err := ctx.Err(); err != nil {
 		if auditErr := s.recordAuthEventSafely(userID, email, ipAddress, true); auditErr != nil {
@@ -159,35 +168,108 @@ func (s *Service) Login(
 		return nil, err
 	}
 
-	accessToken, err := s.tokens.GenerateAccessToken(user.ID, user.Role)
+	login, err := s.createLoginResult(ctx, user, ipAddress)
 	if err != nil {
 		return nil, err
 	}
 	if err := s.recordAuthEventSafely(userID, email, ipAddress, true); err != nil {
+		_ = s.users.RevokeRefreshSession(context.Background(), hashRefreshToken(login.RefreshToken))
+		return nil, err
+	}
+	return &LoginAttemptResult{Login: login, SessionGone: true}, nil
+}
+
+func (s *Service) Refresh(ctx context.Context, refreshToken, ipAddress string) (*LoginResult, error) {
+	if strings.TrimSpace(refreshToken) == "" {
+		return nil, ErrInvalidRefreshToken
+	}
+
+	newToken, err := generateRefreshToken()
+	if err != nil {
 		return nil, err
 	}
 
-	return &LoginAttemptResult{
-		Login: &LoginResult{
-			AccessToken: accessToken,
-			User:        user,
-			ExpiresIn:   int64(s.accessTokenTTL.Seconds()),
-		},
-		SessionGone: true,
+	user, err := s.users.RotateRefreshSession(
+		ctx,
+		hashRefreshToken(refreshToken),
+		hashRefreshToken(newToken),
+		ipAddress,
+		time.Now().Add(s.refreshTokenTTL),
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	accessToken, err := s.tokens.GenerateAccessToken(user.ID, user.Role)
+	if err != nil {
+		_ = s.users.RevokeRefreshSession(context.Background(), hashRefreshToken(newToken))
+		return nil, err
+	}
+
+	if err := s.recordAuthEventSafely(&user.ID, user.Email, ipAddress, true); err != nil {
+		_ = s.users.RevokeRefreshSession(context.Background(), hashRefreshToken(newToken))
+		return nil, err
+	}
+
+	return &LoginResult{
+		AccessToken: accessToken,
+		RefreshToken: newToken,
+		User: user,
+		ExpiresIn: int64(s.accessTokenTTL.Seconds()),
 	}, nil
 }
 
-func (s *Service) recordAuthEvent(
-	ctx context.Context,
-	userID *string,
-	email, ipAddress string,
-	success bool,
-) error {
-	return s.users.CreateAuthEvent(ctx, userID, email, ipAddress, "login", success)
+func (s *Service) Logout(ctx context.Context, refreshToken string) error {
+	if strings.TrimSpace(refreshToken) == "" {
+		return nil
+	}
+	return s.users.RevokeRefreshSession(ctx, hashRefreshToken(refreshToken))
+}
+
+func (s *Service) LogoutAll(ctx context.Context, userID string) error {
+	if strings.TrimSpace(userID) == "" {
+		return ErrUserNotFound
+	}
+	return s.users.RevokeUserRefreshSessions(ctx, userID)
+}
+
+func (s *Service) createLoginResult(ctx context.Context, user *domain.User, ipAddress string) (*LoginResult, error) {
+	accessToken, err := s.tokens.GenerateAccessToken(user.ID, user.Role)
+	if err != nil {
+		return nil, err
+	}
+	refreshToken, err := generateRefreshToken()
+	if err != nil {
+		return nil, err
+	}
+	if err := s.users.CreateRefreshSession(
+		ctx, user.ID, hashRefreshToken(refreshToken), ipAddress, time.Now().Add(s.refreshTokenTTL),
+	); err != nil {
+		return nil, err
+	}
+	return &LoginResult{
+		AccessToken: accessToken,
+		RefreshToken: refreshToken,
+		User: user,
+		ExpiresIn: int64(s.accessTokenTTL.Seconds()),
+	}, nil
+}
+
+func generateRefreshToken() (string, error) {
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(raw), nil
+}
+
+func hashRefreshToken(token string) string {
+	hash := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(hash[:])
 }
 
 func (s *Service) recordAuthEventSafely(userID *string, email, ipAddress string, success bool) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	return s.recordAuthEvent(ctx, userID, email, ipAddress, success)
+	return s.users.CreateAuthEvent(ctx, userID, email, ipAddress, "login", success)
 }
