@@ -1,7 +1,9 @@
-﻿package main
+package main
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/base64"
 	"errors"
 	"log"
 	"net/http"
@@ -24,73 +26,51 @@ func main() {
 	if err != nil {
 		log.Fatalf("config error: %v", err)
 	}
-
 	gin.SetMode(cfg.GinMode)
 
-	tokenManager, err := security.NewTokenManager(
-		cfg.JWTSecret,
-		cfg.AccessTokenTTL,
-	)
+	tokenManager, err := security.NewTokenManager(cfg.JWTSecret, cfg.AccessTokenTTL)
 	if err != nil {
 		log.Fatalf("JWT initialization error: %v", err)
 	}
 
-	startupCtx, cancel := context.WithTimeout(
-		context.Background(),
-		10*time.Second,
-	)
-	defer cancel()
+	// Хеш создаётся один раз при запуске для одинаковой стоимости проверки неизвестных пользователей.
+	dummyPassword := make([]byte, 32)
+	if _, err := rand.Read(dummyPassword); err != nil {
+		log.Fatalf("dummy password generation error: %v", err)
+	}
+	dummyHash, err := security.HashPassword(base64.RawURLEncoding.EncodeToString(dummyPassword))
+	if err != nil {
+		log.Fatalf("dummy password hash error: %v", err)
+	}
 
+	startupCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
 	pool, err := postgres.NewPool(startupCtx, cfg)
 	if err != nil {
 		log.Fatalf("database connection error: %v", err)
 	}
 	defer pool.Close()
 
-	// Repository
 	userRepository := postgres.NewUserRepository(pool)
-
-	// Application service
 	authService := authapp.NewService(
-		userRepository,
-		tokenManager,
-		security.VerifyPassword,
+		userRepository, tokenManager, security.VerifyPassword, dummyHash, cfg.AccessTokenTTL,
 	)
-
-	// HTTP handler
 	authHandler := httpserver.NewAuthHandler(authService)
-
-	// Router
-	router := httpserver.NewRouter(
-		pool,
-		tokenManager,
-		authHandler,
-	)
+	router := httpserver.NewRouter(pool, tokenManager, authHandler)
 
 	server := &http.Server{
-		Addr:              cfg.HTTPAddr,
-		Handler:           router,
-		ReadHeaderTimeout: 5 * time.Second,
+		Addr: cfg.HTTPAddr, Handler: router, ReadHeaderTimeout: 5 * time.Second,
 	}
-
 	serverErrors := make(chan error, 1)
-
 	go func() {
 		log.Printf("HTTP server listening on %s", cfg.HTTPAddr)
-
-		if err := server.ListenAndServe(); err != nil &&
-			!errors.Is(err, http.ErrServerClosed) {
+		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			serverErrors <- err
 		}
 	}()
 
-	stopCtx, stop := signal.NotifyContext(
-		context.Background(),
-		os.Interrupt,
-		syscall.SIGTERM,
-	)
+	stopCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-
 	select {
 	case err := <-serverErrors:
 		log.Fatalf("HTTP server error: %v", err)
@@ -98,12 +78,8 @@ func main() {
 		log.Println("Shutting down HTTP server...")
 	}
 
-	shutdownCtx, shutdownCancel := context.WithTimeout(
-		context.Background(),
-		10*time.Second,
-	)
+	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer shutdownCancel()
-
 	if err := server.Shutdown(shutdownCtx); err != nil {
 		log.Printf("HTTP shutdown error: %v", err)
 	}

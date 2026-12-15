@@ -12,14 +12,7 @@ import (
 var (
 	ErrInvalidCredentials = errors.New("invalid email or password")
 	ErrLoginRateLimited   = errors.New("login rate limit exceeded")
-)
-
-const (
-	maxFailedAttemptsPerEmail = 5
-	maxFailedAttemptsPerIP    = 10
-
-	emailAttemptWindow = 15 * time.Minute
-	ipAttemptWindow    = time.Minute
+	ErrSessionExpired     = errors.New("login session expired")
 )
 
 type TokenIssuer interface {
@@ -32,108 +25,139 @@ type Service struct {
 	users          UserRepository
 	tokens         TokenIssuer
 	verifyPassword PasswordVerifier
+	dummyHash      string
+	sessions       *LoginSessions
+	queue          *LoginQueue
+	accessTokenTTL time.Duration
 }
 
 type LoginResult struct {
 	AccessToken string
 	User        *domain.User
+	ExpiresIn   int64
+}
+
+type LoginAttemptResult struct {
+	Login       *LoginResult
+	Remaining   int
+	SessionGone bool
 }
 
 func NewService(
 	users UserRepository,
 	tokens TokenIssuer,
 	verifyPassword PasswordVerifier,
+	dummyHash string,
+	accessTokenTTL time.Duration,
 ) *Service {
 	return &Service{
 		users:          users,
 		tokens:         tokens,
 		verifyPassword: verifyPassword,
+		dummyHash:      dummyHash,
+		sessions:       NewLoginSessions(),
+		queue:          NewLoginQueue(10, 30, 30*time.Second),
+		accessTokenTTL: accessTokenTTL,
 	}
+}
+
+func (s *Service) CreateLoginSession(email, ipAddress string) (string, time.Duration, error) {
+	email = strings.ToLower(strings.TrimSpace(email))
+	if email == "" {
+		return "", 0, ErrInvalidCredentials
+	}
+	return s.sessions.Create(email, ipAddress)
 }
 
 func (s *Service) Login(
 	ctx context.Context,
-	email string,
-	password string,
-	ipAddress string,
-) (*LoginResult, error) {
-	email = strings.TrimSpace(strings.ToLower(email))
-
-	if email == "" || password == "" {
-		return nil, ErrInvalidCredentials
+	sessionID, password, ipAddress string,
+) (*LoginAttemptResult, error) {
+	if strings.TrimSpace(sessionID) == "" || password == "" {
+		return nil, ErrLoginSessionNotFound
 	}
 
-	now := time.Now()
-
-	emailAttempts, ipAttempts, err := s.users.CountRecentFailedAuthEvents(
-		ctx,
-		email,
-		ipAddress,
-		now.Add(-emailAttemptWindow),
-		now.Add(-ipAttemptWindow),
-	)
+	email, err := s.sessions.Begin(sessionID)
 	if err != nil {
 		return nil, err
 	}
 
-	if emailAttempts >= maxFailedAttemptsPerEmail ||
-		ipAttempts >= maxFailedAttemptsPerIP {
-		return nil, ErrLoginRateLimited
+	release, err := s.queue.Acquire(ctx)
+	if err != nil {
+		s.sessions.Abort(sessionID)
+		return nil, err
+	}
+	defer release()
+
+	if err := ctx.Err(); err != nil {
+		s.sessions.Abort(sessionID)
+		return nil, err
 	}
 
-	user, err := s.users.FindByEmail(ctx, email)
-	if err != nil {
-		if errors.Is(err, ErrUserNotFound) {
-			if auditErr := s.users.CreateAuthEvent(
-				ctx, nil, email, ipAddress, "login", false,
-			); auditErr != nil {
-				return nil, auditErr
-			}
+	user, findErr := s.users.FindByEmail(ctx, email)
+	if findErr != nil && !errors.Is(findErr, ErrUserNotFound) {
+		s.sessions.Abort(sessionID)
+		return nil, findErr
+	}
 
-			return nil, ErrInvalidCredentials
+	var userID *string
+	hash := s.dummyHash
+	eligible := false
+	if findErr == nil {
+		userID = &user.ID
+		if user.IsActive {
+			hash = user.PasswordHash
+			eligible = true
 		}
+	}
 
+	valid, err := s.verifyPassword(password, hash)
+	if err != nil {
+		s.sessions.Abort(sessionID)
 		return nil, err
 	}
 
-	if !user.IsActive {
-		if err := s.users.CreateAuthEvent(
-			ctx, &user.ID, email, ipAddress, "login", false,
-		); err != nil {
+	if !eligible || !valid {
+		if err := s.recordAuthEvent(ctx, userID, email, ipAddress, false); err != nil {
+			s.sessions.Abort(sessionID)
 			return nil, err
 		}
-
-		return nil, ErrInvalidCredentials
+		remaining, gone := s.sessions.Finish(sessionID, false)
+		return &LoginAttemptResult{Remaining: remaining, SessionGone: gone}, ErrInvalidCredentials
 	}
 
-	passwordValid, err := s.verifyPassword(password, user.PasswordHash)
-	if err != nil {
-		return nil, err
-	}
-
-	if !passwordValid {
-		if err := s.users.CreateAuthEvent(
-			ctx, &user.ID, email, ipAddress, "login", false,
-		); err != nil {
-			return nil, err
+	// Успешная проверка уничтожает временную сессию, даже если клиент уже отключился.
+	s.sessions.Finish(sessionID, true)
+	if err := ctx.Err(); err != nil {
+		if auditErr := s.recordAuthEvent(context.Background(), userID, email, ipAddress, true); auditErr != nil {
+			return nil, auditErr
 		}
-
-		return nil, ErrInvalidCredentials
+		return nil, err
 	}
 
 	accessToken, err := s.tokens.GenerateAccessToken(user.ID, user.Role)
 	if err != nil {
 		return nil, err
 	}
-
-	if err := s.users.CreateAuthEvent(
-		ctx, &user.ID, email, ipAddress, "login", true,
-	); err != nil {
+	if err := s.recordAuthEvent(ctx, userID, email, ipAddress, true); err != nil {
 		return nil, err
 	}
 
-	return &LoginResult{
-		AccessToken: accessToken,
-		User:        user,
+	return &LoginAttemptResult{
+		Login: &LoginResult{
+			AccessToken: accessToken,
+			User:        user,
+			ExpiresIn:   int64(s.accessTokenTTL.Seconds()),
+		},
+		SessionGone: true,
 	}, nil
+}
+
+func (s *Service) recordAuthEvent(
+	ctx context.Context,
+	userID *string,
+	email, ipAddress string,
+	success bool,
+) error {
+	return s.users.CreateAuthEvent(ctx, userID, email, ipAddress, "login", success)
 }
