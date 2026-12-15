@@ -51,6 +51,12 @@ func TestPasswordMinimumLength(t *testing.T) {
 }
 
 func TestVerifyPasswordContextCanCancelWhileWaitingForCapacity(t *testing.T) {
+	password := "CorrectPassword123!"
+	hash, err := HashPassword(password)
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	for i := 0; i < maxConcurrentPasswordOperations; i++ {
 		passwordSlots <- struct{}{}
 	}
@@ -62,7 +68,7 @@ func TestVerifyPasswordContextCanCancelWhileWaitingForCapacity(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	_, err := VerifyPasswordContext(ctx, "password", "malformed")
+	_, err = VerifyPasswordContext(ctx, password, hash)
 	if err == nil {
 		t.Fatal("canceled context should stop before password verification")
 	}

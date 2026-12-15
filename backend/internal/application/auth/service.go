@@ -87,6 +87,9 @@ func (s *Service) Login(
 	release, err := s.queue.Acquire(verificationCtx)
 	if err != nil {
 		s.sessions.Abort(sessionID)
+		if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+			return nil, ErrLoginQueueTimeout
+		}
 		return nil, err
 	}
 	defer release()
@@ -99,13 +102,16 @@ func (s *Service) Login(
 		return nil, ErrSessionExpired
 	}
 
-	user, findErr := s.users.FindByEmail(ctx, email)
+	user, findErr := s.users.FindByEmail(verificationCtx, email)
 	if findErr != nil && !errors.Is(findErr, ErrUserNotFound) {
 		s.sessions.Abort(sessionID)
 		return nil, findErr
 	}
-	if err := ctx.Err(); err != nil {
+	if err := verificationCtx.Err(); err != nil {
 		s.sessions.Abort(sessionID)
+		if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+			return nil, ErrLoginQueueTimeout
+		}
 		return nil, err
 	}
 
@@ -138,7 +144,7 @@ func (s *Service) Login(
 
 	if !eligible || !valid {
 		remaining, gone := s.sessions.Finish(sessionID, false)
-		if err := s.recordAuthEvent(ctx, userID, email, ipAddress, false); err != nil {
+		if err := s.recordAuthEventSafely(userID, email, ipAddress, false); err != nil {
 			return nil, err
 		}
 		return &LoginAttemptResult{Remaining: remaining, SessionGone: gone}, ErrInvalidCredentials
@@ -147,7 +153,7 @@ func (s *Service) Login(
 	// Успешная проверка уничтожает временную сессию, даже если клиент уже отключился.
 	s.sessions.Finish(sessionID, true)
 	if err := ctx.Err(); err != nil {
-		if auditErr := s.recordAuthEvent(context.Background(), userID, email, ipAddress, true); auditErr != nil {
+		if auditErr := s.recordAuthEventSafely(userID, email, ipAddress, true); auditErr != nil {
 			return nil, auditErr
 		}
 		return nil, err
@@ -157,7 +163,7 @@ func (s *Service) Login(
 	if err != nil {
 		return nil, err
 	}
-	if err := s.recordAuthEvent(ctx, userID, email, ipAddress, true); err != nil {
+	if err := s.recordAuthEventSafely(userID, email, ipAddress, true); err != nil {
 		return nil, err
 	}
 
@@ -178,4 +184,10 @@ func (s *Service) recordAuthEvent(
 	success bool,
 ) error {
 	return s.users.CreateAuthEvent(ctx, userID, email, ipAddress, "login", success)
+}
+
+func (s *Service) recordAuthEventSafely(userID *string, email, ipAddress string, success bool) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	return s.recordAuthEvent(ctx, userID, email, ipAddress, success)
 }
