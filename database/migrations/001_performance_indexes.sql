@@ -22,3 +22,18 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_regular_occurrences_pending
 CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_task_status_history_successful
     ON task_status_history (created_at, task_id)
     WHERE new_status = 'successful';
+
+
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_task_versions_version
+    ON task_versions (task_id, version_number DESC);
+
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_regular_series_active_due
+    ON regular_series (next_due_date, id)
+    WHERE status = 'active';
+
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_regular_series_versions_number
+    ON regular_series_versions (series_id, version_number DESC);
+
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_notifications_deadline_dedupe
+    ON notifications (user_id, task_id, type, message)
+    WHERE type IN ('deadline_approaching', 'deadline_overdue');

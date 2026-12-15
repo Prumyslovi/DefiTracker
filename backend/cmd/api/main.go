@@ -134,13 +134,18 @@ func main() {
 
 func runBackgroundWorker(ctx context.Context, recurring *recapp.Service, notifications *notifyapp.Service) {
 	process := func() {
-		count, err := recurring.ProcessDue(ctx)
+		recurringCtx, recurringCancel := context.WithTimeout(ctx, 30*time.Second)
+		count, err := recurring.ProcessDue(recurringCtx)
+		recurringCancel()
 		if err != nil {
 			log.Printf("Обработка повторяющихся задач завершилась ошибкой: %v", err)
 		} else if count > 0 {
 			log.Printf("Создано повторяющихся задач: %d", count)
 		}
-		reminders, err := notifications.GenerateDeadlineReminders(ctx)
+
+		notificationCtx, notificationCancel := context.WithTimeout(ctx, 30*time.Second)
+		reminders, err := notifications.GenerateDeadlineReminders(notificationCtx)
+		notificationCancel()
 		if err != nil {
 			log.Printf("Создание напоминаний о сроках завершилось ошибкой: %v", err)
 		} else if reminders > 0 {

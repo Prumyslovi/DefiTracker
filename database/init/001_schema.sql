@@ -240,6 +240,9 @@ CREATE TABLE task_versions (
 CREATE INDEX idx_task_versions_task
     ON task_versions(task_id, changed_at DESC);
 
+CREATE INDEX idx_task_versions_version
+    ON task_versions(task_id, version_number DESC);
+
 -- Task event history
 CREATE TABLE task_events (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -349,6 +352,10 @@ CREATE INDEX idx_regular_series_status
 CREATE INDEX idx_regular_series_due_date
     ON regular_series(next_due_date);
 
+CREATE INDEX idx_regular_series_active_due
+    ON regular_series(next_due_date, id)
+    WHERE status = 'active';
+
 -- Regular series assignees
 CREATE TABLE regular_series_assignees (
     series_id UUID NOT NULL REFERENCES regular_series(id) ON DELETE RESTRICT,
@@ -374,6 +381,9 @@ CREATE TABLE regular_series_versions (
 
 CREATE INDEX idx_regular_series_versions
     ON regular_series_versions(series_id, changed_at DESC);
+
+CREATE INDEX idx_regular_series_versions_number
+    ON regular_series_versions(series_id, version_number DESC);
 
 -- Regular series event history
 CREATE TABLE regular_series_events (
@@ -457,6 +467,13 @@ CREATE TABLE notifications (
 CREATE INDEX idx_notifications_user_unread
     ON notifications(user_id, created_at DESC)
     WHERE is_read = FALSE;
+
+CREATE INDEX idx_notifications_user_feed
+    ON notifications(user_id, created_at DESC, id DESC);
+
+CREATE INDEX idx_notifications_deadline_dedupe
+    ON notifications(user_id, task_id, type, message)
+    WHERE type IN ('deadline_approaching', 'deadline_overdue');
 
 -- Application permissions
 GRANT SELECT, INSERT, UPDATE
