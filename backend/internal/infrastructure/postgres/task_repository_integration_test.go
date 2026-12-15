@@ -24,11 +24,11 @@ func TestTaskLifecyclePostgres(t *testing.T) {
 
 	createUser := func(email string) string {
 		var id string
-		err := pool.QueryRow(ctx, \`
+		err := pool.QueryRow(ctx, `
 			INSERT INTO users(email,password_hash,first_name,last_name,role,is_active)
 			VALUES($1,'integration-test-hash','Integration','User','user',TRUE)
 			RETURNING id::text
-		\`, email).Scan(&id)
+		`, email).Scan(&id)
 		if err != nil { t.Fatalf("create test user: %v", err) }
 		return id
 	}
@@ -52,7 +52,7 @@ func TestTaskLifecyclePostgres(t *testing.T) {
 	}
 
 	// Дата создания намеренно отличается от фактического начала работ.
-	if _, err := pool.Exec(ctx, \`UPDATE tasks SET created_at='2026-12-11 09:00:00+03' WHERE id=$1\`, task.ID); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE tasks SET created_at='2026-12-11 09:00:00+03' WHERE id=$1`, task.ID); err != nil {
 		t.Fatalf("set task creation date: %v", err)
 	}
 
@@ -77,9 +77,9 @@ func TestTaskLifecyclePostgres(t *testing.T) {
 		t.Fatalf("rework must start a new cycle, got cycle %d", task.CycleNumber)
 	}
 	var closedCycles int
-	if err := pool.QueryRow(ctx, \`
+	if err := pool.QueryRow(ctx, `
 		SELECT COUNT(*) FROM task_cycles WHERE task_id=$1 AND is_current=FALSE AND completed_at IS NOT NULL
-	\`, task.ID).Scan(&closedCycles); err != nil { t.Fatal(err) }
+	`, task.ID).Scan(&closedCycles); err != nil { t.Fatal(err) }
 	if closedCycles != 1 { t.Fatalf("expected one preserved completed cycle, got %d", closedCycles) }
 
 	comment, err := repo.AddComment(ctx, assignee, false, task.ID, "Комментарий исполнителя")
@@ -107,8 +107,8 @@ func TestTaskLifecyclePostgres(t *testing.T) {
 	if err := repo.Archive(ctx, creator, false, task.ID, true); err != nil { t.Fatalf("repeat archive: %v", err) }
 	if err := repo.Archive(ctx, creator, false, task.ID, false); err != nil { t.Fatalf("unarchive task: %v", err) }
 	var archiveEvents int
-	if err := pool.QueryRow(ctx, \`
+	if err := pool.QueryRow(ctx, `
 		SELECT COUNT(*) FROM task_events WHERE task_id=$1 AND event_type='archived'
-	\`, task.ID).Scan(&archiveEvents); err != nil { t.Fatal(err) }
+	`, task.ID).Scan(&archiveEvents); err != nil { t.Fatal(err) }
 	if archiveEvents != 1 { t.Fatalf("idempotent archive should write one event, got %d", archiveEvents) }
 }
