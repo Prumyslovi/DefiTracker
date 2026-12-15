@@ -15,6 +15,24 @@ permissions:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: defitracker
+          POSTGRES_USER: defitracker_admin
+          POSTGRES_PASSWORD: test-admin-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U defitracker_admin -d defitracker"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://defitracker_admin:test-admin-password@localhost:5432/defitracker?sslmode=disable
+      TEST_DATABASE_URL: postgres://defitracker_admin:test-admin-password@localhost:5432/defitracker?sslmode=disable
+      APP_DB_PASSWORD: test-app-password
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -25,6 +43,17 @@ jobs:
           go-version-file: backend/go.mod
           cache: true
           cache-dependency-path: backend/go.sum
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Initialize database
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/init/001_schema.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/001_performance_indexes.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/002_task_assignee_permissions.sql
 
       - name: Verify dependencies
         working-directory: backend
