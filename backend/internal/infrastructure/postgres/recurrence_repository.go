@@ -124,6 +124,10 @@ func (r *RecurrenceRepository) UpdateStatus(ctx context.Context, actor string, a
 	if errors.Is(err, pgx.ErrNoRows) { return nil, recapp.ErrNotFound }
 	if err != nil { return nil, fmt.Errorf("lock recurring series: %w", err) }
 	if s.Status == "stopped" && status != "stopped" { return nil, recapp.ErrInvalidInput }
+	if s.Status == status {
+		if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit unchanged recurring status: %w", err) }
+		return s, nil
+	}
 
 	oldStatus := s.Status
 	_, err = tx.Exec(ctx, `
@@ -173,12 +177,13 @@ func (r *RecurrenceRepository) DecideContinuation(ctx context.Context, actor str
 	}
 	if continuation != "pending" { return recapp.ErrInvalidInput }
 	if taskStatus != "successful" && taskStatus != "not_relevant" { return recapp.ErrOccurrenceNotReady }
+	if taskStatus == "not_relevant" && decision == "continued" { return recapp.ErrInvalidInput }
 
 	if decision == "continued" {
 		next := recapp.NextDueDate(dueDate, value, unit)
 		if _, err := tx.Exec(ctx, `
 			UPDATE regular_series SET next_due_date = $2, updated_at = NOW()
-			WHERE id = $1 AND status = 'active'
+			WHERE id = $1
 		`, seriesID, next); err != nil {
 			return fmt.Errorf("advance recurring schedule: %w", err)
 		}
