@@ -59,7 +59,13 @@ func main() {
 	router := httpserver.NewRouter(pool, tokenManager, authHandler)
 
 	server := &http.Server{
-		Addr: cfg.HTTPAddr, Handler: router, ReadHeaderTimeout: 5 * time.Second,
+		Addr:              cfg.HTTPAddr,
+		Handler:           router,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    1 << 20,
 	}
 	serverErrors := make(chan error, 1)
 	go func() {

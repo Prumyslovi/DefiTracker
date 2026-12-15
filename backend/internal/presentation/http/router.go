@@ -12,11 +12,16 @@ import (
 func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHandler *AuthHandler) *gin.Engine {
 	router := gin.New()
 
-	// Не доверяем заголовкам X-Forwarded-For от произвольных прокси.
 	if err := router.SetTrustedProxies(nil); err != nil {
 		panic(err)
 	}
-	router.Use(gin.Logger(), gin.Recovery())
+	router.Use(
+		RequestIDMiddleware(),
+		SecurityHeadersMiddleware(),
+		MaxRequestBodySize(1<<20),
+		gin.Logger(),
+		gin.Recovery(),
+	)
 
 	router.GET("/health/live", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "alive"})
