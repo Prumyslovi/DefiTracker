@@ -15,6 +15,8 @@ import (
 	"github.com/gin-gonic/gin"
 
 	authapp "defitracker/internal/application/auth"
+	analyticsapp "defitracker/internal/application/analytics"
+	notifyapp "defitracker/internal/application/notifications"
 	taskapp "defitracker/internal/application/tasks"
 	recapp "defitracker/internal/application/recurrence"
 	userapp "defitracker/internal/application/users"
@@ -79,11 +81,21 @@ func main() {
 	recurrenceRepository := postgres.NewRecurrenceRepository(pool)
 	recurrenceService := recapp.NewService(recurrenceRepository)
 	recurrenceHandler := httpserver.NewRecurrenceHandler(recurrenceService)
-	router := httpserver.NewRouter(pool, tokenManager, authHandler, taskHandler, userHandler, recurrenceHandler)
+
+	notificationRepository := postgres.NewNotificationRepository(pool)
+	notificationService := notifyapp.NewService(notificationRepository)
+	notificationHandler := httpserver.NewNotificationHandler(notificationService)
+
+	analyticsRepository := postgres.NewAnalyticsRepository(pool)
+	analyticsService := analyticsapp.NewService(analyticsRepository)
+	analyticsHandler := httpserver.NewAnalyticsHandler(analyticsService)
+
+	router := httpserver.NewRouter(pool, tokenManager, authHandler, taskHandler,
+		userHandler, recurrenceHandler, notificationHandler, analyticsHandler)
 
 	workerCtx, workerCancel := context.WithCancel(context.Background())
 	defer workerCancel()
-	go runRecurringWorker(workerCtx, recurrenceService)
+	go runBackgroundWorker(workerCtx, recurrenceService, notificationService)
 
 	server := &http.Server{
 		Addr:              cfg.HTTPAddr,
@@ -120,15 +132,19 @@ func main() {
 }
 
 
-func runRecurringWorker(ctx context.Context, service *recapp.Service) {
+func runBackgroundWorker(ctx context.Context, recurring *recapp.Service, notifications *notifyapp.Service) {
 	process := func() {
-		count, err := service.ProcessDue(ctx)
+		count, err := recurring.ProcessDue(ctx)
 		if err != nil {
 			log.Printf("Обработка повторяющихся задач завершилась ошибкой: %v", err)
-			return
-		}
-		if count > 0 {
+		} else if count > 0 {
 			log.Printf("Создано повторяющихся задач: %d", count)
+		}
+		reminders, err := notifications.GenerateDeadlineReminders(ctx)
+		if err != nil {
+			log.Printf("Создание напоминаний о сроках завершилось ошибкой: %v", err)
+		} else if reminders > 0 {
+			log.Printf("Создано напоминаний о сроках: %d", reminders)
 		}
 	}
 	process()

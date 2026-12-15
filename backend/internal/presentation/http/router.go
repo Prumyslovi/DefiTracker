@@ -9,7 +9,9 @@ import (
 	"defitracker/internal/infrastructure/security"
 )
 
-func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHandler *AuthHandler, taskHandler *TaskHandler, userHandler *UserHandler, recurrenceHandler *RecurrenceHandler) *gin.Engine {
+func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHandler *AuthHandler,
+	taskHandler *TaskHandler, userHandler *UserHandler, recurrenceHandler *RecurrenceHandler,
+	notificationHandler *NotificationHandler, analyticsHandler *AnalyticsHandler) *gin.Engine {
 	router := gin.New()
 
 	if err := router.SetTrustedProxies(nil); err != nil {
@@ -72,5 +74,13 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
 	recurring.PATCH("/:id/status", recurrenceHandler.UpdateStatus)
 	recurring.GET("/:id/occurrences", recurrenceHandler.Occurrences)
 	recurring.PATCH("/occurrences/:occurrence_id/continuation", recurrenceHandler.DecideContinuation)
+
+	notifications := api.Group("/notifications", AuthMiddleware(tokenManager))
+	notifications.GET("", notificationHandler.List)
+	notifications.PATCH("/:id/read", notificationHandler.MarkRead)
+	notifications.PATCH("/read-all", notificationHandler.MarkAllRead)
+
+	analytics := api.Group("/analytics", AuthMiddleware(tokenManager))
+	analytics.GET("/dashboard", analyticsHandler.Dashboard)
 	return router
 }
