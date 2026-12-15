@@ -53,7 +53,7 @@ func main() {
 
 	userRepository := postgres.NewUserRepository(pool)
 	authService := authapp.NewService(
-		userRepository, tokenManager, security.VerifyPassword, dummyHash, cfg.AccessTokenTTL,
+		userRepository, tokenManager, security.VerifyPasswordContext, dummyHash, cfg.AccessTokenTTL,
 	)
 	authHandler := httpserver.NewAuthHandler(authService)
 	router := httpserver.NewRouter(pool, tokenManager, authHandler)

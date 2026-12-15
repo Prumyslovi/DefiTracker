@@ -1,6 +1,7 @@
 package security
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
@@ -25,8 +26,13 @@ func argon2IDKey(password, salt []byte, time, memory uint32, threads uint8, keyL
 	return argon2.IDKey(password, salt, time, memory, threads, keyLen)
 }
 
-func acquirePasswordSlot() {
-	passwordSlots <- struct{}{}
+func acquirePasswordSlot(ctx context.Context) error {
+	select {
+	case passwordSlots <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 func releasePasswordSlot() {
@@ -34,11 +40,16 @@ func releasePasswordSlot() {
 }
 
 func HashPassword(password string) (string, error) {
+	return HashPasswordContext(context.Background(), password)
+}
+
+func HashPasswordContext(ctx context.Context, password string) (string, error) {
 	if len(password) < 12 {
 		return "", fmt.Errorf("password must contain at least 12 bytes")
 	}
-
-	acquirePasswordSlot()
+	if err := acquirePasswordSlot(ctx); err != nil {
+		return "", err
+	}
 	defer releasePasswordSlot()
 
 	salt := make([]byte, saltLength)
@@ -47,6 +58,9 @@ func HashPassword(password string) (string, error) {
 	}
 
 	hash := argon2IDKey([]byte(password), salt, argonTime, argonMemory, argonThreads, argonKeyLen)
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	return fmt.Sprintf(
 		"$argon2id$v=19$m=%d,t=%d,p=%d$%s$%s",
 		argonMemory, argonTime, argonThreads,
@@ -56,6 +70,10 @@ func HashPassword(password string) (string, error) {
 }
 
 func VerifyPassword(password, encodedHash string) (bool, error) {
+	return VerifyPasswordContext(context.Background(), password, encodedHash)
+}
+
+func VerifyPasswordContext(ctx context.Context, password, encodedHash string) (bool, error) {
 	parts := strings.Split(encodedHash, "$")
 	if len(parts) != 6 || parts[1] != "argon2id" || parts[2] != "v=19" {
 		return false, fmt.Errorf("invalid password hash format")
@@ -80,9 +98,14 @@ func VerifyPassword(password, encodedHash string) (bool, error) {
 		return false, fmt.Errorf("invalid password hash")
 	}
 
-	acquirePasswordSlot()
+	if err := acquirePasswordSlot(ctx); err != nil {
+		return false, err
+	}
 	defer releasePasswordSlot()
 
 	actualHash := argon2IDKey([]byte(password), salt, iterations, memory, threads, uint32(len(expectedHash)))
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
 	return subtle.ConstantTimeCompare(actualHash, expectedHash) == 1, nil
 }

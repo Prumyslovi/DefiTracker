@@ -1,6 +1,9 @@
 package security
 
-import "testing"
+import (
+	"context"
+	"testing"
+)
 
 func TestPasswordHashAndVerify(t *testing.T) {
 	password := "CorrectPassword123!"
@@ -44,5 +47,23 @@ func TestPasswordMinimumLength(t *testing.T) {
 	_, err := HashPassword("short")
 	if err == nil {
 		t.Fatal("short password was accepted")
+	}
+}
+
+func TestVerifyPasswordContextCanCancelWhileWaitingForCapacity(t *testing.T) {
+	for i := 0; i < maxConcurrentPasswordOperations; i++ {
+		passwordSlots <- struct{}{}
+	}
+	defer func() {
+		for i := 0; i < maxConcurrentPasswordOperations; i++ {
+			<-passwordSlots
+		}
+	}()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := VerifyPasswordContext(ctx, "password", "malformed")
+	if err == nil {
+		t.Fatal("canceled context should stop before password verification")
 	}
 }

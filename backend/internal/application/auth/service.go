@@ -18,7 +18,7 @@ type TokenIssuer interface {
 	GenerateAccessToken(userID, role string) (string, error)
 }
 
-type PasswordVerifier func(password, passwordHash string) (bool, error)
+type PasswordVerifier func(ctx context.Context, password, passwordHash string) (bool, error)
 
 type Service struct {
 	users          UserRepository
@@ -76,19 +76,22 @@ func (s *Service) Login(
 		return nil, ErrLoginSessionNotFound
 	}
 
+	verificationCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+
 	email, err := s.sessions.Begin(sessionID)
 	if err != nil {
 		return nil, err
 	}
 
-	release, err := s.queue.Acquire(ctx)
+	release, err := s.queue.Acquire(verificationCtx)
 	if err != nil {
 		s.sessions.Abort(sessionID)
 		return nil, err
 	}
 	defer release()
 
-	if err := ctx.Err(); err != nil {
+	if err := verificationCtx.Err(); err != nil {
 		s.sessions.Abort(sessionID)
 		return nil, err
 	}
@@ -117,9 +120,19 @@ func (s *Service) Login(
 		}
 	}
 
-	valid, err := s.verifyPassword(password, hash)
+	valid, err := s.verifyPassword(verificationCtx, password, hash)
 	if err != nil {
 		s.sessions.Abort(sessionID)
+		if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+			return nil, ErrLoginQueueTimeout
+		}
+		return nil, err
+	}
+	if err := verificationCtx.Err(); err != nil {
+		s.sessions.Abort(sessionID)
+		if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+			return nil, ErrLoginQueueTimeout
+		}
 		return nil, err
 	}
 

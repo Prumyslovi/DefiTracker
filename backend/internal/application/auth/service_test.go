@@ -47,7 +47,7 @@ func newTestService(repo *mockUserRepository, verify PasswordVerifier) *Service 
 func TestLoginSessionSuccess(t *testing.T) {
 	user := &domain.User{ID: "u1", Email: "user@example.com", PasswordHash: "real-hash", Role: "user", IsActive: true}
 	repo := &mockUserRepository{user: user}
-	service := newTestService(repo, func(password, hash string) (bool, error) {
+	service := newTestService(repo, func(ctx context.Context, password, hash string) (bool, error) {
 		return password == "correct-password" && hash == "real-hash", nil
 	})
 	id, _, err := service.CreateLoginSession(user.Email, "127.0.0.1")
