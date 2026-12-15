@@ -1,17 +1,14 @@
 package security
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
-	"errors"
 	"fmt"
-	"golang.org/x/crypto/argon2"
 	"strings"
-)
 
-var ErrPasswordVerificationBusy = errors.New(
-	"too many simultaneous password operations",
+	"golang.org/x/crypto/argon2"
 )
 
 const (
@@ -20,18 +17,21 @@ const (
 	argonThreads uint8  = 2
 	argonKeyLen  uint32 = 32
 	saltLength          = 16
-
-	maxConcurrentPasswordOperations = 4
+	maxConcurrentPasswordOperations = 10
 )
 
 var passwordSlots = make(chan struct{}, maxConcurrentPasswordOperations)
 
-func acquirePasswordSlot() error {
+func argon2IDKey(password, salt []byte, time, memory uint32, threads uint8, keyLen uint32) []byte {
+	return argon2.IDKey(password, salt, time, memory, threads, keyLen)
+}
+
+func acquirePasswordSlot(ctx context.Context) error {
 	select {
 	case passwordSlots <- struct{}{}:
 		return nil
-	default:
-		return ErrPasswordVerificationBusy
+	case <-ctx.Done():
+		return ctx.Err()
 	}
 }
 
@@ -39,22 +39,15 @@ func releasePasswordSlot() {
 	<-passwordSlots
 }
 
-func argon2IDKey(
-	password, salt []byte,
-	time uint32,
-	memory uint32,
-	threads uint8,
-	keyLen uint32,
-) []byte {
-	return argon2.IDKey(password, salt, time, memory, threads, keyLen)
+func HashPassword(password string) (string, error) {
+	return HashPasswordContext(context.Background(), password)
 }
 
-func HashPassword(password string) (string, error) {
+func HashPasswordContext(ctx context.Context, password string) (string, error) {
 	if len(password) < 12 {
 		return "", fmt.Errorf("password must contain at least 12 bytes")
 	}
-
-	if err := acquirePasswordSlot(); err != nil {
+	if err := acquirePasswordSlot(ctx); err != nil {
 		return "", err
 	}
 	defer releasePasswordSlot()
@@ -64,29 +57,26 @@ func HashPassword(password string) (string, error) {
 		return "", fmt.Errorf("generate password salt: %w", err)
 	}
 
-	hash := argon2IDKey(
-		[]byte(password),
-		salt,
-		argonTime,
-		argonMemory,
-		argonThreads,
-		argonKeyLen,
-	)
-
-	encodedSalt := base64.RawStdEncoding.EncodeToString(salt)
-	encodedHash := base64.RawStdEncoding.EncodeToString(hash)
-
+	hash := argon2IDKey([]byte(password), salt, argonTime, argonMemory, argonThreads, argonKeyLen)
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	return fmt.Sprintf(
 		"$argon2id$v=19$m=%d,t=%d,p=%d$%s$%s",
-		argonMemory,
-		argonTime,
-		argonThreads,
-		encodedSalt,
-		encodedHash,
+		argonMemory, argonTime, argonThreads,
+		base64.RawStdEncoding.EncodeToString(salt),
+		base64.RawStdEncoding.EncodeToString(hash),
 	), nil
 }
 
 func VerifyPassword(password, encodedHash string) (bool, error) {
+	return VerifyPasswordContext(context.Background(), password, encodedHash)
+}
+
+func VerifyPasswordContext(ctx context.Context, password, encodedHash string) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
 	parts := strings.Split(encodedHash, "$")
 	if len(parts) != 6 || parts[1] != "argon2id" || parts[2] != "v=19" {
 		return false, fmt.Errorf("invalid password hash format")
@@ -94,20 +84,11 @@ func VerifyPassword(password, encodedHash string) (bool, error) {
 
 	var memory, iterations uint32
 	var threads uint8
-
-	if _, err := fmt.Sscanf(
-		parts[3],
-		"m=%d,t=%d,p=%d",
-		&memory,
-		&iterations,
-		&threads,
-	); err != nil {
+	if _, err := fmt.Sscanf(parts[3], "m=%d,t=%d,p=%d", &memory, &iterations, &threads); err != nil {
 		return false, fmt.Errorf("invalid Argon2 parameters: %w", err)
 	}
-
-	if memory < 8*1024 || memory > 256*1024 ||
-		iterations < 1 || iterations > 10 ||
-		threads < 1 || threads > 8 {
+	// Верхняя граница памяти соответствует текущему формату хешей и ограничивает стоимость проверки.
+	if memory < 8*1024 || memory > argonMemory || iterations < 1 || iterations > 4 || threads < 1 || threads > 4 {
 		return false, fmt.Errorf("Argon2 parameters out of allowed range")
 	}
 
@@ -115,25 +96,19 @@ func VerifyPassword(password, encodedHash string) (bool, error) {
 	if err != nil || len(salt) < 8 || len(salt) > 64 {
 		return false, fmt.Errorf("invalid password salt")
 	}
-
 	expectedHash, err := base64.RawStdEncoding.DecodeString(parts[5])
-	if err != nil || len(expectedHash) != 32 {
+	if err != nil || len(expectedHash) != int(argonKeyLen) {
 		return false, fmt.Errorf("invalid password hash")
 	}
 
-	if err := acquirePasswordSlot(); err != nil {
+	if err := acquirePasswordSlot(ctx); err != nil {
 		return false, err
 	}
 	defer releasePasswordSlot()
 
-	actualHash := argon2IDKey(
-		[]byte(password),
-		salt,
-		iterations,
-		memory,
-		threads,
-		uint32(len(expectedHash)),
-	)
-
+	actualHash := argon2IDKey([]byte(password), salt, iterations, memory, threads, uint32(len(expectedHash)))
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
 	return subtle.ConstantTimeCompare(actualHash, expectedHash) == 1, nil
 }

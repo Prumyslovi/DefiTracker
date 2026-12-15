@@ -1,0 +1,176 @@
+package postgres
+
+import (
+	"context"
+	"os"
+	"testing"
+	"time"
+
+	notifyapp "defitracker/internal/application/notifications"
+	recapp "defitracker/internal/application/recurrence"
+	taskapp "defitracker/internal/application/tasks"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+func openIntegrationPool(t *testing.T) (*pgxpool.Pool, context.Context) {
+	t.Helper()
+	dsn := os.Getenv("TEST_DATABASE_URL")
+	if dsn == "" { t.Skip("TEST_DATABASE_URL is not set") }
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	t.Cleanup(cancel)
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil { t.Fatal(err) }
+	t.Cleanup(pool.Close)
+	if err := pool.Ping(ctx); err != nil { t.Fatal(err) }
+	return pool, ctx
+}
+
+func openIntegrationAppPool(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+	dsn := os.Getenv("TEST_APP_DATABASE_URL")
+	if dsn == "" { t.Skip("TEST_APP_DATABASE_URL is not set") }
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil { t.Fatal(err) }
+	if err := pool.Ping(ctx); err != nil { pool.Close(); t.Fatal(err) }
+	t.Cleanup(pool.Close)
+	return pool
+}
+
+func createIntegrationUser(t *testing.T, pool *pgxpool.Pool, ctx context.Context) string {
+	t.Helper()
+	var id string
+	err := pool.QueryRow(ctx, "INSERT INTO users(email,password_hash,first_name,last_name,role,is_active) VALUES('integration-'||gen_random_uuid()::text||'@example.test','test-hash','Test','User','user',TRUE) RETURNING id::text").Scan(&id)
+	if err != nil { t.Fatalf("create integration user: %v", err) }
+	return id
+}
+
+func TestRecurringSeriesGenerationAndDecisionPostgres(t *testing.T) {
+	pool, ctx := openIntegrationPool(t)
+	creator := createIntegrationUser(t, pool, ctx)
+	responsible := createIntegrationUser(t, pool, ctx)
+	appPool := openIntegrationAppPool(t)
+	loc, _ := time.LoadLocation("Europe/Moscow")
+	now := time.Now().In(loc)
+	due := time.Date(now.Year(), now.Month(), now.Day()-1, 0, 0, 0, 0, loc)
+
+	seriesRepo := NewRecurrenceRepository(appPool)
+	series, err := seriesRepo.Create(ctx, creator, recapp.CreateInput{
+		Title: "Ежемесячная проверка",
+		Description: "Интеграционный тест",
+		ResponsibleID: responsible,
+		IntervalValue: 1,
+		IntervalUnit: "month",
+		NextDueDate: due,
+		AssigneeIDs: []string{responsible},
+	})
+	if err != nil { t.Fatalf("create recurring series: %v", err) }
+
+	created, err := seriesRepo.ProcessDue(ctx, 100)
+	if err != nil { t.Fatalf("process due series: %v", err) }
+	if created != 1 { t.Fatalf("expected one occurrence, got %d", created) }
+	occurrences, err := seriesRepo.ListOccurrences(ctx, creator, true, series.ID, 10)
+	if err != nil { t.Fatalf("list occurrences: %v", err) }
+	if len(occurrences) != 1 || occurrences[0].Continuation != "pending" {
+		t.Fatalf("unexpected generated occurrences: %+v", occurrences)
+	}
+
+	taskRepo := NewTaskRepository(appPool)
+	taskID := occurrences[0].TaskID
+	if _, err := taskRepo.Transition(ctx, responsible, false, taskID, "in_progress", ""); err != nil {
+		t.Fatalf("start occurrence: %v", err)
+	}
+	if _, err := taskRepo.Transition(ctx, responsible, false, taskID, "testing", ""); err != nil {
+		t.Fatalf("test occurrence: %v", err)
+	}
+	if _, err := taskRepo.Transition(ctx, responsible, false, taskID, "successful", ""); err != nil {
+		t.Fatalf("complete occurrence: %v", err)
+	}
+	if _, err := seriesRepo.UpdateStatus(ctx, creator, false, series.ID, "paused"); err != nil {
+		t.Fatalf("pause series: %v", err)
+	}
+	if err := seriesRepo.DecideContinuation(ctx, responsible, false, occurrences[0].ID, "continued"); err != nil {
+		t.Fatalf("continue paused series: %v", err)
+	}
+
+	var nextDue time.Time
+	var status string
+	if err := pool.QueryRow(ctx, "SELECT next_due_date,status::text FROM regular_series WHERE id=$1", series.ID).Scan(&nextDue, &status); err != nil {
+		t.Fatal(err)
+	}
+	want := recapp.NextDueDate(due, 1, "month")
+	if nextDue.Format("2006-01-02") != want.Format("2006-01-02") || status != "paused" {
+		t.Fatalf("continued paused series has wrong schedule: due=%s status=%s", nextDue.Format("2006-01-02"), status)
+	}
+	if err := seriesRepo.DecideContinuation(ctx, responsible, false, occurrences[0].ID, "continued"); err != recapp.ErrInvalidInput {
+		t.Fatalf("duplicate continuation decision should be rejected, got %v", err)
+	}
+	if _, err := seriesRepo.UpdateStatus(ctx, creator, false, series.ID, "active"); err != nil {
+		t.Fatalf("reactivate series: %v", err)
+	}
+	created, err = seriesRepo.ProcessDue(ctx, 100)
+	if err != nil { t.Fatalf("process future series: %v", err) }
+	if created != 0 { t.Fatalf("future occurrence was generated early: %d", created) }
+}
+
+func TestAnalyticsAndDeadlineNotificationsPostgres(t *testing.T) {
+	pool, ctx := openIntegrationPool(t)
+	creator := createIntegrationUser(t, pool, ctx)
+	outsideUser := createIntegrationUser(t, pool, ctx)
+	appPool := openIntegrationAppPool(t)
+	taskRepo := NewTaskRepository(appPool)
+
+	loc, _ := time.LoadLocation("Europe/Moscow")
+	now := time.Now().In(loc)
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+	yesterday := today.AddDate(0, 0, -1)
+
+	completedTask, err := taskRepo.Create(ctx, creator, taskapp.CreateInput{
+		Title: "Задача для аналитики",
+		Priority: "high",
+		PlannedStartDate: &today,
+		PlannedDueDate: &today,
+	})
+	if err != nil { t.Fatalf("create completed task: %v", err) }
+	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "in_progress", ""); err != nil { t.Fatal(err) }
+	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "testing", ""); err != nil { t.Fatal(err) }
+	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "successful", ""); err != nil { t.Fatal(err) }
+
+	overdueTask, err := taskRepo.Create(ctx, creator, taskapp.CreateInput{
+		Title: "Просроченная задача",
+		Priority: "critical",
+		PlannedStartDate: &yesterday,
+		PlannedDueDate: &yesterday,
+	})
+	if err != nil { t.Fatalf("create overdue task: %v", err) }
+
+	notificationRepo := NewNotificationRepository(appPool)
+	firstCount, err := notificationRepo.GenerateDeadlineReminders(ctx)
+	if err != nil { t.Fatalf("generate deadline reminders: %v", err) }
+	secondCount, err := notificationRepo.GenerateDeadlineReminders(ctx)
+	if err != nil { t.Fatalf("repeat deadline reminders: %v", err) }
+	if firstCount != 1 || secondCount != 0 {
+		t.Fatalf("deadline reminders must be idempotent, got first=%d second=%d", firstCount, secondCount)
+	}
+
+	page, err := notificationRepo.List(ctx, creator, notifyapp.Filter{Limit: 10})
+	if err != nil { t.Fatalf("list notifications: %v", err) }
+	if len(page.Items) != 1 || page.UnreadCount != 1 || page.Items[0].TaskID == nil || *page.Items[0].TaskID != overdueTask.ID {
+		t.Fatalf("unexpected notification feed: %+v", page)
+	}
+	if err := notificationRepo.MarkRead(ctx, creator, page.Items[0].ID); err != nil { t.Fatalf("mark notification read: %v", err) }
+
+	analyticsRepo := NewAnalyticsRepository(appPool)
+	dashboard, err := analyticsRepo.Dashboard(ctx, creator, false, today, today)
+	if err != nil { t.Fatalf("load analytics dashboard: %v", err) }
+	if dashboard.CreatedInPeriod < 2 || dashboard.CompletedInPeriod < 1 || dashboard.OverdueTasks < 1 {
+		t.Fatalf("analytics counters are incorrect: %+v", dashboard)
+	}
+	hidden, err := analyticsRepo.Dashboard(ctx, outsideUser, false, today, today)
+	if err != nil { t.Fatalf("load isolated analytics: %v", err) }
+	if hidden.OpenTasks != 0 || hidden.CreatedInPeriod != 0 || hidden.CompletedInPeriod != 0 {
+		t.Fatalf("analytics leaked another user's tasks: %+v", hidden)
+	}
+}

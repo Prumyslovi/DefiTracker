@@ -9,54 +9,78 @@ import (
 	"defitracker/internal/infrastructure/security"
 )
 
-func NewRouter(
-	pool *pgxpool.Pool,
-	tokenManager *security.TokenManager,
-	authHandler *AuthHandler,
-) *gin.Engine {
+func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHandler *AuthHandler,
+	taskHandler *TaskHandler, userHandler *UserHandler, recurrenceHandler *RecurrenceHandler,
+	notificationHandler *NotificationHandler, analyticsHandler *AnalyticsHandler) *gin.Engine {
 	router := gin.New()
 
-	// Не доверяем заголовкам X-Forwarded-For от произвольных прокси.
 	if err := router.SetTrustedProxies(nil); err != nil {
 		panic(err)
 	}
-
-	router.Use(gin.Logger())
-	router.Use(gin.Recovery())
+	router.Use(
+		RequestIDMiddleware(),
+		SecurityHeadersMiddleware(),
+		MaxRequestBodySize(1<<20),
+		gin.Logger(),
+		gin.Recovery(),
+	)
 
 	router.GET("/health/live", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{
-			"status": "alive",
-		})
+		c.JSON(http.StatusOK, gin.H{"status": "alive"})
 	})
-
 	router.GET("/health/ready", func(c *gin.Context) {
 		if err := pool.Ping(c.Request.Context()); err != nil {
-			c.JSON(http.StatusServiceUnavailable, gin.H{
-				"status": "not ready",
-				"error":  "database unavailable",
-			})
+			c.JSON(http.StatusServiceUnavailable, gin.H{"status": "not ready", "error": "database unavailable"})
 			return
 		}
-
-		c.JSON(http.StatusOK, gin.H{
-			"status":   "ready",
-			"database": "connected",
-		})
+		c.JSON(http.StatusOK, gin.H{"status": "ready", "database": "connected"})
 	})
 
 	api := router.Group("/api/v1")
-	{
-		auth := api.Group("/auth")
-		{
-			auth.POST("/login", authHandler.Login)
-			auth.GET(
-				"/me",
-				AuthMiddleware(tokenManager),
-				authHandler.CurrentUser,
-			)
-		}
-	}
+	auth := api.Group("/auth")
+	auth.POST("/login/session", authHandler.CreateLoginSession)
+	auth.POST("/login", authHandler.Login)
+	auth.POST("/refresh", authHandler.Refresh)
+	auth.POST("/logout", authHandler.Logout)
+	auth.POST("/logout-all", AuthMiddleware(tokenManager, pool), authHandler.LogoutAll)
+	auth.GET("/me", AuthMiddleware(tokenManager, pool), authHandler.CurrentUser)
 
+	tasks := api.Group("/tasks", AuthMiddleware(tokenManager, pool))
+	tasks.GET("", taskHandler.List)
+	tasks.POST("", taskHandler.Create)
+	tasks.PATCH("/comments/:comment_id", taskHandler.EditComment)
+	tasks.GET("/:id", taskHandler.Get)
+	tasks.PATCH("/:id", taskHandler.Update)
+	tasks.POST("/:id/status", taskHandler.Transition)
+	tasks.POST("/:id/archive", taskHandler.Archive)
+	tasks.POST("/:id/unarchive", taskHandler.Unarchive)
+	tasks.GET("/:id/history", taskHandler.History)
+	tasks.GET("/:id/comments", taskHandler.Comments)
+	tasks.POST("/:id/comments", taskHandler.AddComment)
+	users := api.Group("/users", AuthMiddleware(tokenManager, pool))
+	users.GET("/me", userHandler.Get)
+	users.PATCH("/me/profile", userHandler.UpdateProfile)
+	users.PATCH("/me/password", userHandler.ChangeOwnPassword)
+	users.GET("", RequireRoles("admin"), userHandler.List)
+	users.POST("", RequireRoles("admin"), userHandler.Create)
+	users.GET("/:id", userHandler.Get)
+	users.PATCH("/:id/profile", userHandler.UpdateProfile)
+	users.PATCH("/:id/access", RequireRoles("admin"), userHandler.UpdateAccess)
+	users.PATCH("/:id/password", RequireRoles("admin"), userHandler.ResetPassword)
+
+	recurring := api.Group("/recurring", AuthMiddleware(tokenManager, pool))
+	recurring.GET("", recurrenceHandler.List)
+	recurring.POST("", recurrenceHandler.Create)
+	recurring.PATCH("/:id/status", recurrenceHandler.UpdateStatus)
+	recurring.GET("/:id/occurrences", recurrenceHandler.Occurrences)
+	recurring.PATCH("/occurrences/:occurrence_id/continuation", recurrenceHandler.DecideContinuation)
+
+	notifications := api.Group("/notifications", AuthMiddleware(tokenManager, pool))
+	notifications.GET("", notificationHandler.List)
+	notifications.PATCH("/:id/read", notificationHandler.MarkRead)
+	notifications.PATCH("/read-all", notificationHandler.MarkAllRead)
+
+	analytics := api.Group("/analytics", AuthMiddleware(tokenManager, pool))
+	analytics.GET("/dashboard", analyticsHandler.Dashboard)
 	return router
 }
