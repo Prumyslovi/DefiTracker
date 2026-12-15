@@ -12,8 +12,8 @@ type Repository interface {
 	Update(ctx context.Context, actorID string, isAdmin bool, taskID string, input UpdateInput) (*Task, error)
 	Transition(ctx context.Context, actorID string, isAdmin bool, taskID, nextStatus, reason string) (*Task, error)
 	Archive(ctx context.Context, actorID string, isAdmin bool, taskID string, archived bool) error
-	History(ctx context.Context, actorID string, isAdmin bool, taskID string, limit int) ([]HistoryItem, error)
-	ListComments(ctx context.Context, actorID string, isAdmin bool, taskID string, limit int) ([]Comment, error)
+	History(ctx context.Context, actorID string, isAdmin bool, taskID string, limit int, cursor string) (*HistoryPage, error)
+	ListComments(ctx context.Context, actorID string, isAdmin bool, taskID string, limit int, cursor string) (*CommentPage, error)
 	AddComment(ctx context.Context, actorID string, isAdmin bool, taskID, content string) (*Comment, error)
 	EditComment(ctx context.Context, actorID string, isAdmin bool, commentID, content string) (*Comment, error)
 }

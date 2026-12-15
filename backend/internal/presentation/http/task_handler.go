@@ -139,16 +139,16 @@ func (h *TaskHandler) Unarchive(c *gin.Context) {
 
 func (h *TaskHandler) History(c *gin.Context) {
 	limit := queryLimit(c, 50)
-	result, err := h.service.History(c.Request.Context(), c.GetString("user_id"), c.GetString("user_role"), c.Param("id"), limit)
+	result, err := h.service.History(c.Request.Context(), c.GetString("user_id"), c.GetString("user_role"), c.Param("id"), limit, c.Query("cursor"))
 	if err != nil { taskError(c, err); return }
-	c.JSON(http.StatusOK, gin.H{"items": result})
+	c.JSON(http.StatusOK, result)
 }
 
 func (h *TaskHandler) Comments(c *gin.Context) {
 	limit := queryLimit(c, 50)
-	result, err := h.service.ListComments(c.Request.Context(), c.GetString("user_id"), c.GetString("user_role"), c.Param("id"), limit)
+	result, err := h.service.ListComments(c.Request.Context(), c.GetString("user_id"), c.GetString("user_role"), c.Param("id"), limit, c.Query("cursor"))
 	if err != nil { taskError(c, err); return }
-	c.JSON(http.StatusOK, gin.H{"items": result})
+	c.JSON(http.StatusOK, result)
 }
 
 func (h *TaskHandler) AddComment(c *gin.Context) {

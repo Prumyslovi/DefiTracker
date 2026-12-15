@@ -1,10 +1,6 @@
 package tasks
 
-import (
-	"time"
-
-	"defitracker/internal/domain"
-)
+import "time"
 
 type Task struct {
 	ID          string          `json:"id"`
@@ -19,6 +15,7 @@ type Task struct {
 	ArchivedAt  *time.Time      `json:"archived_at,omitempty"`
 	CycleNumber int             `json:"cycle_number"`
 	StartedAt   *time.Time      `json:"working_started_at"`
+	WorkingStartedDate *string `json:"working_started_date,omitempty"`
 	CompletedAt *time.Time      `json:"completed_at,omitempty"`
 	PlannedStartDate *time.Time `json:"planned_start_date,omitempty"`
 	PlannedDueDate   *time.Time `json:"planned_due_date,omitempty"`
@@ -79,4 +76,15 @@ type Comment struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
-var _ = domain.User{}
+
+
+type HistoryPage struct {
+	Items []HistoryItem `json:"items"`
+	NextCursor string `json:"next_cursor,omitempty"`
+	HasMore bool `json:"has_more"`
+}
+type CommentPage struct {
+	Items []Comment `json:"items"`
+	NextCursor string `json:"next_cursor,omitempty"`
+	HasMore bool `json:"has_more"`
+}
