@@ -22,9 +22,17 @@ type CreateLoginSessionRequest struct {
 	Email string `json:"email" binding:"required,email,max=254"`
 }
 
-type RefreshRequest struct {\n\tRefreshToken string `json:"refresh_token" binding:"required,min=40,max=64"`\n}\n\ntype LogoutRequest struct {\n\tRefreshToken string `json:"refresh_token" binding:"required,min=40,max=64"`\n}\n\ntype LoginRequest struct {
+type LoginRequest struct {
 	SessionID string `json:"session_id" binding:"required,min=40,max=64"`
 	Password  string `json:"password" binding:"required,min=12,max=128"`
+}
+
+type RefreshRequest struct {
+	RefreshToken string `json:"refresh_token" binding:"required,min=40,max=64"`
+}
+
+type LogoutRequest struct {
+	RefreshToken string `json:"refresh_token" binding:"required,min=40,max=64"`
 }
 
 func (h *AuthHandler) CreateLoginSession(c *gin.Context) {
@@ -72,46 +80,13 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	c.JSON(http.StatusOK, loginResponse(result.Login))
 }
 
-func loginResponse(result *authapp.LoginResult) gin.H {
-	return gin.H{
-		"access_token": result.AccessToken,\n\t\t"refresh_token": result.RefreshToken,
-		"token_type": "Bearer",
-		"expires_in": result.ExpiresIn,
-		"user": gin.H{
-			"id": result.User.ID,
-			"email": result.User.Email,
-			"first_name": result.User.FirstName,
-			"last_name": result.User.LastName,
-			"avatar": result.User.AvatarPath,
-			"role": result.User.Role,
-		},
-	}
-}
-
-func (h *AuthHandler) writeAuthError(c *gin.Context, err error) {
-	switch {
-	case errors.Is(err, authapp.ErrLoginSessionNotFound), errors.Is(err, authapp.ErrSessionExpired):
-		c.JSON(http.StatusGone, gin.H{"error": "login session expired"})
-	case errors.Is(err, authapp.ErrLoginSessionBusy):
-		c.JSON(http.StatusConflict, gin.H{"error": "login session is already processing"})
-	case errors.Is(err, authapp.ErrLoginQueueFull), errors.Is(err, authapp.ErrLoginSessionLimit):
-		c.Header("Retry-After", "30")
-		c.JSON(http.StatusTooManyRequests, gin.H{"error": "authentication temporarily limited"})
-	case errors.Is(err, authapp.ErrLoginQueueTimeout):
-		c.Header("Retry-After", "5")
-		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "authentication queue timeout"})
-	default:
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "authentication failed"})
-	}
-}
-
-
 func (h *AuthHandler) Refresh(c *gin.Context) {
 	var request RefreshRequest
 	if err := c.ShouldBindJSON(&request); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
 		return
 	}
+
 	result, err := h.service.Refresh(c.Request.Context(), request.RefreshToken, c.ClientIP())
 	if err != nil {
 		if errors.Is(err, authapp.ErrInvalidRefreshToken) || errors.Is(err, authapp.ErrRefreshTokenReuse) {
@@ -144,6 +119,40 @@ func (h *AuthHandler) LogoutAll(c *gin.Context) {
 		return
 	}
 	c.Status(http.StatusNoContent)
+}
+
+func loginResponse(result *authapp.LoginResult) gin.H {
+	return gin.H{
+		"access_token":  result.AccessToken,
+		"refresh_token": result.RefreshToken,
+		"token_type":    "Bearer",
+		"expires_in":    result.ExpiresIn,
+		"user": gin.H{
+			"id":         result.User.ID,
+			"email":      result.User.Email,
+			"first_name": result.User.FirstName,
+			"last_name":  result.User.LastName,
+			"avatar":     result.User.AvatarPath,
+			"role":       result.User.Role,
+		},
+	}
+}
+
+func (h *AuthHandler) writeAuthError(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, authapp.ErrLoginSessionNotFound), errors.Is(err, authapp.ErrSessionExpired):
+		c.JSON(http.StatusGone, gin.H{"error": "login session expired"})
+	case errors.Is(err, authapp.ErrLoginSessionBusy):
+		c.JSON(http.StatusConflict, gin.H{"error": "login session is already processing"})
+	case errors.Is(err, authapp.ErrLoginQueueFull), errors.Is(err, authapp.ErrLoginSessionLimit):
+		c.Header("Retry-After", "30")
+		c.JSON(http.StatusTooManyRequests, gin.H{"error": "authentication temporarily limited"})
+	case errors.Is(err, authapp.ErrLoginQueueTimeout):
+		c.Header("Retry-After", "5")
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "authentication queue timeout"})
+	default:
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "authentication failed"})
+	}
 }
 
 func (h *AuthHandler) CurrentUser(c *gin.Context) {

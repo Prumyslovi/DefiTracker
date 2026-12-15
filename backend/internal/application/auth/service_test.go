@@ -86,7 +86,7 @@ func TestLoginSessionSuccess(t *testing.T) {
 func TestLoginWrongPasswordConsumesTwoAttempts(t *testing.T) {
 	user := &domain.User{ID: "u1", Email: "user@example.com", PasswordHash: "real-hash", Role: "user", IsActive: true}
 	repo := &mockUserRepository{user: user}
-	service := newTestService(repo, func(password, hash string) (bool, error) { return false, nil })
+	service := newTestService(repo, func(ctx context.Context, password, hash string) (bool, error) { return false, nil })
 	id, _, err := service.CreateLoginSession(user.Email, "")
 	if err != nil {
 		t.Fatal(err)
@@ -105,7 +105,7 @@ func TestLoginWrongPasswordConsumesTwoAttempts(t *testing.T) {
 func TestUnknownUserUsesDummyHash(t *testing.T) {
 	repo := &mockUserRepository{findErr: ErrUserNotFound}
 	checked := ""
-	service := newTestService(repo, func(password, hash string) (bool, error) {
+	service := newTestService(repo, func(ctx context.Context, password, hash string) (bool, error) {
 		checked = hash
 		return false, nil
 	})
@@ -126,7 +126,7 @@ func TestUnknownUserUsesDummyHash(t *testing.T) {
 }
 
 func TestQueueCancellationDoesNotConsumeAttempt(t *testing.T) {
-	service := newTestService(&mockUserRepository{}, func(password, hash string) (bool, error) { return false, nil })
+	service := newTestService(&mockUserRepository{}, func(ctx context.Context, password, hash string) (bool, error) { return false, nil })
 	service.queue = NewLoginQueue(1, 1, time.Second)
 	release, err := service.queue.Acquire(context.Background())
 	if err != nil {
