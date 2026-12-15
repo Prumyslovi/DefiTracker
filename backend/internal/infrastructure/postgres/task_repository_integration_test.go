@@ -12,6 +12,7 @@ import (
 )
 
 func TestTaskLifecyclePostgres(t *testing.T) {
+	appPool := openIntegrationAppPool(t)
 	dsn := os.Getenv("TEST_DATABASE_URL")
 	if dsn == "" { t.Skip("TEST_DATABASE_URL is not set") }
 
@@ -34,7 +35,7 @@ func TestTaskLifecyclePostgres(t *testing.T) {
 	}
 	creator := createUser()
 	assignee := createUser()
-	repo := NewTaskRepository(pool)
+	repo := NewTaskRepository(appPool)
 
 	startDate, _ := time.Parse("2006-01-02", "2026-12-11")
 	dueDate, _ := time.Parse("2006-01-02", "2026-12-25")

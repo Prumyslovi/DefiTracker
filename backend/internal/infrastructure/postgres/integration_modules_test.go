@@ -26,6 +26,19 @@ func openIntegrationPool(t *testing.T) (*pgxpool.Pool, context.Context) {
 	return pool, ctx
 }
 
+func openIntegrationAppPool(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+	dsn := os.Getenv("TEST_APP_DATABASE_URL")
+	if dsn == "" { t.Skip("TEST_APP_DATABASE_URL is not set") }
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil { t.Fatal(err) }
+	if err := pool.Ping(ctx); err != nil { pool.Close(); t.Fatal(err) }
+	t.Cleanup(pool.Close)
+	return pool
+}
+
 func createIntegrationUser(t *testing.T, pool *pgxpool.Pool, ctx context.Context) string {
 	t.Helper()
 	var id string
@@ -38,11 +51,12 @@ func TestRecurringSeriesGenerationAndDecisionPostgres(t *testing.T) {
 	pool, ctx := openIntegrationPool(t)
 	creator := createIntegrationUser(t, pool, ctx)
 	responsible := createIntegrationUser(t, pool, ctx)
+	appPool := openIntegrationAppPool(t)
 	loc, _ := time.LoadLocation("Europe/Moscow")
 	now := time.Now().In(loc)
 	due := time.Date(now.Year(), now.Month(), now.Day()-1, 0, 0, 0, 0, loc)
 
-	seriesRepo := NewRecurrenceRepository(pool)
+	seriesRepo := NewRecurrenceRepository(appPool)
 	series, err := seriesRepo.Create(ctx, creator, recapp.CreateInput{
 		Title: "Ежемесячная проверка",
 		Description: "Интеграционный тест",
@@ -63,7 +77,7 @@ func TestRecurringSeriesGenerationAndDecisionPostgres(t *testing.T) {
 		t.Fatalf("unexpected generated occurrences: %+v", occurrences)
 	}
 
-	taskRepo := NewTaskRepository(pool)
+	taskRepo := NewTaskRepository(appPool)
 	taskID := occurrences[0].TaskID
 	if _, err := taskRepo.Transition(ctx, responsible, false, taskID, "in_progress", ""); err != nil {
 		t.Fatalf("start occurrence: %v", err)
@@ -105,7 +119,8 @@ func TestAnalyticsAndDeadlineNotificationsPostgres(t *testing.T) {
 	pool, ctx := openIntegrationPool(t)
 	creator := createIntegrationUser(t, pool, ctx)
 	outsideUser := createIntegrationUser(t, pool, ctx)
-	taskRepo := NewTaskRepository(pool)
+	appPool := openIntegrationAppPool(t)
+	taskRepo := NewTaskRepository(appPool)
 
 	loc, _ := time.LoadLocation("Europe/Moscow")
 	now := time.Now().In(loc)
@@ -131,7 +146,7 @@ func TestAnalyticsAndDeadlineNotificationsPostgres(t *testing.T) {
 	})
 	if err != nil { t.Fatalf("create overdue task: %v", err) }
 
-	notificationRepo := NewNotificationRepository(pool)
+	notificationRepo := NewNotificationRepository(appPool)
 	firstCount, err := notificationRepo.GenerateDeadlineReminders(ctx)
 	if err != nil { t.Fatalf("generate deadline reminders: %v", err) }
 	secondCount, err := notificationRepo.GenerateDeadlineReminders(ctx)
@@ -147,7 +162,7 @@ func TestAnalyticsAndDeadlineNotificationsPostgres(t *testing.T) {
 	}
 	if err := notificationRepo.MarkRead(ctx, creator, page.Items[0].ID); err != nil { t.Fatalf("mark notification read: %v", err) }
 
-	analyticsRepo := NewAnalyticsRepository(pool)
+	analyticsRepo := NewAnalyticsRepository(appPool)
 	dashboard, err := analyticsRepo.Dashboard(ctx, creator, false, today, today)
 	if err != nil { t.Fatalf("load analytics dashboard: %v", err) }
 	if dashboard.CreatedInPeriod < 2 || dashboard.CompletedInPeriod < 1 || dashboard.OverdueTasks < 1 {
