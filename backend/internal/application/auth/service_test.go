@@ -31,6 +31,23 @@ func (m *mockUserRepository) CreateAuthEvent(ctx context.Context, userID *string
 	return nil
 }
 
+
+func (m *mockUserRepository) CreateRefreshSession(ctx context.Context, userID, tokenHash, ipAddress string, expiresAt time.Time) error {
+	return nil
+}
+func (m *mockUserRepository) RotateRefreshSession(ctx context.Context, oldTokenHash, newTokenHash, ipAddress string, expiresAt time.Time) (*domain.User, error) {
+	if m.user == nil || !m.user.IsActive {
+		return nil, ErrInvalidRefreshToken
+	}
+	return m.user, nil
+}
+func (m *mockUserRepository) RevokeRefreshSession(ctx context.Context, tokenHash string) error {
+	return nil
+}
+func (m *mockUserRepository) RevokeUserRefreshSessions(ctx context.Context, userID string) error {
+	return nil
+}
+
 type mockTokenIssuer struct {
 	token string
 	err   error
@@ -41,7 +58,7 @@ func (m *mockTokenIssuer) GenerateAccessToken(userID, role string) (string, erro
 }
 
 func newTestService(repo *mockUserRepository, verify PasswordVerifier) *Service {
-	return NewService(repo, &mockTokenIssuer{token: "test-token"}, verify, "dummy-hash", 10*time.Minute)
+	return NewService(repo, &mockTokenIssuer{token: "test-token"}, verify, "dummy-hash", 10*time.Minute, 7*24*time.Hour)
 }
 
 func TestLoginSessionSuccess(t *testing.T) {
@@ -128,5 +145,29 @@ func TestQueueCancellationDoesNotConsumeAttempt(t *testing.T) {
 	release()
 	if _, err := service.sessions.Begin(id); err != nil {
 		t.Fatalf("attempt was consumed on cancellation: %v", err)
+	}
+}
+
+func TestRefreshRotatesSessionAndReturnsNewTokens(t *testing.T) {
+	user := &domain.User{ID: "u1", Email: "user@example.com", Role: "user", IsActive: true}
+	repo := &mockUserRepository{user: user}
+	service := newTestService(repo, func(ctx context.Context, password, hash string) (bool, error) { return true, nil })
+
+	result, err := service.Refresh(context.Background(), "old-refresh-token", "127.0.0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.AccessToken == "" || result.RefreshToken == "" {
+		t.Fatal("refresh must return both access and rotated refresh tokens")
+	}
+	if repo.authEvents != 1 || !repo.lastSuccess {
+		t.Fatal("refresh audit event missing")
+	}
+}
+
+func TestLogoutAcceptsEmptyRefreshToken(t *testing.T) {
+	service := newTestService(&mockUserRepository{}, func(ctx context.Context, password, hash string) (bool, error) { return false, nil })
+	if err := service.Logout(context.Background(), ""); err != nil {
+		t.Fatalf("empty logout should be idempotent: %v", err)
 	}
 }

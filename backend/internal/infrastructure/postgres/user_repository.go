@@ -153,7 +153,10 @@ func (r *UserRepository) RotateRefreshSession(
 		&user.LastName, &user.AvatarPath, &user.Role, &user.IsActive,
 		&user.CreatedAt, &user.UpdatedAt,
 	)
-	if err != nil || !user.IsActive {
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, fmt.Errorf("load user for refresh rotation: %w", err)
+	}
+	if errors.Is(err, pgx.ErrNoRows) || !user.IsActive {
 		if _, revokeErr := tx.Exec(ctx, `
 			UPDATE user_sessions SET revoked_at = COALESCE(revoked_at, NOW())
 			WHERE token_family_id = $1

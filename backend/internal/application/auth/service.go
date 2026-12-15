@@ -154,7 +154,7 @@ func (s *Service) Login(
 
 	if !eligible || !valid {
 		remaining, gone := s.sessions.Finish(sessionID, false)
-		if err := s.recordAuthEventSafely(userID, email, ipAddress, false); err != nil {
+		if err := s.recordAuthEventSafely(userID, email, ipAddress, "login", false); err != nil {
 			return nil, err
 		}
 		return &LoginAttemptResult{Remaining: remaining, SessionGone: gone}, ErrInvalidCredentials
@@ -162,7 +162,7 @@ func (s *Service) Login(
 
 	s.sessions.Finish(sessionID, true)
 	if err := ctx.Err(); err != nil {
-		if auditErr := s.recordAuthEventSafely(userID, email, ipAddress, true); auditErr != nil {
+		if auditErr := s.recordAuthEventSafely(userID, email, ipAddress, "login", true); auditErr != nil {
 			return nil, auditErr
 		}
 		return nil, err
@@ -206,7 +206,7 @@ func (s *Service) Refresh(ctx context.Context, refreshToken, ipAddress string) (
 		return nil, err
 	}
 
-	if err := s.recordAuthEventSafely(&user.ID, user.Email, ipAddress, true); err != nil {
+	if err := s.recordAuthEventSafely(&user.ID, user.Email, ipAddress, "refresh", true); err != nil {
 		_ = s.users.RevokeRefreshSession(context.Background(), hashRefreshToken(newToken))
 		return nil, err
 	}
@@ -268,8 +268,8 @@ func hashRefreshToken(token string) string {
 	return hex.EncodeToString(hash[:])
 }
 
-func (s *Service) recordAuthEventSafely(userID *string, email, ipAddress string, success bool) error {
+func (s *Service) recordAuthEventSafely(userID *string, email, ipAddress, eventType string, success bool) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	return s.users.CreateAuthEvent(ctx, userID, email, ipAddress, "login", success)
+	return s.users.CreateAuthEvent(ctx, userID, email, ipAddress, eventType, success)
 }
