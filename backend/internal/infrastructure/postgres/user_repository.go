@@ -134,7 +134,9 @@ func (r *UserRepository) RotateRefreshSession(
 	}
 
 	if !oldExpiresAt.After(time.Now()) {
-		_, _ = tx.Exec(ctx, `UPDATE user_sessions SET revoked_at = NOW() WHERE id = $1`, sessionID)
+		if _, err := tx.Exec(ctx, `UPDATE user_sessions SET revoked_at = NOW() WHERE id = $1`, sessionID); err != nil {
+			return nil, fmt.Errorf("revoke expired refresh session: %w", err)
+		}
 		if err := tx.Commit(ctx); err != nil {
 			return nil, fmt.Errorf("commit expired refresh session: %w", err)
 		}
