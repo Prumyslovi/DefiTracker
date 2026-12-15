@@ -17,11 +17,11 @@ var (
 )
 
 const (
-	loginSessionTTL       = 2 * time.Minute
-	loginSessionMax       = 5000
-	loginSessionAttempts  = 2
-	ipSessionWindow       = time.Minute
-	ipSessionCreateLimit  = 120
+	loginSessionTTL      = 2 * time.Minute
+	loginSessionMax      = 5000
+	loginSessionAttempts = 2
+	ipSessionWindow      = time.Minute
+	ipSessionCreateLimit = 120
 )
 
 type loginSession struct {
@@ -110,7 +110,24 @@ func (m *LoginSessions) Begin(sessionID string) (string, error) {
 	return session.email, nil
 }
 
-// Finish consomme une tentative uniquement après une vérification terminée.
+// Valid повторно проверяет срок действия после ожидания в очереди.
+func (m *LoginSessions) Valid(sessionID string) bool {
+	key := sha256.Sum256([]byte(sessionID))
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	session, ok := m.sessions[key]
+	if !ok {
+		return false
+	}
+	if !m.now().Before(session.expiresAt) {
+		delete(m.sessions, key)
+		return false
+	}
+	return session.inFlight
+}
+
+// Finish учитывает попытку только после завершённой проверки пароля.
 func (m *LoginSessions) Finish(sessionID string, passwordValid bool) (int, bool) {
 	key := sha256.Sum256([]byte(sessionID))
 	m.mu.Lock()

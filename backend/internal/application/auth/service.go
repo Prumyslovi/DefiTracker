@@ -93,6 +93,9 @@ func (s *Service) Login(
 		s.sessions.Abort(sessionID)
 		return nil, err
 	}
+	if !s.sessions.Valid(sessionID) {
+		return nil, ErrSessionExpired
+	}
 
 	user, findErr := s.users.FindByEmail(ctx, email)
 	if findErr != nil && !errors.Is(findErr, ErrUserNotFound) {
@@ -118,11 +121,10 @@ func (s *Service) Login(
 	}
 
 	if !eligible || !valid {
+		remaining, gone := s.sessions.Finish(sessionID, false)
 		if err := s.recordAuthEvent(ctx, userID, email, ipAddress, false); err != nil {
-			s.sessions.Abort(sessionID)
 			return nil, err
 		}
-		remaining, gone := s.sessions.Finish(sessionID, false)
 		return &LoginAttemptResult{Remaining: remaining, SessionGone: gone}, ErrInvalidCredentials
 	}
 

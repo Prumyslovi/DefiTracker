@@ -18,7 +18,10 @@ func TestLoginQueueRejectsWhenWaitingLimitReached(t *testing.T) {
 
 	waiting := make(chan error, 1)
 	go func() {
-		_, err := queue.Acquire(context.Background())
+		nextRelease, err := queue.Acquire(context.Background())
+		if err == nil {
+			nextRelease()
+		}
 		waiting <- err
 	}()
 	time.Sleep(20 * time.Millisecond)
@@ -56,7 +59,6 @@ func TestLoginQueueFIFO(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer firstRelease()
 
 	var mu sync.Mutex
 	order := make([]int, 0, 3)
