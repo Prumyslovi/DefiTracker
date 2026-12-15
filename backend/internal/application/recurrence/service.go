@@ -83,9 +83,10 @@ func NextDueDate(date time.Time, value int, unit string) time.Time {
 func addCalendarMonths(date time.Time, months int) time.Time {
 	first := time.Date(date.Year(), date.Month(), 1, date.Hour(), date.Minute(), date.Second(), date.Nanosecond(), date.Location())
 	target := first.AddDate(0, months, 0)
+	sourceLastDay := time.Date(date.Year(), date.Month()+1, 0, 0, 0, 0, 0, date.Location()).Day()
 	lastDay := time.Date(target.Year(), target.Month()+1, 0, 0, 0, 0, 0, date.Location()).Day()
 	day := date.Day()
-	if day > lastDay { day = lastDay }
+	if day == sourceLastDay || day > lastDay { day = lastDay }
 	return time.Date(target.Year(), target.Month(), day, date.Hour(), date.Minute(), date.Second(), date.Nanosecond(), date.Location())
 }
 

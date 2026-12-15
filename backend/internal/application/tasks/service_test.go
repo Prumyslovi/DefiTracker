@@ -47,3 +47,22 @@ func TestCanTransition(t *testing.T) {
 		if CanTransition(pair[0],pair[1]) { t.Fatalf("transition %s -> %s should be forbidden",pair[0],pair[1]) }
 	}
 }
+
+
+func TestUpdateRejectsInvalidAssigneeIDs(t *testing.T) {
+	s := NewService(nil)
+	_, err := s.Update(context.Background(), "actor", "user", "123e4567-e89b-12d3-a456-426614174000", UpdateInput{
+		RemoveAssigneeIDs: []string{"not-a-uuid"},
+	})
+	if err != ErrInvalidInput { t.Fatalf("expected ErrInvalidInput, got %v", err) }
+}
+
+func TestUpdateRejectsAddRemoveOverlap(t *testing.T) {
+	s := NewService(nil)
+	id := "123e4567-e89b-12d3-a456-426614174000"
+	_, err := s.Update(context.Background(), "actor", "user", id, UpdateInput{
+		AddAssigneeIDs: []string{id},
+		RemoveAssigneeIDs: []string{id},
+	})
+	if err != ErrInvalidInput { t.Fatalf("expected ErrInvalidInput, got %v", err) }
+}

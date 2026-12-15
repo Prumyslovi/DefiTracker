@@ -42,10 +42,10 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
 	auth.POST("/login", authHandler.Login)
 	auth.POST("/refresh", authHandler.Refresh)
 	auth.POST("/logout", authHandler.Logout)
-	auth.POST("/logout-all", AuthMiddleware(tokenManager), authHandler.LogoutAll)
-	auth.GET("/me", AuthMiddleware(tokenManager), authHandler.CurrentUser)
+	auth.POST("/logout-all", AuthMiddleware(tokenManager, pool), authHandler.LogoutAll)
+	auth.GET("/me", AuthMiddleware(tokenManager, pool), authHandler.CurrentUser)
 
-	tasks := api.Group("/tasks", AuthMiddleware(tokenManager))
+	tasks := api.Group("/tasks", AuthMiddleware(tokenManager, pool))
 	tasks.GET("", taskHandler.List)
 	tasks.POST("", taskHandler.Create)
 	tasks.PATCH("/comments/:comment_id", taskHandler.EditComment)
@@ -57,7 +57,7 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
 	tasks.GET("/:id/history", taskHandler.History)
 	tasks.GET("/:id/comments", taskHandler.Comments)
 	tasks.POST("/:id/comments", taskHandler.AddComment)
-	users := api.Group("/users", AuthMiddleware(tokenManager))
+	users := api.Group("/users", AuthMiddleware(tokenManager, pool))
 	users.GET("/me", userHandler.Get)
 	users.PATCH("/me/profile", userHandler.UpdateProfile)
 	users.PATCH("/me/password", userHandler.ChangeOwnPassword)
@@ -68,19 +68,19 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
 	users.PATCH("/:id/access", RequireRoles("admin"), userHandler.UpdateAccess)
 	users.PATCH("/:id/password", RequireRoles("admin"), userHandler.ResetPassword)
 
-	recurring := api.Group("/recurring", AuthMiddleware(tokenManager))
+	recurring := api.Group("/recurring", AuthMiddleware(tokenManager, pool))
 	recurring.GET("", recurrenceHandler.List)
 	recurring.POST("", recurrenceHandler.Create)
 	recurring.PATCH("/:id/status", recurrenceHandler.UpdateStatus)
 	recurring.GET("/:id/occurrences", recurrenceHandler.Occurrences)
 	recurring.PATCH("/occurrences/:occurrence_id/continuation", recurrenceHandler.DecideContinuation)
 
-	notifications := api.Group("/notifications", AuthMiddleware(tokenManager))
+	notifications := api.Group("/notifications", AuthMiddleware(tokenManager, pool))
 	notifications.GET("", notificationHandler.List)
 	notifications.PATCH("/:id/read", notificationHandler.MarkRead)
 	notifications.PATCH("/read-all", notificationHandler.MarkAllRead)
 
-	analytics := api.Group("/analytics", AuthMiddleware(tokenManager))
+	analytics := api.Group("/analytics", AuthMiddleware(tokenManager, pool))
 	analytics.GET("/dashboard", analyticsHandler.Dashboard)
 	return router
 }

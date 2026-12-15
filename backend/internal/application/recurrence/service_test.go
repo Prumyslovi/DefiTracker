@@ -18,6 +18,7 @@ func TestNextDueDateClampsMonthEnd(t *testing.T) {
 		{"2024-01-31", "month", "2024-02-29", 1},
 		{"2024-02-29", "year", "2025-02-28", 1},
 		{"2026-03-31", "month", "2026-02-28", -1},
+		{"2026-02-28", "month", "2026-03-31", 1},
 	}
 	for _, tc := range cases {
 		date, err := time.Parse("2006-01-02", tc.date)
