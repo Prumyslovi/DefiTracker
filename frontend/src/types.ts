@@ -1,0 +1,44 @@
+export type Role = 'admin' | 'user'
+export type TaskStatus = 'planned' | 'in_progress' | 'reassessment' | 'testing' | 'successful' | 'not_relevant'
+export type Priority = 'low' | 'normal' | 'high' | 'critical'
+
+export interface User {
+  id: string; email: string; first_name: string; last_name: string
+  role: Role; is_active: boolean; avatar_path?: string | null
+}
+export interface Task {
+  id: string; title: string; description: string; type: 'standard' | 'regular'
+  status: TaskStatus; priority: Priority; created_by: string
+  created_at: string; updated_at: string; archived_at?: string | null
+  cycle_number: number; working_started_at?: string | null
+  working_started_date?: string | null; completed_at?: string | null
+  planned_start_date?: string | null; planned_due_date?: string | null
+  assignee_ids: string[]
+}
+export interface Page<T> { items: T[]; next_cursor?: string; has_more: boolean }
+export interface Comment {
+  id: string; task_id: string; author_id: string; content: string
+  created_at: string; updated_at: string
+}
+export interface HistoryItem {
+  id: string; type: string; old_value?: string; new_value?: string
+  reason?: string; actor_id?: string; created_at: string
+}
+export interface Notification {
+  id: string; task_id?: string; type: string; title: string; message: string
+  is_read: boolean; created_at: string; read_at?: string
+}
+export interface Dashboard {
+  from: string; to: string; open_tasks: number; overdue_tasks: number
+  created_in_period: number; completed_in_period: number
+  average_cycle_hours: number; by_status: Record<string, number>
+  by_priority: Record<string, number>
+}
+export const STATUSES: TaskStatus[] = ['planned','in_progress','reassessment','testing','successful','not_relevant']
+export const STATUS_LABELS: Record<TaskStatus,string> = {
+  planned:'Запланировано', in_progress:'В работе', reassessment:'Переоценка',
+  testing:'Тестирование', successful:'Успешно', not_relevant:'Неактуально',
+}
+export const PRIORITY_LABELS: Record<Priority,string> = {
+  low:'Низкий', normal:'Обычный', high:'Высокий', critical:'Критический',
+}

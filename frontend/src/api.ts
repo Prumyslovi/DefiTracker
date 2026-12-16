@@ -1,0 +1,81 @@
+import type { Comment, Dashboard, HistoryItem, Notification, Page, Task, User } from './types'
+
+const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
+type Tokens = { access_token: string; refresh_token: string; expires_in: number; user: User }
+let accessToken: string | null = null
+let refreshToken: string | null = sessionStorage.getItem('defitracker.refresh')
+let refreshPromise: Promise<boolean> | null = null
+
+export function setSession(tokens: Tokens) {
+  accessToken = tokens.access_token
+  refreshToken = tokens.refresh_token
+  sessionStorage.setItem('defitracker.refresh', tokens.refresh_token)
+  sessionStorage.setItem('defitracker.user', JSON.stringify(tokens.user))
+}
+export function clearSession() {
+  accessToken = null; refreshToken = null
+  sessionStorage.removeItem('defitracker.refresh')
+  sessionStorage.removeItem('defitracker.user')
+}
+export function getStoredUser(): User | null {
+  try { const raw=sessionStorage.getItem('defitracker.user'); return raw ? JSON.parse(raw) as User : null }
+  catch { return null }
+}
+async function refreshSession(): Promise<boolean> {
+  if (!refreshToken) return false
+  if (refreshPromise) return refreshPromise
+  refreshPromise = (async () => {
+    try {
+      const response = await fetch(`${API_BASE}/auth/refresh`, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({refresh_token:refreshToken}),
+      })
+      if (!response.ok) { clearSession(); return false }
+      const data = await response.json() as Tokens
+      setSession(data); return true
+    } catch { clearSession(); return false }
+    finally { refreshPromise = null }
+  })()
+  return refreshPromise
+}
+async function request<T>(path:string, init:RequestInit = {}, retry=true):Promise<T> {
+  const headers = new Headers(init.headers)
+  if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type','application/json')
+  if (accessToken) headers.set('Authorization',`Bearer ${accessToken}`)
+  let response = await fetch(`${API_BASE}${path}`, {...init,headers})
+  if (response.status===401 && retry && refreshToken && await refreshSession()) {
+    return request<T>(path,init,false)
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(()=>({}))
+    const error = new Error(body.error ?? `HTTP ${response.status}`) as Error & {status:number}
+    error.status=response.status; throw error
+  }
+  if (response.status===204) return undefined as T
+  return response.json() as Promise<T>
+}
+export const api = {
+  createLoginSession:(email:string)=>request<{session_id:string;expires_in:number}>('/auth/login/session',{method:'POST',body:JSON.stringify({email})},false),
+  login:(session_id:string,password:string)=>request<Tokens>('/auth/login',{method:'POST',body:JSON.stringify({session_id,password})},false),
+  logout:async()=>{try{if(refreshToken)await request<void>('/auth/logout',{method:'POST',body:JSON.stringify({refresh_token:refreshToken})},false)}finally{clearSession()}},
+  me:()=>request<{id:string;role:string}>('/auth/me'),
+  tasks:(params:URLSearchParams)=>request<Page<Task>>(`/tasks?${params}`),
+  task:(id:string)=>request<Task>(`/tasks/${encodeURIComponent(id)}`),
+  createTask:(input:unknown)=>request<Task>('/tasks',{method:'POST',body:JSON.stringify(input)}),
+  updateTask:(id:string,input:unknown)=>request<Task>(`/tasks/${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify(input)}),
+  transition:(id:string,status:string,reason='')=>request<Task>(`/tasks/${encodeURIComponent(id)}/status`,{method:'POST',body:JSON.stringify({status,reason})}),
+  archive:(id:string,archived:boolean)=>request<void>(`/tasks/${encodeURIComponent(id)}/${archived?'archive':'unarchive'}`,{method:'POST'}),
+  history:(id:string,cursor='')=>request<Page<HistoryItem>>(`/tasks/${encodeURIComponent(id)}/history?limit=50&cursor=${encodeURIComponent(cursor)}`),
+  comments:(id:string,cursor='')=>request<Page<Comment>>(`/tasks/${encodeURIComponent(id)}/comments?limit=50&cursor=${encodeURIComponent(cursor)}`),
+  addComment:(id:string,content:string)=>request<Comment>(`/tasks/${encodeURIComponent(id)}/comments`,{method:'POST',body:JSON.stringify({content})}),
+  editComment:(id:string,content:string)=>request<Comment>(`/tasks/comments/${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify({content})}),
+  dashboard:(from:string,to:string)=>request<Dashboard>(`/analytics/dashboard?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+  notifications:(cursor='')=>request<Page<Notification>&{unread_count:number}>(`/notifications?limit=50&cursor=${encodeURIComponent(cursor)}`),
+  markRead:(id:string)=>request<void>(`/notifications/${encodeURIComponent(id)}/read`,{method:'PATCH'}),
+  markAllRead:()=>request<{updated:number}>('/notifications/read-all',{method:'PATCH'}),
+  users:()=>request<{items:User[];page:number;limit:number}>('/users?limit=100&page=1'),
+  createUser:(input:unknown)=>request<User>('/users',{method:'POST',body:JSON.stringify(input)}),
+  updateAccess:(id:string,input:unknown)=>request<User>(`/users/${encodeURIComponent(id)}/access`,{method:'PATCH',body:JSON.stringify(input)}),
+  recurring:()=>request<{items:unknown[]}>('/recurring'),
+}
+export function restoreRefreshToken() { return refreshSession() }
