@@ -52,18 +52,56 @@ func(r *AnalyticsRepository)Dashboard(ctx context.Context,_ string,_ bool,assign
 			COALESCE((
 				SELECT jsonb_object_agg(x.priority,x.amount)
 				FROM (SELECT priority,COUNT(*) AS amount FROM visible_tasks GROUP BY priority) x
-			),'{}'::jsonb)
+			),'{}'::jsonb),
+			COALESCE((
+				SELECT jsonb_agg(jsonb_build_object(
+					'date', d.day::text,
+					'created', COALESCE(c.created,0),
+					'completed', COALESCE(x.completed,0)
+				) ORDER BY d.day)
+				FROM generate_series($4::date,$5::date,INTERVAL '1 day') AS d(day)
+				LEFT JOIN (
+					SELECT (created_at AT TIME ZONE 'Europe/Moscow')::date AS day,COUNT(*) AS created
+					FROM visible_tasks
+					WHERE (created_at AT TIME ZONE 'Europe/Moscow')::date BETWEEN $4::date AND $5::date
+					GROUP BY 1
+				) c ON c.day=d.day
+				LEFT JOIN (
+					SELECT (h.created_at AT TIME ZONE 'Europe/Moscow')::date AS day,COUNT(DISTINCT h.task_id) AS completed
+					FROM task_status_history h JOIN visible_tasks v ON v.id=h.task_id
+					WHERE h.new_status='successful'
+						AND (h.created_at AT TIME ZONE 'Europe/Moscow')::date BETWEEN $4::date AND $5::date
+					GROUP BY 1
+				) x ON x.day=d.day
+			),'[]'::jsonb),
+			COALESCE((
+				SELECT jsonb_agg(jsonb_build_object(
+					'user_id',u.id::text,'first_name',u.first_name,'last_name',u.last_name,
+					'open_tasks',COALESCE(x.open_tasks,0),'overdue_tasks',COALESCE(x.overdue_tasks,0)
+				) ORDER BY u.last_name,u.first_name)
+				FROM users u
+				LEFT JOIN (
+					SELECT a.user_id,
+						COUNT(DISTINCT v.id) FILTER (WHERE v.status NOT IN ('successful','not_relevant')) AS open_tasks,
+						COUNT(DISTINCT v.id) FILTER (WHERE v.status NOT IN ('successful','not_relevant')
+							AND v.planned_due_date<(NOW() AT TIME ZONE 'Europe/Moscow')::date) AS overdue_tasks
+					FROM task_assignees a JOIN visible_tasks v ON v.id=a.task_id GROUP BY a.user_id
+				) x ON x.user_id=u.id
+				WHERE u.is_active=TRUE AND ($3::uuid IS NULL OR u.id=$3)
+			),'[]'::jsonb)
 		FROM visible_tasks
 	`
-	result:=&analyticsapp.Dashboard{From:from,To:to,ByStatus:map[string]int64{},ByPriority:map[string]int64{}}
-	var statuses,priorities []byte
+	result:=&analyticsapp.Dashboard{From:from,To:to,ByStatus:map[string]int64{},ByPriority:map[string]int64{},Trend:[]analyticsapp.TrendPoint{},EmployeeLoad:[]analyticsapp.EmployeeLoad{}}
+	var statuses,priorities,trend,employeeLoad []byte
 	err:=r.pool.QueryRow(ctx,query,nullableUUID(assignedTo),from.Format("2006-01-02"),to.Format("2006-01-02")).Scan(
 		&result.OpenTasks,&result.OverdueTasks,&result.CreatedInPeriod,&result.CompletedInPeriod,
-		&result.AverageCycleHours,&statuses,&priorities,
+		&result.AverageCycleHours,&statuses,&priorities,&trend,&employeeLoad,
 	)
 	if err!=nil{return nil,fmt.Errorf("build analytics dashboard: %w",err)}
 	if len(statuses)>0{if err:=json.Unmarshal(statuses,&result.ByStatus);err!=nil{return nil,fmt.Errorf("decode status summary: %w",err)}}
 	if len(priorities)>0{if err:=json.Unmarshal(priorities,&result.ByPriority);err!=nil{return nil,fmt.Errorf("decode priority summary: %w",err)}}
+	if len(trend)>0{if err:=json.Unmarshal(trend,&result.Trend);err!=nil{return nil,fmt.Errorf("decode trend: %w",err)}}
+	if len(employeeLoad)>0{if err:=json.Unmarshal(employeeLoad,&result.EmployeeLoad);err!=nil{return nil,fmt.Errorf("decode employee load: %w",err)}}
 	if result.AverageCycleHours<0{result.AverageCycleHours=0}
 	return result,nil
 }
