@@ -172,10 +172,18 @@ func (r *TaskRepository) List(ctx context.Context, actor string, admin bool, f t
 		))
 		AND ($8::boolean OR t.archived_at IS NULL)
 		AND ($9::timestamptz IS NULL OR (t.created_at, t.id) < ($9, $10::uuid))
+		AND ($12::date IS NULL OR t.created_at >= ($12::date::timestamp AT TIME ZONE 'Europe/Moscow'))
+		AND ($13::date IS NULL OR t.created_at < (($13::date + 1)::timestamp AT TIME ZONE 'Europe/Moscow'))
+		AND ($14::uuid IS NULL OR t.created_by = $14)
+		AND (NOT $15::boolean OR (
+			c.planned_due_date < (NOW() AT TIME ZONE 'Europe/Moscow')::date
+			AND t.status NOT IN ('successful','not_relevant')
+		))
 		ORDER BY t.created_at DESC, t.id DESC
 		LIMIT $11
 	`, actor, admin, f.Status, f.Priority, f.Type, f.Search, nullableUUID(f.AssignedTo),
-		f.IncludeArchived, cursorAt, cursorID, f.Limit+1)
+		f.IncludeArchived, cursorAt, cursorID, f.Limit+1,
+		f.CreatedFrom, f.CreatedTo, nullableUUID(f.CreatedBy), f.OverdueOnly)
 	if err != nil { return nil, fmt.Errorf("list tasks: %w", err) }
 	defer rows.Close()
 
@@ -284,7 +292,7 @@ func (r *TaskRepository) Transition(ctx context.Context, actor string, admin boo
 	if err != nil { return nil, fmt.Errorf("begin status transition: %w", err) }
 	defer tx.Rollback(ctx)
 	t, err := scanTask(tx.QueryRow(ctx, taskSelect+`
-		WHERE t.id=$1 AND ($3::boolean OR t.created_by=$2 OR
+		WHERE t.id=$1 AND ($3::boolean OR
 			EXISTS (SELECT 1 FROM task_assignees a WHERE a.task_id=t.id AND a.user_id=$2))
 		FOR UPDATE OF t
 	`, id, actor, admin))

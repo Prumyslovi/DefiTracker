@@ -70,9 +70,19 @@ func (h *TaskHandler) List(c *gin.Context) {
 		if err != nil { c.JSON(http.StatusBadRequest, gin.H{"error":"invalid limit"}); return }
 		limit = value
 	}
+	createdFrom, err := taskapp.ParseDate(c.Query("created_from"))
+	if err != nil { taskError(c, err); return }
+	createdTo, err := taskapp.ParseDate(c.Query("created_to"))
+	if err != nil { taskError(c, err); return }
+	overdueOnly := false
+	if raw := c.Query("overdue_only"); raw != "" {
+		overdueOnly, err = strconv.ParseBool(raw)
+		if err != nil { c.JSON(http.StatusBadRequest, gin.H{"error":"overdue_only must be true or false"}); return }
+	}
 	page, err := h.service.List(c.Request.Context(), c.GetString("user_id"), c.GetString("user_role"), taskapp.Filter{
 		Status: c.Query("status"), Priority: c.Query("priority"), Type: c.Query("type"),
-		Search: c.Query("search"), AssignedTo: c.Query("assigned_to"),
+		Search: c.Query("search"), AssignedTo: c.Query("assigned_to"), CreatedBy: c.Query("created_by"),
+		CreatedFrom: createdFrom, CreatedTo: createdTo, OverdueOnly: overdueOnly,
 		IncludeArchived: c.Query("include_archived") == "true",
 		Cursor: c.Query("cursor"), Limit: limit,
 	})

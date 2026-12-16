@@ -47,6 +47,10 @@ type Filter struct {
 	Type         string
 	Search       string
 	AssignedTo   string
+	CreatedBy string
+	CreatedFrom *time.Time
+	CreatedTo *time.Time
+	OverdueOnly bool
 	IncludeArchived bool
 	Cursor       string
 	Limit        int
