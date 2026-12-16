@@ -1,4 +1,4 @@
-import type { Comment, Dashboard, HistoryItem, Notification, Page, Task, User } from './types'
+import type { Comment, Dashboard, HistoryItem, Notification, Page, RecurringOccurrence, RecurringSeries, Task, User } from './types'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
 type Tokens = { access_token: string; refresh_token: string; expires_in: number; user: User }
@@ -77,7 +77,11 @@ export const api = {
   users:()=>request<{items:User[];page:number;limit:number}>('/users?limit=100&page=1'),
   createUser:(input:unknown)=>request<User>('/users',{method:'POST',body:JSON.stringify(input)}),
   updateAccess:(id:string,input:unknown)=>request<User>(`/users/${encodeURIComponent(id)}/access`,{method:'PATCH',body:JSON.stringify(input)}),
-  recurring:()=>request<{items:unknown[]}>('/recurring'),
+  recurring:()=>request<{items:RecurringSeries[]}>('/recurring'),
+  createRecurring:(input:unknown)=>request<RecurringSeries>('/recurring',{method:'POST',body:JSON.stringify(input)}),
+  updateRecurringStatus:(id:string,status:string)=>request<RecurringSeries>(`/recurring/${encodeURIComponent(id)}/status`,{method:'PATCH',body:JSON.stringify({status})}),
+  recurringOccurrences:(id:string)=>request<{items:RecurringOccurrence[]}>(`/recurring/${encodeURIComponent(id)}/occurrences`),
+  decideContinuation:(id:string,decision:string)=>request<void>(`/recurring/occurrences/${encodeURIComponent(id)}/continuation`,{method:'PATCH',body:JSON.stringify({decision})}),
 }
 export function restoreRefreshToken() { return refreshSession() }
 export async function fetchAllTasks(filters:URLSearchParams):Promise<Task[]> {

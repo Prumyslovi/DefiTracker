@@ -42,3 +42,14 @@ export const STATUS_LABELS: Record<TaskStatus,string> = {
 export const PRIORITY_LABELS: Record<Priority,string> = {
   low:'Низкий', normal:'Обычный', high:'Высокий', critical:'Критический',
 }
+export interface RecurringSeries {
+ id:string; title:string; description:string; responsible_id:string
+ interval_value:number; interval_unit:'day'|'week'|'month'|'year'
+ next_due_date:string; status:'active'|'paused'|'stopped'
+ created_by:string; created_at:string; updated_at:string; assignee_ids:string[]
+}
+export interface RecurringOccurrence {
+ id:string; series_id:string; task_id:string; period_number:number
+ period_start:string; period_due:string; continuation:'pending'|'continued'|'skipped'
+ created_at:string
+}
