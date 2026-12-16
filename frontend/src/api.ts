@@ -79,3 +79,17 @@ export const api = {
   recurring:()=>request<{items:unknown[]}>('/recurring'),
 }
 export function restoreRefreshToken() { return refreshSession() }
+export async function fetchAllTasks(filters:URLSearchParams):Promise<Task[]> {
+  const params = new URLSearchParams(filters)
+  params.set('limit','100')
+  const result:Task[]=[]
+  let cursor=''
+  for(let page=0;page<100;page++){
+    if(cursor) params.set('cursor',cursor); else params.delete('cursor')
+    const data=await request<Page<Task>>(`/tasks?${params.toString()}`)
+    result.push(...data.items)
+    if(!data.has_more||!data.next_cursor) return result
+    cursor=data.next_cursor
+  }
+  throw new Error('Слишком большой отчёт: сузьте период или фильтры')
+}
