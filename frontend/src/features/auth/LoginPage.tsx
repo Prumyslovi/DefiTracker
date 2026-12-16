@@ -2,4 +2,4 @@ import { useState, type FormEvent } from 'react'
 import { api, setSession } from '../../api'
 import type { User } from '../../types'
 
-export Login({onLogin}
+export function Login({onLogin}

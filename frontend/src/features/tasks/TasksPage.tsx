@@ -7,10 +7,10 @@ import { PageHeading } from '../../shared/ui/PageHeading'
 
 const priorityClass:Record<Priority,string>={low:'priority-low',normal:'priority-normal',high:'priority-high',critical:'priority-critical'}
 
-export TasksPage(p:{tasks:Task[];loading:boolean;error:unknown;onOpen:(t:Task)=>void;onCreate:()=>void;search:string;setSearch:(s:string)=>void;status:string;setStatus:(s:string)=>void;priority:string;setPriority:(s:string)=>void}
+export function TasksPage(p:{tasks:Task[];loading:boolean;error:unknown;onOpen:(t:Task)=>void;onCreate:()=>void;search:string;setSearch:(s:string)=>void;status:string;setStatus:(s:string)=>void;priority:string;setPriority:(s:string)=>void}
 
-export TaskCard({task,onClick}
+export function TaskCard({task,onClick}
 
-export TaskDialog({task,user,onClose,onChanged}
+export function TaskDialog({task,user,onClose,onChanged}
 
-export CreateTask({onClose,onCreated}
+export function CreateTask({onClose,onCreated}
