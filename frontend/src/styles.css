@@ -7,3 +7,19 @@
 @media(max-width:640px){body{font-size:13px}.topbar{height:56px;padding:0 12px}.topbar-context{display:none}.topbar-user{display:none}.page-content{padding:22px 14px 36px}.page-heading{align-items:flex-start}.page-heading h1{font-size:23px}.page-heading>.button{padding:9px;font-size:0}.page-heading>.button svg{width:18px;height:18px}.stat-strip{grid-template-columns:repeat(2,1fr)}.stat-strip>div:nth-child(2){border-right:0}.stat-strip>div:nth-child(-n+2){border-bottom:1px solid var(--border)}.toolbar{align-items:stretch}.search-field{max-width:none}.toolbar>.button{font-size:0;padding:0 11px}.toolbar>.button svg{width:17px;height:17px}.filter-panel{display:grid;grid-template-columns:1fr 1fr;align-items:end}.filter-panel label{min-width:0}.filter-panel .text-button{justify-self:start}.kanban-board{grid-template-columns:repeat(5,minmax(250px,82vw));gap:10px;margin-right:-14px;padding-right:14px}.kpi-grid{grid-template-columns:repeat(2,1fr)}.kpi-card{padding:14px}.kpi-card strong{font-size:23px}.analytics-grid{grid-template-columns:1fr}.heading-controls{width:100%;justify-content:flex-end}.page-heading:has(.heading-controls){display:grid}.template-grid{grid-template-columns:1fr 1fr}.template-card{padding:12px}.builder-grid{grid-template-columns:1fr 1fr}.metric-note{align-items:flex-start;flex-wrap:wrap}.metric-note small{width:100%;margin:0}.modal-backdrop{padding:0;align-items:end}.task-dialog{width:100%;max-height:96dvh;border-radius:14px 14px 0 0}.dialog-header{padding:15px}.dialog-header h2{font-size:16px}.dialog-layout{display:flex;flex-direction:column;overflow:auto}.dialog-main{padding:14px 15px;overflow:visible}.dialog-history{max-height:260px;overflow:auto;border-left:0;border-top:1px solid var(--border);padding:15px}.task-properties{gap:12px}.comment-composer{grid-template-columns:1fr}.comment-composer button{justify-self:end}.create-dialog{width:100%;max-height:94dvh;border-radius:14px 14px 0 0;padding-bottom:18px}.create-dialog .dialog-header{padding:15px}.create-dialog>label,.create-dialog>.form-row{margin:0 15px}.create-dialog .dialog-footer{padding:10px 15px 0}.form-row{grid-template-columns:1fr}.notification-item{padding:14px 12px;gap:10px}.notification-item .text-button{font-size:10px}.admin-create{grid-template-columns:1fr}.profile-panel{padding:16px}.login-card{padding:25px}.builder-grid{grid-template-columns:1fr}.panel{padding:15px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 .report-overdue span{display:flex;align-items:center;gap:8px;color:var(--text);font-size:12px}.report-overdue input[type=checkbox]{width:15px;height:15px;accent-color:var(--accent)}
+
+.recurring-create{display:grid;gap:18px}
+.recurring-list{display:grid;gap:12px}
+.recurring-card{display:grid;gap:14px}
+.recurring-card-main{display:flex;align-items:flex-start;gap:12px;min-width:0}
+.recurring-card-main h2{margin:0 0 5px;font-size:15px}
+.recurring-card-main p{margin:0 0 7px;color:var(--text-muted)}
+.recurring-card-main small{color:var(--text-muted)}
+.recurring-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.occurrence-list{border-top:1px solid var(--border);padding-top:10px;display:grid;gap:8px}
+.occurrence-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:9px 0}
+.occurrence-row>div{display:grid;gap:3px;margin-right:auto}
+.occurrence-row small{color:var(--text-muted)}
+.span-all{grid-column:1/-1}
+.builder-grid select[multiple]{min-height:110px}
+@media(max-width:640px){.recurring-actions{width:100%}.occurrence-row{align-items:flex-start}.recurring-card-main{align-items:flex-start}}
