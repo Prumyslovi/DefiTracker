@@ -1,0 +1,1 @@
+import TasksPage from "./TasksPage";export default function ArchivePage(){return <TasksPage archived/>}
