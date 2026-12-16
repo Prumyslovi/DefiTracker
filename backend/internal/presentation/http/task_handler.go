@@ -206,3 +206,16 @@ func taskError(c *gin.Context, err error) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error":"task operation failed"})
 	}
 }
+
+func (h *TaskHandler) HistoryReport(c *gin.Context) {
+ limit:=queryLimit(c,50)
+ from,err:=taskapp.ParseDate(c.Query("from"))
+ if err!=nil{taskError(c,err);return}
+ to,err:=taskapp.ParseDate(c.Query("to"))
+ if err!=nil{taskError(c,err);return}
+ result,err:=h.service.HistoryReport(c.Request.Context(),c.GetString("user_id"),c.GetString("user_role"),taskapp.HistoryReportFilter{
+  From:from,To:to,ActorID:c.Query("actor_id"),TaskID:c.Query("task_id"),EventType:c.Query("event_type"),Limit:limit,Cursor:c.Query("cursor"),
+ })
+ if err!=nil{taskError(c,err);return}
+ c.JSON(http.StatusOK,result)
+}

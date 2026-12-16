@@ -477,6 +477,47 @@ func encodeTaskCursor(at time.Time,id string)string{
 	return base64.RawURLEncoding.EncodeToString([]byte(at.Format(time.RFC3339Nano)+"|"+id))
 }
 
+func (r *TaskRepository) HistoryReport(ctx context.Context, actor string, admin bool, f taskapp.HistoryReportFilter) (*taskapp.HistoryReportPage, error) {
+ cursorAt,cursorID,err:=decodeTaskCursor(f.Cursor)
+ if err!=nil{return nil,taskapp.ErrInvalidInput}
+ rows,err:=r.pool.Query(ctx,`
+  SELECT e.id::text,e.task_id::text,t.title,e.event_type,
+   COALESCE(e.old_value::text,''),COALESCE(e.new_value::text,''),COALESCE(e.reason,''),
+   e.actor_id::text,COALESCE(u.first_name,''),COALESCE(u.last_name,''),e.created_at
+  FROM task_events e
+  JOIN tasks t ON t.id=e.task_id
+  LEFT JOIN users u ON u.id=e.actor_id
+  WHERE ($1::uuid IS NOT NULL AND $2::boolean IS NOT NULL)
+   AND ($3::date IS NULL OR e.created_at >= ($3::date::timestamp AT TIME ZONE 'Europe/Moscow'))
+   AND ($4::date IS NULL OR e.created_at < (($4::date + 1)::timestamp AT TIME ZONE 'Europe/Moscow'))
+   AND ($5::uuid IS NULL OR e.actor_id=$5)
+   AND ($6::uuid IS NULL OR e.task_id=$6)
+   AND ($7='' OR e.event_type=$7)
+   AND ($8::timestamptz IS NULL OR (e.created_at,e.id)<($8,$9::uuid))
+  ORDER BY e.created_at DESC,e.id DESC LIMIT $10
+ `,actor,admin,f.From,f.To,nullableUUID(f.ActorID),nullableUUID(f.TaskID),f.EventType,cursorAt,cursorID,f.Limit+1)
+ if err!=nil{return nil,fmt.Errorf("list report history: %w",err)}
+ defer rows.Close()
+ items:=make([]taskapp.HistoryReportItem,0,f.Limit+1)
+ for rows.Next(){
+  var item taskapp.HistoryReportItem
+  if err:=rows.Scan(&item.ID,&item.TaskID,&item.TaskTitle,&item.EventType,&item.OldValue,&item.NewValue,&item.Reason,&item.ActorID,&item.ActorFirstName,&item.ActorLastName,&item.CreatedAt);err!=nil{
+   return nil,fmt.Errorf("scan report history: %w",err)
+  }
+  items=append(items,item)
+ }
+ if err:=rows.Err();err!=nil{return nil,fmt.Errorf("iterate report history: %w",err)}
+ page:=&taskapp.HistoryReportPage{Items:items}
+ if len(items)>f.Limit{
+  page.HasMore=true
+  page.Items=items[:f.Limit]
+  last:=page.Items[len(page.Items)-1]
+  page.NextCursor=encodeTaskCursor(last.CreatedAt,last.ID)
+ }
+ if page.Items==nil{page.Items=[]taskapp.HistoryReportItem{}}
+ return page,nil
+}
+
 func (r *TaskRepository) AddComment(ctx context.Context, actor string, admin bool, id, content string) (*taskapp.Comment,error) {
 	tx,err:=r.pool.Begin(ctx);if err!=nil{return nil,fmt.Errorf("begin comment creation: %w",err)}
 	defer tx.Rollback(ctx)
