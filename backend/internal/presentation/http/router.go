@@ -61,6 +61,7 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
 	users.GET("/me", userHandler.Get)
 	users.PATCH("/me/profile", userHandler.UpdateProfile)
 	users.PATCH("/me/password", userHandler.ChangeOwnPassword)
+	users.GET("/directory", userHandler.Directory)
 	users.GET("", RequireRoles("admin"), userHandler.List)
 	users.POST("", RequireRoles("admin"), userHandler.Create)
 	users.GET("/:id", userHandler.Get)
