@@ -15,4 +15,6 @@ type Dashboard struct {
 	AverageCycleHours float64 `json:"average_cycle_hours"`
 	ByStatus map[string]int64 `json:"by_status"`
 	ByPriority map[string]int64 `json:"by_priority"`
+	Trend []TrendPoint `json:"trend"`
+	EmployeeLoad []EmployeeLoad `json:"employee_load"`
 }
