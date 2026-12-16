@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState, type ComponentType, type FormEvent } from 'react'
 import { NavLink, Route, Routes, useNavigate } from 'react-router-dom'
-import { Activity, Archive, Bell, CheckCircle2, ChevronDown, CircleUserRound, ClipboardList, LayoutDashboard, LogOut, Menu, Plus, Search, Settings, Shield, SunMoon, Users, X } from 'lucide-react'
+import { Activity, Archive, Bell, ChevronDown, CircleUserRound, ClipboardList, LayoutDashboard, LogOut, Menu, Plus, Search, Shield, SunMoon, X } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, clearSession, getStoredUser, restoreRefreshToken, setSession } from './api'
 import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type Priority, type Task, type TaskStatus, type User } from './types'
@@ -9,7 +9,7 @@ const priorityClass:Record<Priority,string>={low:'priority-low',normal:'priority
 function Login({onLogin}:{onLogin:(u:User)=>void}) {
   const [email,setEmail]=useState(''); const [password,setPassword]=useState(''); const [session,setSessionID]=useState('')
   const [error,setError]=useState(''); const [busy,setBusy]=useState(false)
-  async function submit(e:React.FormEvent){e.preventDefault();setError('');setBusy(true)
+  async function submit(e:FormEvent){e.preventDefault();setError('');setBusy(true)
     try {let sid=session;if(!sid){const s=await api.createLoginSession(email);sid=s.session_id;setSessionID(sid)}
       const tokens=await api.login(sid,password);setSession(tokens);onLogin(tokens.user)
     } catch(err){setError(err instanceof Error?err.message:'Не удалось войти')} finally{setBusy(false)}
@@ -27,7 +27,7 @@ function App(){
  const tasksQuery=useQuery({queryKey:['tasks',search,filterStatus,filterPriority],queryFn:()=>{const p=new URLSearchParams({limit:'100'});if(search)p.set('search',search);if(filterStatus)p.set('status',filterStatus);if(filterPriority)p.set('priority',filterPriority);return api.tasks(p)},enabled:!!user})
  const tasks=tasksQuery.data?.items??[]
  const logout=async()=>{await api.logout();setUser(null);queryClient.clear();navigate('/')}
- const nav=[['/tasks','Задачи',ClipboardList],['/analytics','Аналитика',LayoutDashboard],['/reports','Отчёты',Activity],['/notifications','Уведомления',Bell],['/archive','Архив',Archive],...(user?.role==='admin'?[['/admin','Администрирование',Shield] as const]:[])]
+ const nav:Array<[string,string,ComponentType<{size?:number}>]>=[['/tasks','Задачи',ClipboardList],['/analytics','Аналитика',LayoutDashboard],['/reports','Отчёты',Activity],['/notifications','Уведомления',Bell],['/archive','Архив',Archive],...(user?.role==='admin'?[['/admin','Администрирование',Shield] as [string,string,ComponentType<{size?:number}>]]:[])]
  if(!user)return <Login onLogin={setUser}/>
  return <div className="app-shell"><aside className={mobileOpen?'sidebar mobile-sidebar open':'sidebar'}><div className="sidebar-brand"><span className="brand-mark">D</span><span>DefiTracker</span><button className="mobile-close" onClick={()=>setMobileOpen(false)} aria-label="Закрыть меню"><X size={18}/></button></div><nav className="side-nav">{nav.map(([to,label,Icon])=><NavLink key={to} to={to} className={({isActive})=>isActive?'nav-link active':'nav-link'} onClick={()=>setMobileOpen(false)}><Icon size={17}/><span>{label}</span></NavLink>)}</nav><div className="sidebar-bottom"><button className="nav-link" onClick={()=>setTheme(theme==='dark'?'light':'dark')}><SunMoon size={17}/><span>{theme==='dark'?'Светлая тема':'Тёмная тема'}</span></button><button className="profile-link" onClick={()=>navigate('/profile')}><span className="avatar">{user.first_name?.[0]}{user.last_name?.[0]}</span><span className="profile-meta"><b>{user.first_name} {user.last_name}</b><small>{user.role==='admin'?'Администратор':'Пользователь'}</small></span><ChevronDown size={14}/></button><button className="nav-link" onClick={logout}><LogOut size={17}/><span>Выйти</span></button></div></aside>{mobileOpen&&<button className="mobile-backdrop" onClick={()=>setMobileOpen(false)} aria-label="Закрыть меню"/>}<div className="main-area"><header className="topbar"><button className="icon-btn mobile-menu" onClick={()=>setMobileOpen(true)} aria-label="Открыть меню"><Menu size={19}/></button><div className="topbar-context">Рабочее пространство <span>/</span> Команда</div><div className="topbar-actions"><button className="icon-btn notification-shortcut" onClick={()=>navigate('/notifications')} aria-label="Уведомления"><Bell size={18}/></button><span className="topbar-user">{user.first_name} {user.last_name}</span><CircleUserRound size={20}/></div></header><main className="page-content"><Routes>
  <Route path="/" element={<TasksPage tasks={tasks} loading={tasksQuery.isLoading} error={tasksQuery.error} onOpen={setSelected} onCreate={()=>setCreateOpen(true)} search={search} setSearch={setSearch} status={filterStatus} setStatus={setFilterStatus} priority={filterPriority} setPriority={setFilterPriority}/>}/>
