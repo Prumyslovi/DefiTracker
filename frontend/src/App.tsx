@@ -6,6 +6,9 @@ import { api, getStoredUser, restoreRefreshToken } from './api'
 import { AnalyticsPage } from './features/analytics/AnalyticsPage'
 import { ReportsPage } from './features/reports/ReportsPage'
 import { NotificationsPage } from './features/notifications/NotificationsPage'
+import { ArchivePage } from './features/archive/ArchivePage'
+import { AdminPage } from './features/admin/AdminPage'
+import { ProfilePage } from './features/profile/ProfilePage'
 import type { Task, User } from './types'
 import { Login } from './features/auth/LoginPage'
 import { TasksPage, TaskDialog, CreateTask } from './features/tasks/TasksPage'
@@ -38,7 +41,7 @@ function App(){
 
 
 
-function ArchivePage({onOpen}:{onOpen:(t:Task)=>void}){const q=useQuery({queryKey:['archive'],queryFn:()=>api.tasks(new URLSearchParams({limit:'100',include_archived:'true'}))});const items=q.data?.items.filter(t=>!!t.archived_at)??[];return <div className="page-stack"><PageHeading title="Архив" subtitle="Архивные задачи не отображаются на общей доске"/><section className="panel">{items.map(t=><button className="user-row archive-row" key={t.id} onClick={()=>onOpen(t)}><Archive size={16}/><div><b>{t.title}</b><small>{t.id.slice(0,8)} · {STATUS_LABELS[t.status]}</small></div></button>)}</section></div>}
-function AdminPage(){const q=useQuery({queryKey:['users'],queryFn:api.users});const qc=useQueryClient();const [email,setEmail]=useState('');const [first,setFirst]=useState('');const [last,setLast]=useState('');const [password,setPassword]=useState('');const create=useMutation({mutationFn:()=>api.createUser({email,first_name:first,last_name:last,password}),onSuccess:()=>{setEmail('');setFirst('');setLast('');setPassword('');qc.invalidateQueries({queryKey:['users']})}});return <div className="page-stack"><PageHeading title="Администрирование" subtitle="Управление учётными записями команды"/><section className="panel"><h2>Создать пользователя</h2><form className="admin-create" onSubmit={e=>{e.preventDefault();create.mutate()}}><label>Email<input type="email" required value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Имя<input required value={first} onChange={e=>setFirst(e.target.value)}/></label><label>Фамилия<input required value={last} onChange={e=>setLast(e.target.value)}/></label><label>Временный пароль<input type="password" minLength={12} required value={password} onChange={e=>setPassword(e.target.value)}/></label><button className="button primary">Создать</button></form>{create.error&&<p className="form-error">{create.error.message}</p>}</section><section className="panel">{q.data?.items.map(u=><div className="user-row" key={u.id}><span className="avatar">{u.first_name[0]}{u.last_name[0]}</span><div><b>{u.first_name} {u.last_name}</b><small>{u.email}</small></div><span className="role-pill">{u.role}</span><span className="muted">{u.is_active?'Активен':'Заблокирован'}</span></div>)}</section></div>}
-function ProfilePage({user}:{user:User}){return <div className="page-stack"><PageHeading title="Профиль" subtitle="Учётная запись"/><section className="panel profile-panel"><h2>{user.first_name} {user.last_name}</h2><p>{user.email}</p><p className="muted">{user.role==='admin'?'Администратор':'Пользователь'}</p><p className="muted">Редактирование профиля и смена пароля будут подключены к соответствующим endpoints в следующем API проходе.</p></section></div>}
+
+
+
 export default App
