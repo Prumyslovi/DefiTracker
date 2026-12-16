@@ -77,6 +77,7 @@ export const api = {
   users:()=>request<{items:User[];page:number;limit:number}>('/users?limit=100&page=1'),
   createUser:(input:unknown)=>request<User>('/users',{method:'POST',body:JSON.stringify(input)}),
   updateAccess:(id:string,input:unknown)=>request<User>(`/users/${encodeURIComponent(id)}/access`,{method:'PATCH',body:JSON.stringify(input)}),
+  resetPassword:(id:string,password:string)=>request<void>(`/users/${encodeURIComponent(id)}/password`,{method:'PATCH',body:JSON.stringify({password})}),
   recurring:()=>request<{items:RecurringSeries[]}>('/recurring'),
   createRecurring:(input:unknown)=>request<RecurringSeries>('/recurring',{method:'POST',body:JSON.stringify(input)}),
   updateRecurringStatus:(id:string,status:string)=>request<RecurringSeries>(`/recurring/${encodeURIComponent(id)}/status`,{method:'PATCH',body:JSON.stringify({status})}),
