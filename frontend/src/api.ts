@@ -1,4 +1,4 @@
-import type { Comment, Dashboard, HistoryItem, Notification, Page, RecurringOccurrence, RecurringSeries, Task, User } from './types'
+import type { Comment, Dashboard, HistoryItem, HistoryReportItem, Notification, Page, RecurringOccurrence, RecurringSeries, Task, User } from './types'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
 type Tokens = { access_token: string; refresh_token: string; expires_in: number; user: User }
@@ -68,6 +68,7 @@ export const api = {
   transition:(id:string,status:string,reason='')=>request<Task>(`/tasks/${encodeURIComponent(id)}/status`,{method:'POST',body:JSON.stringify({status,reason})}),
   archive:(id:string,archived:boolean)=>request<void>(`/tasks/${encodeURIComponent(id)}/${archived?'archive':'unarchive'}`,{method:'POST'}),
   history:(id:string,cursor='')=>request<Page<HistoryItem>>(`/tasks/${encodeURIComponent(id)}/history?limit=50&cursor=${encodeURIComponent(cursor)}`),
+  historyReport:(params:URLSearchParams)=>request<Page<HistoryReportItem>>(`/reports/history?${params.toString()}`),
   comments:(id:string,cursor='')=>request<Page<Comment>>(`/tasks/${encodeURIComponent(id)}/comments?limit=50&cursor=${encodeURIComponent(cursor)}`),
   addComment:(id:string,content:string)=>request<Comment>(`/tasks/${encodeURIComponent(id)}/comments`,{method:'POST',body:JSON.stringify({content})}),
   editComment:(id:string,content:string)=>request<Comment>(`/tasks/comments/${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify({content})}),
@@ -100,4 +101,16 @@ export async function fetchAllTasks(filters:URLSearchParams):Promise<Task[]> {
     cursor=data.next_cursor
   }
   throw new Error('Слишком большой отчёт: сузьте период или фильтры')
+}
+
+export async function fetchAllHistoryReport(filters:URLSearchParams):Promise<HistoryReportItem[]> {
+ const params=new URLSearchParams(filters);params.set('limit','100')
+ const result:HistoryReportItem[]=[];let cursor=''
+ for(let page=0;page<100;page++){
+  if(cursor)params.set('cursor',cursor);else params.delete('cursor')
+  const data=await api.historyReport(params);result.push(...data.items)
+  if(!data.has_more||!data.next_cursor)return result
+  cursor=data.next_cursor
+ }
+ throw new Error('Слишком много событий для одного отчёта. Уточните период или фильтры')
 }
