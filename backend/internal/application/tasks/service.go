@@ -222,3 +222,21 @@ func CanTransition(from, to string) bool {
 	default: return false
 	}
 }
+
+func (s *Service) HistoryReport(ctx context.Context, actorID, role string, filter HistoryReportFilter) (*HistoryReportPage, error) {
+ if filter.Limit == 0 { filter.Limit = 50 }
+ if filter.Limit < 1 || filter.Limit > 100 { return nil, ErrInvalidInput }
+ if filter.ActorID != "" && !domain.ValidUUID(filter.ActorID) { return nil, ErrInvalidInput }
+ if filter.TaskID != "" && !domain.ValidUUID(filter.TaskID) { return nil, ErrInvalidInput }
+ if !validDateRange(filter.From, filter.To) { return nil, ErrInvalidInput }
+ if filter.EventType != "" && !validHistoryEventType(filter.EventType) { return nil, ErrInvalidInput }
+ return s.repo.HistoryReport(ctx, actorID, role == "admin", filter)
+}
+func validHistoryEventType(value string) bool {
+ switch value {
+ case "created","updated","status_changed","archived","unarchived","comment_added","comment_edited":
+  return true
+ default:
+  return false
+ }
+}
