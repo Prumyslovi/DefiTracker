@@ -2,7 +2,7 @@ import { useEffect, useState, type ComponentType } from 'react'
 import { NavLink, Route, Routes, useNavigate } from 'react-router-dom'
 import { Activity, Archive, Bell, ChevronDown, CircleUserRound, ClipboardList, LayoutDashboard, LogOut, Menu, Repeat, Shield, SunMoon, X } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, clearSession, getStoredUser, restoreRefreshToken } from './api'
+import { api, clearSession, fetchAllTasks, getStoredUser, restoreRefreshToken } from './api'
 import { AnalyticsPage } from './features/analytics/AnalyticsPage'
 import { ReportsPage } from './features/reports/ReportsPage'
 import { NotificationsPage } from './features/notifications/NotificationsPage'
@@ -23,8 +23,8 @@ function App(){
  const queryClient=useQueryClient(); const navigate=useNavigate()
  useEffect(()=>{document.documentElement.dataset.theme=theme;localStorage.setItem('defitracker.theme',theme)},[theme])
  useEffect(()=>{if(!user&&sessionStorage.getItem('defitracker.refresh'))restoreRefreshToken().then(ok=>{if(ok)setUser(getStoredUser())})},[])
- const tasksQuery=useQuery({queryKey:['tasks',search,filterStatus,filterPriority],queryFn:()=>{const p=new URLSearchParams({limit:'100'});if(search)p.set('search',search);if(filterStatus)p.set('status',filterStatus);if(filterPriority)p.set('priority',filterPriority);return api.tasks(p)},enabled:!!user})
- const tasks=tasksQuery.data?.items??[]
+ const tasksQuery=useQuery({queryKey:['tasks',search,filterStatus,filterPriority],queryFn:()=>{const p=new URLSearchParams();if(search)p.set('search',search);if(filterStatus)p.set('status',filterStatus);if(filterPriority)p.set('priority',filterPriority);return fetchAllTasks(p)},enabled:!!user})
+ const tasks=tasksQuery.data??[]
  const logout=async()=>{await api.logout();setUser(null);queryClient.clear();navigate('/')}
  const nav:Array<[string,string,ComponentType<{size?:number}>]>=[['/tasks','Задачи',ClipboardList],['/analytics','Аналитика',LayoutDashboard],['/reports','Отчёты',Activity],['/notifications','Уведомления',Bell],['/archive','Архив',Archive],['/recurring','Повторяющиеся',Repeat],...(user?.role==='admin'?[['/admin','Администрирование',Shield] as [string,string,ComponentType<{size?:number}>]]:[])]
  if(!user)return <Login onLogin={setUser}/>
