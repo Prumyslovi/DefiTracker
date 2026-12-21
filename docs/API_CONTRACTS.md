@@ -60,10 +60,15 @@ All active team members can read all active tasks, comments and task history. Th
 | Method | Route | Purpose | Access |
 |---|---|---|---|
 | GET | /recurring | List recurring series | Authenticated |
-| POST | /recurring | Create series | Authenticated |
+| POST | /recurring | Create series, including reminder_days_before (0–30) | Authenticated |
+| PATCH | /recurring/:id | Update series definition, assignees and reminder lead time | Creator/responsible user or admin |
 | PATCH | /recurring/:id/status | Activate/pause/stop series | Responsible user or admin |
+| GET | /recurring/:id/comments | List comments attached to the series | Series member or admin |
+| POST | /recurring/:id/comments | Add a comment to the series | Series member or admin |
 | GET | /recurring/:id/occurrences | List generated periods | Authenticated |
 | PATCH | /recurring/occurrences/:occurrence_id/continuation | Continue or skip a completed period | Responsible user or admin |
+
+Series reminder lead time is a calendar-day offset (0–30). Standard tasks retain the one-day default. Series comments are separate from comments on generated occurrence tasks. Updating the series is transactional and writes an immutable event/version record.
 
 ## Notifications
 
