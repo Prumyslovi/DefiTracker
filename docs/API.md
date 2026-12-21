@@ -69,13 +69,17 @@ docker compose run --rm --no-deps backend bootstrap-admin
 
 ## Повторяющиеся задачи
 
-- \`GET /recurring\` — серии, доступные пользователю.
-- \`POST /recurring\` — создать серию: \`title\`, \`description\`, \`responsible_id\`, \`interval_value\`, \`interval_unit\` (\`day\`, \`week\`, \`month\`, \`year\`), \`next_due_date\`, \`assignee_ids\`.
-- \`PATCH /recurring/:id/status\` — \`active\`, \`paused\` или \`stopped\`. Остановленную серию нельзя возобновить.
-- \`GET /recurring/:id/occurrences\` — экземпляры серии.
-- \`PATCH /recurring/occurrences/:occurrence_id/continuation\` — после завершения экземпляра выбрать \`continued\` или \`skipped\`.
+- GET /recurring — список доступных пользователю серий.
+- POST /recurring — создать серию: title, description, responsible_id, interval_value, interval_unit (day, week, month, year), next_due_date, assignee_ids, reminder_days_before (0–30).
+- PATCH /recurring/:id — изменить название, описание, ответственного, интервал, следующий срок, исполнителей и срок предварительного уведомления. Изменение транзакционное; остановленную серию редактировать нельзя.
+- PATCH /recurring/:id/status — active, paused или stopped. Остановленную серию нельзя возобновить.
+- GET /recurring/:id/occurrences — экземпляры серии.
+- GET /recurring/:id/comments и POST /recurring/:id/comments — чтение и добавление комментариев непосредственно к серии. Максимум 10 000 символов. Эти комментарии отделены от комментариев сгенерированных задач.
+- PATCH /recurring/occurrences/:occurrence_id/continuation — после завершения экземпляра выбрать continued или skipped.
 
-Фоновый обработчик проверяет серии раз в минуту и генерирует не более 100 задач за один проход. Каждый экземпляр — обычная задача типа \`regular\` со своим циклом, исполнителями, историей и уведомлениями. Пока у серии есть экземпляр со статусом \`pending\`, следующий не создаётся. \`continued\` переносит срок на следующий интервал; \`skipped\` ставит серию на паузу.
+Фоновый обработчик проверяет серии раз в минуту и генерирует не более 100 задач за один проход. Каждый экземпляр — обычная задача типа regular со своим циклом, исполнителями, историей и комментариями. Пока у серии есть экземпляр со статусом pending, следующий не создаётся. continued переносит срок на следующий интервал; skipped ставит серию на паузу.
+
+Настройка reminder_days_before задаётся в календарных днях: 0 — в день срока, 1–30 — заранее на указанное число дней. Для обычных задач сохраняется напоминание за один день. Backend запрещает дату следующего выполнения в прошлом.
 
 ## Уведомления
 
