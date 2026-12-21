@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarDays, CircleAlert, LayoutGrid, List, MoreHorizontal, Pencil, Plus, SlidersHorizontal, Users, X } from 'lucide-react'
 import { api } from '../../api'
@@ -181,7 +181,7 @@ export function TasksPage(p: {
           const items = visibleTasks.filter(task => task.status === status)
           return <section className={'kanban-column'+(draggedTask?' drop-ready':'')} key={status}
             onDragOver={event=>{event.preventDefault();event.dataTransfer.dropEffect='move'}}
-            onDrop={event=>{event.preventDefault();const id=event.dataTransfer.getData('text/plain')||draggedTask;const task=visibleTasks.find(item=>item.id===id);setDraggedTask(null);if(task&&task.status!==status&&ALLOWED_TRANSITIONS[task.status].includes(status)){const needsReason=status==='not_relevant'||task.status==='successful';const reason=needsReason?window.prompt('Укажите причину перехода статуса:'):'';if(needsReason&&!reason?.trim())return;setMoveError('');moveTask.mutate({id,status,reason:reason??''})}else if(task&&task.status!==status){setMoveError('Для этой задачи такой переход статуса недоступен.')}}}>
+            onDrop={event=>{event.preventDefault();const id=event.dataTransfer.getData('text/plain')||draggedTask||'';const task=visibleTasks.find(item=>item.id===id);setDraggedTask(null);if(task&&task.status!==status&&ALLOWED_TRANSITIONS[task.status].includes(status)){const needsReason=status==='not_relevant'||task.status==='successful';const reason=needsReason?window.prompt('Укажите причину перехода статуса:'):'';if(needsReason&&!reason?.trim())return;setMoveError('');moveTask.mutate({id,status,reason:reason??''})}else if(task&&task.status!==status){setMoveError('Для этой задачи такой переход статуса недоступен.')}}}>
             <header><i className={'status-dot status-' + status} /><h2>{STATUS_LABELS[status]}</h2><span className="kanban-count">{items.length}</span></header>
             <div className="kanban-cards">{items.length === 0 ? <div className="column-empty">Перетащите задачу сюда</div> : items.map(task => <TaskCard key={task.id} task={task} onClick={() => p.onOpen(task)} onDragStart={id=>{setDraggedTask(id)}} />)}</div>
           </section>
