@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"net/http"
 	"log"
-	"fmt"
 
 	"github.com/gin-gonic/gin"
 )
