@@ -524,3 +524,76 @@ input[type=date]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.85;f
 :root[data-theme=light] .role-pill,
 :root[data-theme=light] .text-danger,
 :root[data-theme=light] .form-error{color:#000000!important}
+
+
+/* UX overhaul v2: consistent layout, compact board and dialog workspace. */
+:root{--motion-fast:140ms;--motion-normal:200ms;--ease-ui:cubic-bezier(.2,.7,.2,1)}
+button,.panel,.task-card,.nav-link,.icon-btn,.template-card,.recurring-card{transition:background-color var(--motion-normal) var(--ease-ui),border-color var(--motion-normal) var(--ease-ui),color var(--motion-normal) var(--ease-ui),box-shadow var(--motion-normal) var(--ease-ui),transform var(--motion-normal) var(--ease-ui)}
+.modal-backdrop{animation:overlay-in 160ms ease-out}
+.task-dialog,.create-dialog,.filter-modal,.shortcut-help-dialog{animation:dialog-in 190ms var(--ease-ui)}
+@keyframes overlay-in{from{opacity:0}to{opacity:1}}
+@keyframes dialog-in{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+.kanban-board{grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;overflow-x:hidden;align-items:stretch}
+.kanban-column{min-width:0;padding:9px;min-height:220px}
+.kanban-column>header{gap:6px;padding:0 1px 8px}
+.kanban-column h2{font-size:11px;line-height:1.2}
+.kanban-cards{gap:7px}
+.task-card{padding:9px;gap:7px;border-radius:7px}
+.task-card>strong{font-size:11px;line-height:1.35}
+.task-card>p{font-size:10px;-webkit-line-clamp:1}
+.task-card-meta{font-size:9px}
+.task-card-top .priority{font-size:9px}
+.task-card-shell{position:relative;min-width:0}
+.task-toolbar{justify-content:flex-start}
+.task-toolbar .task-sort{margin-left:auto}
+.topbar{position:relative}
+.topbar-actions{flex:1;justify-content:flex-end;gap:10px}
+.topbar-search{position:absolute;left:50%;transform:translateX(-50%);width:min(42vw,520px);max-width:520px}
+.topbar-user{display:none}
+.profile-shortcut{width:auto;padding:0 10px;display:flex;align-items:center;gap:8px;border-color:var(--border);white-space:nowrap}
+.profile-shortcut::after{content:attr(data-user-name);font-size:12px;color:var(--text);font-weight:600}
+.sidebar.collapsed .sidebar-brand{padding-left:7px;padding-right:7px;justify-content:center}
+.sidebar.collapsed .sidebar-brand-title,.sidebar.collapsed .profile-meta,.sidebar.collapsed .profile-link>svg,.sidebar.collapsed .nav-link span{display:none}
+.sidebar.collapsed .side-nav .nav-link{position:relative;justify-content:center;padding:0}
+.sidebar.collapsed .nav-count{position:absolute;right:2px;top:2px;margin:0;padding:1px 4px;min-width:15px;text-align:center;font-size:9px}
+.sidebar.collapsed .profile-link{justify-content:center;padding:7px}
+.sidebar.collapsed .sidebar-collapse-toggle{right:-12px;top:76px;z-index:2}
+.dialog-layout{grid-template-columns:minmax(150px,190px) minmax(0,1fr) minmax(270px,31%);overflow:hidden;min-height:0;max-height:calc(92vh - 72px)}
+.dialog-main{display:contents}
+.dialog-history{grid-column:1;grid-row:1 / span 30;max-height:none;min-height:0;overflow:auto;padding:16px 13px;background:var(--surface-2);border-right:1px solid var(--border)}
+.dialog-history .section-heading{margin-bottom:12px}
+.dialog-history .section-heading h3{font-size:11px}
+.history-item{gap:7px;padding:0 0 11px;align-items:flex-start}
+.history-item>i{width:6px;height:6px;margin-top:4px}
+.history-item b{font-size:10px;text-transform:none;line-height:1.35}
+.history-item time{font-size:9px;margin-top:3px}
+.dialog-main>.dialog-section:not(.comments-section),.dialog-main>.task-properties,.dialog-main>.task-extra-meta,.dialog-main>.reason-panel,.dialog-main>.edit-task-form{grid-column:2;padding-left:20px;padding-right:20px}
+.dialog-main>.task-properties{padding-top:2px}
+.dialog-main>.task-extra-meta{grid-column:2}
+.dialog-comments{grid-column:3;grid-row:1 / span 30;min-width:0;min-height:0;display:flex;flex-direction:column;border-left:1px solid var(--border);background:var(--surface-2)}
+.dialog-comments .comments-section{display:flex;flex:1;min-height:0;flex-direction:column;overflow:auto;padding:18px 16px;border:0}
+.dialog-comments .comment-composer{grid-template-columns:1fr;gap:8px;margin:12px 0}
+.dialog-comments .comment-composer button{justify-self:end}
+.dialog-comments .comment{align-items:flex-start}
+.dialog-dialog-footer,.task-dialog-footer{display:none!important}
+.dialog-header{align-items:center;flex:none}
+.dialog-header-actions{display:flex;align-items:center;gap:8px}
+.dialog-history .history-item p,.dialog-history .history-item small{display:none}
+.task-dialog{width:min(1420px,98vw);max-height:92vh}
+.task-dialog .dialog-section{padding-top:16px;padding-bottom:16px}
+.task-properties{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.task-extra-meta{grid-template-columns:repeat(3,minmax(0,1fr))}
+.action-toast{position:fixed;z-index:120;right:24px;bottom:24px;display:flex;align-items:center;gap:10px;max-width:min(440px,calc(100vw - 32px));padding:13px 15px;border:1px solid var(--border);border-radius:10px;background:var(--surface);box-shadow:var(--shadow);font-size:12px;animation:toast-in 180ms var(--ease-ui)}
+.action-toast-error{border-color:color-mix(in srgb,var(--danger) 50%,var(--border))}
+.action-toast>svg{color:var(--danger);flex:none}
+.action-toast>span{line-height:1.4}
+.action-toast>button{margin-left:auto;display:grid;place-items:center;border:0;background:transparent;color:var(--text-muted)}
+@keyframes toast-in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+input[type=date]{min-height:40px;border-radius:8px;background:var(--surface-2);color-scheme:dark}
+:root[data-theme=light] input[type=date]{color-scheme:light}
+.settings-font-size{border-bottom:1px solid var(--border)}
+@media(max-width:1250px){.kanban-board{grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible}.task-dialog{width:min(1200px,98vw)}}
+@media(max-width:1050px){.dialog-layout{grid-template-columns:160px minmax(0,1fr) minmax(250px,34%)}.dialog-history{grid-column:1;grid-row:1 / span 30}.dialog-comments{grid-column:3;grid-row:1 / span 30}.dialog-main>.dialog-section:not(.comments-section),.dialog-main>.task-properties,.dialog-main>.task-extra-meta,.dialog-main>.reason-panel,.dialog-main>.edit-task-form{grid-column:2}}
+@media(max-width:900px){.kanban-board{grid-template-columns:repeat(2,minmax(0,1fr))}.topbar-search{position:static;transform:none;width:min(48vw,420px);margin-left:auto}.topbar-actions{flex:1}.profile-shortcut::after{content:none}}
+@media(max-width:700px){.kanban-board{grid-template-columns:1fr}.dialog-layout{display:flex;flex-direction:column;overflow:auto}.dialog-history{order:2;max-height:220px;border-top:1px solid var(--border);border-right:0}.dialog-comments{order:3;min-height:280px;border-left:0;border-top:1px solid var(--border)}.dialog-main>.comments-section{order:3}.dialog-main>.task-properties,.dialog-main>.task-extra-meta,.dialog-main>.dialog-section:not(.comments-section),.dialog-main>.edit-task-form{padding-left:16px;padding-right:16px}.topbar-search{width:min(56vw,360px)}.topbar-actions{gap:4px}.task-dialog{width:100%;max-height:96dvh;border-radius:14px 14px 0 0}}
+@media(prefers-reduced-motion:reduce){.modal-backdrop,.task-dialog,.create-dialog,.filter-modal,.shortcut-help-dialog,.action-toast{animation:none!important}}
