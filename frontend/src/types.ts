@@ -1,6 +1,6 @@
 export type Role = 'admin' | 'user'
 export type TaskStatus = 'planned' | 'in_progress' | 'reassessment' | 'testing' | 'successful' | 'not_relevant'
-export type Priority = 'low' | 'normal' | 'high' | 'critical'
+export type Priority = 'undefined' | 'low' | 'normal' | 'high' | 'critical'
 
 export interface User {
   id: string; email: string; first_name: string; last_name: string
@@ -42,7 +42,7 @@ export const STATUS_LABELS: Record<TaskStatus,string> = {
   testing:'Тестирование', successful:'Успешно', not_relevant:'Неактуально',
 }
 export const PRIORITY_LABELS: Record<Priority,string> = {
-  low:'Низкий', normal:'Обычный', high:'Высокий', critical:'Критический',
+  undefined:'Не определено', low:'Низкий', normal:'Обычный', high:'Высокий', critical:'Критический',
 }
 export interface RecurringSeries {
  id:string; title:string; description:string; responsible_id:string
