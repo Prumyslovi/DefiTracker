@@ -4,6 +4,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, CircleAlert, LayoutGrid, List,
 import { api } from '../../api'
 import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type HistoryItem, type Priority, type Task, type TaskStatus, type User } from '../../types'
 import { PageHeading } from '../../shared/ui/PageHeading'
+import { DatePicker } from '../../shared/ui/DatePicker'
 
 export const priorityClass: Record<Priority, string> = {
   undefined: 'priority-undefined', low: 'priority-low', normal: 'priority-normal', high: 'priority-high', critical: 'priority-critical',
@@ -172,10 +173,10 @@ export function TasksPage(p: {
         <label>Приоритет<select value={p.priority} onChange={event => p.setPriority(event.target.value)}><option value="">Все приоритеты</option>{Object.entries(PRIORITY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label>Исполнитель<select value={p.assignee} onChange={event => p.setAssignee(event.target.value)}><option value="">Все исполнители</option>{users.map(item => <option key={item.id} value={item.id}>{item.first_name} {item.last_name}</option>)}</select></label>
         <label>Создатель<select value={p.creator} onChange={event => p.setCreator(event.target.value)}><option value="">Все создатели</option>{users.map(item => <option key={item.id} value={item.id}>{item.first_name} {item.last_name}</option>)}</select></label>
-        <label>Созданы с<input type="date" value={p.createdFrom} max={p.createdTo || undefined} onChange={event => p.setCreatedFrom(event.target.value)} /></label>
-        <label>Созданы по<input type="date" value={p.createdTo} min={p.createdFrom || undefined} onChange={event => p.setCreatedTo(event.target.value)} /></label>
-        <label>Срок с<input type="date" value={dueFrom} max={dueTo || undefined} onChange={event => setDueFrom(event.target.value)} /></label>
-        <label>Срок по<input type="date" value={dueTo} min={dueFrom || undefined} onChange={event => setDueTo(event.target.value)} /></label>
+        <label>Созданы с<DatePicker value={p.createdFrom} max={p.createdTo || undefined} onChange={p.setCreatedFrom} /></label>
+        <label>Созданы по<DatePicker value={p.createdTo} min={p.createdFrom || undefined} onChange={p.setCreatedTo} /></label>
+        <label>Срок с<DatePicker value={dueFrom} max={dueTo || undefined} onChange={setDueFrom} /></label>
+        <label>Срок по<DatePicker value={dueTo} min={dueFrom || undefined} onChange={setDueTo} /></label>
         <label className="overdue-filter"><input type="checkbox" checked={p.overdueOnly} onChange={event => p.setOverdueOnly(event.target.checked)} />Только просроченные</label>
         <button type="button" className="text-button filter-reset" onClick={() => { p.setStatus(''); p.setPriority(''); p.setAssignee(''); p.setCreator(''); p.setCreatedFrom(''); p.setCreatedTo(''); setDueFrom(''); setDueTo(''); p.setOverdueOnly(false) }}>Сбросить фильтры</button>
       </div><footer className="dialog-footer"><button type="button" className="button primary" onClick={()=>setFiltersOpen(false)}>Показать задачи</button></footer></section></div>}
@@ -409,8 +410,8 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
             <label>Описание<textarea rows={6} maxLength={50000} value={draftDescription} onChange={event => setDraftDescription(event.target.value)} /><small className="field-hint">{draftDescription.length.toLocaleString('ru-RU')} / 50 000</small></label>
             <div className="form-row">
               <label>Приоритет<select value={draftPriority} onChange={event => setDraftPriority(event.target.value as Priority)}>{Object.entries(PRIORITY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-              <label><span><CalendarDays size={13} />Плановое начало</span><input type="date" value={draftStart} max={draftDue || undefined} onChange={event => setDraftStart(event.target.value)} /></label>
-              <label><span><CalendarDays size={13} />Дедлайн</span><input type="date" value={draftDue} min={draftStart || undefined} onChange={event => setDraftDue(event.target.value)} /></label>
+              <label><span><CalendarDays size={13} />Плановое начало</span><DatePicker value={draftStart} max={draftDue || undefined} onChange={setDraftStart} /></label>
+              <label><span><CalendarDays size={13} />Дедлайн</span><DatePicker value={draftDue} min={draftStart || undefined} onChange={setDraftDue} /></label>
             </div>
             <label>Исполнители</label>
             {directory.isLoading ? <p className="muted">Загружаем список сотрудников…</p> : <AssigneePicker selected={draftAssignees} users={directory.data?.items ?? []} onChange={setDraftAssignees} />}
@@ -507,8 +508,8 @@ export function CreateTask({ onClose, onCreated, userIdForCreate }: { onClose: (
         <label>Описание<textarea rows={5} maxLength={50000} placeholder="Добавьте подробности и ожидаемый результат…" value={description} onChange={event => setDescription(event.target.value)} /><small className="field-hint">{description.length.toLocaleString('ru-RU')} / 50 000</small></label>
         <div className="form-row">
           <label>Приоритет<select value={priority} onChange={event => setPriority(event.target.value as Priority)}>{Object.entries(PRIORITY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-          <label><span><CalendarDays size={13} />Плановое начало</span><input type="date" value={start} max={due || undefined} onChange={event => setStart(event.target.value)} /></label>
-          <label><span><CalendarDays size={13} />Дедлайн</span><input type="date" value={due} min={start || undefined} onChange={event => setDue(event.target.value)} /></label>
+          <label><span><CalendarDays size={13} />Плановое начало</span><DatePicker value={start} max={due || undefined} onChange={setStart} /></label>
+          <label><span><CalendarDays size={13} />Дедлайн</span><DatePicker value={due} min={start || undefined} onChange={setDue} /></label>
         </div>
         <div className="assignee-field"><div className="field-label">Исполнители <small>Можно выбрать нескольких</small></div>
           {directory.isLoading ? <p className="muted">Загружаем список сотрудников…</p> : <AssigneePicker selected={assignees} users={directory.data?.items ?? []} onChange={setAssignees} />}
