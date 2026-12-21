@@ -242,11 +242,15 @@ export function TaskDialog({ task, user, onClose, onChanged }: { task: Task; use
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
-    const handleKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { onClose(); return }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'e' && (user.role === 'admin' || currentTask.created_by === user.id)) { event.preventDefault(); setEditing(value => !value) }
+      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && editing) { event.preventDefault(); document.querySelector<HTMLButtonElement>('.edit-task-form .button.primary')?.click() }
+    }
     document.body.style.overflow = 'hidden'
     document.addEventListener('keydown', handleKeyDown)
     return () => { document.body.style.overflow = previousOverflow; document.removeEventListener('keydown', handleKeyDown) }
-  }, [onClose])
+  }, [onClose, editing, user.role, currentTask.created_by, user.id])
 
   const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
   const history = useQuery({ queryKey: ['history', currentTask.id], queryFn: () => api.history(currentTask.id) })
