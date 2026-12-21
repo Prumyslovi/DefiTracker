@@ -15,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -483,10 +484,28 @@ func (r *TaskRepository) HistoryReport(ctx context.Context, actor string, admin 
  rows,err:=r.pool.Query(ctx,`
   SELECT e.id::text,e.task_id::text,t.title,e.event_type,
    COALESCE(e.old_value::text,''),COALESCE(e.new_value::text,''),COALESCE(e.reason,''),
-   e.actor_id::text,COALESCE(u.first_name,''),COALESCE(u.last_name,''),e.created_at
+   e.actor_id::text,COALESCE(u.first_name,''),COALESCE(u.last_name,''),e.created_at,
+   COALESCE(duration.status,''),duration.duration_seconds
   FROM task_events e
   JOIN tasks t ON t.id=e.task_id
   LEFT JOIN users u ON u.id=e.actor_id
+  LEFT JOIN LATERAL (
+   SELECT timeline.new_status::text AS status,timeline.duration_seconds
+   FROM (
+    SELECT h.task_id,h.cycle_id,h.created_at,h.previous_status,h.new_status,
+     EXTRACT(EPOCH FROM (COALESCE(
+      LEAD(h.created_at) OVER (PARTITION BY h.task_id,h.cycle_id ORDER BY h.created_at),
+      c.completed_at,NOW()
+     )-h.created_at))::bigint AS duration_seconds
+    FROM task_status_history h
+    JOIN task_cycles c ON c.id=h.cycle_id
+    WHERE h.task_id=e.task_id
+   ) timeline
+   WHERE timeline.created_at=e.created_at
+    AND ((e.event_type='created' AND timeline.previous_status IS NULL)
+     OR (e.event_type='status_changed' AND timeline.cycle_id=e.cycle_id))
+   LIMIT 1
+  ) duration ON TRUE
   WHERE ($1::uuid IS NOT NULL AND $2::boolean IS NOT NULL)
    -- Участники команды видят историю всех активных задач; архив целиком доступен администратору.
    AND ($2::boolean OR t.archived_at IS NULL)
@@ -503,9 +522,11 @@ func (r *TaskRepository) HistoryReport(ctx context.Context, actor string, admin 
  items:=make([]taskapp.HistoryReportItem,0,f.Limit+1)
  for rows.Next(){
   var item taskapp.HistoryReportItem
-  if err:=rows.Scan(&item.ID,&item.TaskID,&item.TaskTitle,&item.EventType,&item.OldValue,&item.NewValue,&item.Reason,&item.ActorID,&item.ActorFirstName,&item.ActorLastName,&item.CreatedAt);err!=nil{
+  var duration pgtype.Int8
+  if err:=rows.Scan(&item.ID,&item.TaskID,&item.TaskTitle,&item.EventType,&item.OldValue,&item.NewValue,&item.Reason,&item.ActorID,&item.ActorFirstName,&item.ActorLastName,&item.CreatedAt,&item.Status,&duration);err!=nil{
    return nil,fmt.Errorf("scan report history: %w",err)
   }
+  if duration.Valid { value:=duration.Int64; item.DurationSeconds=&value }
   items=append(items,item)
  }
  if err:=rows.Err();err!=nil{return nil,fmt.Errorf("iterate report history: %w",err)}
