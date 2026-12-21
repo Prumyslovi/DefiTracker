@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarDays, CircleAlert, LayoutGrid, List, Pencil, Plus, Search, SlidersHorizontal, Users, X } from 'lucide-react'
+import { CalendarDays, CircleAlert, LayoutGrid, List, MoreHorizontal, Pencil, Plus, Search, SlidersHorizontal, Users, X } from 'lucide-react'
 import { api } from '../../api'
 import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type HistoryItem, type Priority, type Task, type TaskStatus, type User } from '../../types'
 import { PageHeading } from '../../shared/ui/PageHeading'
@@ -195,15 +195,26 @@ export function TasksPage(p: {
 }
 export function TaskCard({ task, onClick }: { task: Task; onClick: () => void }) {
   const overdue = isOverdue(task)
-  return <button type="button" className="task-card" onClick={onClick}>
-    <div className="task-card-top"><span className="task-id">#{task.id.slice(0, 8).toUpperCase()}</span><span className={'priority ' + priorityClass[task.priority]}><i />{PRIORITY_LABELS[task.priority]}</span></div>
-    <strong>{task.title}</strong>
-    {task.description && <p>{task.description}</p>}
-    <div className="task-card-meta">
-      <span><Users size={12} />{task.assignee_ids.length ? task.assignee_ids.length + ' исполн.' : 'Не назначено'}</span>
-      <span className={overdue ? 'due overdue' : 'due'}>{overdue && <CircleAlert size={12} />}{displayDate(task.planned_due_date)}</span>
-    </div>
-  </button>
+  const [menuOpen, setMenuOpen] = useState(false)
+  const copyId = async () => {
+    try { await navigator.clipboard.writeText(task.id); setMenuOpen(false) } catch { setMenuOpen(false) }
+  }
+  return <div className="task-card-shell" onContextMenu={event => { event.preventDefault(); setMenuOpen(true) }}>
+    <button type="button" className="task-card" onClick={onClick}>
+      <div className="task-card-top"><span className="task-id">#{task.id.slice(0, 8).toUpperCase()}</span><span className={'priority ' + priorityClass[task.priority]}><i />{PRIORITY_LABELS[task.priority]}</span></div>
+      <strong>{task.title}</strong>
+      {task.description && <p>{task.description}</p>}
+      <div className="task-card-meta">
+        <span><Users size={12} />{task.assignee_ids.length ? task.assignee_ids.length + ' исполн.' : 'Не назначено'}</span>
+        <span className={overdue ? 'due overdue' : 'due'}>{overdue && <CircleAlert size={12} />}{displayDate(task.planned_due_date)}</span>
+      </div>
+    </button>
+    <button type="button" className="task-card-menu-trigger" aria-label="Действия с задачей" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}><MoreHorizontal size={16}/></button>
+    {menuOpen && <div className="task-context-menu" role="menu">
+      <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onClick() }}>Открыть карточку</button>
+      <button type="button" role="menuitem" onClick={copyId}>Копировать номер</button>
+    </div>}
+  </div>
 }
 
 function AssigneePicker({ selected, users, onChange }: {
