@@ -114,6 +114,7 @@ export function AnalyticsPage() {
       <div className="analytics-grid">
         <Distribution title="Задачи по статусам" values={data.by_status} labels={STATUS_LABELS} colors={STATUS_COLORS}/>
         <Distribution title="Задачи по приоритетам" values={data.by_priority} labels={PRIORITY_LABELS} colors={PRIORITY_COLORS}/>
+        <Distribution title="Состояние сроков" values={{on_time:Math.max(0,data.open_tasks-data.overdue_tasks),overdue:data.overdue_tasks}} labels={{on_time:"В срок",overdue:"Просрочено"}} colors={{on_time:"#35B58A",overdue:"#E46D78"}}/>
       </div>
       <section className="panel analytics-load">
         <div className="panel-heading"><div><h2>Распределение нагрузки</h2><p className="muted">Текущие активные задачи по исполнителям</p></div><span>{data.employee_load.length} сотрудников</span></div>
