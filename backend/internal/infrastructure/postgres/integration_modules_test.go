@@ -161,6 +161,11 @@ func TestAnalyticsAndDeadlineNotificationsPostgres(t *testing.T) {
 		if event.TaskID == completedTask.ID { foundTeamEvent = true; break }
 	}
 	if !foundTeamEvent { t.Fatal("team member must see history of another member's active task") }
+	for _, event := range teamHistory.Items {
+		if event.TaskID == completedTask.ID && event.EventType == "status_changed" && event.DurationSeconds == nil {
+			t.Fatal("status history report must include the duration of a status")
+		}
+	}
 
 	overdueTask, err := taskRepo.Create(ctx, creator, taskapp.CreateInput{
 		Title: "Просроченная задача",
