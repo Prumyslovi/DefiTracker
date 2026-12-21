@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarDays, CircleAlert, LayoutGrid, List, MoreHorizontal, Pencil, Plus, Search, SlidersHorizontal, Users, X } from 'lucide-react'
+import { CalendarDays, CircleAlert, LayoutGrid, List, MoreHorizontal, Pencil, Plus, SlidersHorizontal, Users, X } from 'lucide-react'
 import { api } from '../../api'
 import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type HistoryItem, type Priority, type Task, type TaskStatus, type User } from '../../types'
 import { PageHeading } from '../../shared/ui/PageHeading'
@@ -85,7 +85,6 @@ export function TasksPage(p: {
 }) {
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false)
-  const searchInputRef = useRef<HTMLInputElement>(null)
   const [dueFrom, setDueFrom] = useState('')
   const [dueTo, setDueTo] = useState('')
   const [sort, setSort] = useState<'newest'|'oldest'|'due'|'priority'|'title'|'updated'>(() => {
