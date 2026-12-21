@@ -12,7 +12,7 @@ export const priorityClass: Record<Priority, string> = {
 const BOARD_STATUSES = STATUSES
 const ALLOWED_TRANSITIONS: Record<TaskStatus, TaskStatus[]> = {
   planned: ['in_progress', 'not_relevant'],
-  in_progress: ['reassessment', 'testing', 'not_relevant'],
+  in_progress: ['planned', 'reassessment', 'testing', 'not_relevant'],
   reassessment: ['in_progress', 'testing', 'not_relevant'],
   testing: ['in_progress', 'reassessment', 'successful', 'not_relevant'],
   successful: ['in_progress'],
