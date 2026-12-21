@@ -503,3 +503,8 @@ input[type=date]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.85;f
 .series-context-menu button{display:block;width:100%;padding:9px 10px;border:0;border-radius:6px;background:transparent;color:var(--text);font-size:11px;text-align:left}
 .series-context-menu button:hover,.series-context-menu button:focus-visible{background:var(--surface-3);outline:none}
 .series-context-menu button.danger{color:var(--danger)}
+
+/* User-adjustable heading hierarchy. */
+.page-heading h1{font-size:var(--heading-page-size,28px)}
+.panel h2,.dialog-header h2,.dialog-section h3{font-size:var(--heading-section-size,16px)}
+.task-card>strong,.recurring-card h2,.archive-row b{font-size:var(--heading-card-size,13px)}
