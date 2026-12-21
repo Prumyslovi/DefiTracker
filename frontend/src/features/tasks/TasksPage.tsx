@@ -371,8 +371,8 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
       queryClient.invalidateQueries({ queryKey: ['comments', currentTask.id] })
     },
   })
-  const archive = useMutation({ mutationFn: () => api.archive(currentTask.id, true), onSuccess: () => { onChanged(); onClose() } })
-  const unarchive = useMutation({ mutationFn: () => api.archive(currentTask.id, false), onSuccess: () => { onChanged(); onClose() } })
+  const archive = useMutation({ mutationFn: () => api.archive(currentTask.id, true), onSuccess: () => { onChanged(); onClose() }, onError:(error:Error)=>setDialogToast(error.message || 'Не удалось архивировать задачу.') })
+  const unarchive = useMutation({ mutationFn: () => api.archive(currentTask.id, false), onSuccess: () => { onChanged(); onClose() }, onError:(error:Error)=>setDialogToast(error.message || 'Не удалось восстановить задачу.') })
   const priorityUpdate=useMutation({mutationFn:(priority:Priority)=>api.updateTask(currentTask.id,{priority}),onSuccess:updated=>{setCurrentTask(updated);onChanged()},onError:(error:Error)=>setDialogToast(error.message || 'Не удалось изменить приоритет.')})
 
   function beginEditing() {
@@ -399,6 +399,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
         <div className="dialog-title"><div className="eyebrow">ЗАДАЧА / {currentTask.id.slice(0, 8).toUpperCase()}</div><h2>{currentTask.title}</h2></div>
         <div className="dialog-header-actions">{canEdit && !editing && <button type="button" className="button secondary" onClick={beginEditing}>Изменить</button>}{canEdit && !editing && !currentTask.archived_at && (archiveConfirm ? <><button type="button" className="button secondary" onClick={()=>setArchiveConfirm(false)}>Отмена</button><button type="button" className="button danger-ghost" disabled={!archiveReady||archive.isPending} onClick={()=>archive.mutate()}>{archiveReady?'Подтвердить':'Подтвердите через 3 с'}</button></> : <button type="button" className="button danger-ghost" disabled={archive.isPending} onClick={()=>setArchiveConfirm(true)}>Архивировать</button>)}{currentTask.archived_at && canEdit && <button type="button" className="button secondary" disabled={unarchive.isPending} onClick={()=>unarchive.mutate()}>Восстановить</button>}<button type="button" className="icon-btn" onClick={onClose} aria-label="Закрыть"><X /></button></div>
       </header>
+      {dialogToast && <div className="action-toast action-toast-error" role="alert"><CircleAlert size={16}/><span>{dialogToast}</span><button type="button" aria-label="Закрыть" onClick={()=>setDialogToast('')}><X size={14}/></button></div>}
       <div className="dialog-layout">
         <div className="dialog-main">
           {editing ? <section className="dialog-section edit-task-form">
@@ -430,8 +431,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
             {pendingStatus && <section className="reason-panel"><label>Причина перехода<input required maxLength={2000} value={reason} onChange={event => setReason(event.target.value)} placeholder="Укажите причину" /></label>
               <div className="dialog-footer"><button type="button" className="button secondary" onClick={() => { setPendingStatus(null); setReason('') }}>Отмена</button><button type="button" className="button primary" disabled={!reason.trim() || transition.isPending} onClick={() => transition.mutate({ status: pendingStatus, transitionReason: reason.trim() })}>Подтвердить</button></div>
             </section>}
-            {dialogToast && <div className="action-toast action-toast-error" role="alert"><CircleAlert size={16}/><span>{dialogToast}</span><button type="button" aria-label="Закрыть" onClick={()=>setDialogToast('')}><X size={14}/></button></div>}
-            <section className="dialog-section"><h3>Описание</h3><p className="description-text">{currentTask.description || 'Описание не добавлено.'}</p></section>
+              <section className="dialog-section"><h3>Описание</h3><p className="description-text">{currentTask.description || 'Описание не добавлено.'}</p></section>
             <section className="dialog-section"><div className="section-heading"><h3>Исполнители</h3><span>{currentTask.assignee_ids.length}</span></div>
               <div className="task-assignee-list">{currentTask.assignee_ids.length ? currentTask.assignee_ids.map(id => {
                 const assignee = usersById.get(id)
