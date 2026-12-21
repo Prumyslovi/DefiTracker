@@ -505,6 +505,6 @@ input[type=date]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.85;f
 .series-context-menu button.danger{color:var(--danger)}
 
 /* User-adjustable heading hierarchy. */
-.page-heading h1{font-size:var(--heading-page-size,28px)}
-.panel h2,.dialog-header h2,.dialog-section h3{font-size:var(--heading-section-size,16px)}
-.task-card>strong,.recurring-card h2,.archive-row b{font-size:var(--heading-card-size,13px)}
+.page-heading h1{font-size:calc(var(--heading-page-size,28px) * var(--ui-font-scale,1))}
+.panel h2,.dialog-header h2,.dialog-section h3{font-size:calc(var(--heading-section-size,16px) * var(--ui-font-scale,1))}
+.task-card>strong,.recurring-card h2,.archive-row b{font-size:calc(var(--heading-card-size,13px) * var(--ui-font-scale,1))}
