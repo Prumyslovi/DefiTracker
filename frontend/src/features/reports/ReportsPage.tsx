@@ -54,7 +54,7 @@ export function ReportsPage(){
   let startDate=from
   if(!startDate&&period!=='all')startDate=dateDaysAgo(endDate,Number(period))
   if(kind==='tasks'){
-   if(status)p.set('status',status);if(priority)p.set('priority',priority);if(assigned)p.set('assigned_to',assigned);if(overdueOnly)p.set('overdue_only','true')
+   p.set('type','standard');if(status)p.set('status',status);if(priority)p.set('priority',priority);if(assigned)p.set('assigned_to',assigned);if(overdueOnly)p.set('overdue_only','true')
    if(startDate)p.set('created_from',startDate);if(period!=='all'||to)p.set('created_to',endDate)
   }else{
    if(assigned)p.set('actor_id',assigned);if(eventType)p.set('event_type',eventType)
