@@ -21,6 +21,7 @@ import (
 	taskapp "defitracker/internal/application/tasks"
 	recapp "defitracker/internal/application/recurrence"
 	userapp "defitracker/internal/application/users"
+	searchapp "defitracker/internal/application/search"
 	"defitracker/internal/config"
 	"defitracker/internal/infrastructure/postgres"
 	"defitracker/internal/infrastructure/security"
@@ -30,33 +31,33 @@ import (
 func main() {
 	cfg, err := config.Load()
 	if err != nil {
-		log.Fatalf("config error: %v", err)
+		log.Fatalf("Ошибка конфигурации: %v", err)
 	}
 	if len(os.Args) > 1 && os.Args[1] == "bootstrap-admin" {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		pool, err := postgres.NewPool(ctx, cfg)
-		if err != nil { log.Fatalf("database connection error: %v", err) }
+		if err != nil { log.Fatalf("Не удалось подключиться к базе данных: %v", err) }
 		defer pool.Close()
-		if err := bootstrapAdmin(ctx, pool); err != nil { log.Fatalf("administrator bootstrap failed: %v", err) }
-		log.Println("Первый администратор создан.")
+		if err := bootstrapAdmin(ctx, pool); err != nil { log.Fatalf("Не удалось создать первого администратора: %v", err) }
+		log.Println("Первый администратор успешно создан.")
 		return
 	}
 	gin.SetMode(cfg.GinMode)
 
 	tokenManager, err := security.NewTokenManager(cfg.JWTSecret, cfg.AccessTokenTTL)
 	if err != nil {
-		log.Fatalf("JWT initialization error: %v", err)
+		log.Fatalf("Не удалось настроить подпись токенов: %v", err)
 	}
 
 	// Хеш создаётся один раз при запуске для одинаковой стоимости проверки неизвестных пользователей.
 	dummyPassword := make([]byte, 32)
 	if _, err := rand.Read(dummyPassword); err != nil {
-		log.Fatalf("dummy password generation error: %v", err)
+		log.Fatalf("Не удалось создать служебный пароль: %v", err)
 	}
 	dummyHash, err := security.HashPassword(base64.RawURLEncoding.EncodeToString(dummyPassword))
 	if err != nil {
-		log.Fatalf("dummy password hash error: %v", err)
+		log.Fatalf("Не удалось подготовить проверку пароля: %v", err)
 	}
 
 	startupCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -91,8 +92,12 @@ func main() {
 	analyticsService := analyticsapp.NewService(analyticsRepository)
 	analyticsHandler := httpserver.NewAnalyticsHandler(analyticsService)
 
+	searchRepository := postgres.NewGlobalSearchRepository(pool)
+	searchService := searchapp.NewService(searchRepository)
+	searchHandler := httpserver.NewSearchHandler(searchService)
+
 	router := httpserver.NewRouter(pool, tokenManager, authHandler, taskHandler,
-		userHandler, recurrenceHandler, notificationHandler, analyticsHandler)
+		userHandler, recurrenceHandler, notificationHandler, analyticsHandler, searchHandler)
 
 	workerCtx, workerCancel := context.WithCancel(context.Background())
 	var workerWG sync.WaitGroup
@@ -113,7 +118,7 @@ func main() {
 	}
 	serverErrors := make(chan error, 1)
 	go func() {
-		log.Printf("HTTP server listening on %s", cfg.HTTPAddr)
+		log.Printf("HTTP-сервер запущен на адресе %s", cfg.HTTPAddr)
 		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			serverErrors <- err
 		}
@@ -123,15 +128,15 @@ func main() {
 	defer stop()
 	select {
 	case err := <-serverErrors:
-		log.Fatalf("HTTP server error: %v", err)
+		log.Fatalf("Ошибка HTTP-сервера: %v", err)
 	case <-stopCtx.Done():
-		log.Println("Shutting down HTTP server...")
+		log.Println("Остановка HTTP-сервера...")
 	}
 
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer shutdownCancel()
 	if err := server.Shutdown(shutdownCtx); err != nil {
-		log.Printf("HTTP shutdown error: %v", err)
+		log.Printf("Ошибка при остановке HTTP-сервера: %v", err)
 	}
 	workerCancel()
 	workerWG.Wait()
@@ -144,16 +149,16 @@ func runBackgroundWorker(ctx context.Context, recurring *recapp.Service, notific
 		count, err := recurring.ProcessDue(recurringCtx)
 		recurringCancel()
 		if err != nil {
-			log.Printf("Обработка повторяющихся задач завершилась ошибкой: %v", err)
+			log.Printf("Не удалось обработать повторяющиеся задачи: %v", err)
 		} else if count > 0 {
-			log.Printf("Создано повторяющихся задач: %d", count)
+			log.Printf("Создано новых повторяющихся задач: %d", count)
 		}
 
 		notificationCtx, notificationCancel := context.WithTimeout(ctx, 30*time.Second)
 		reminders, err := notifications.GenerateDeadlineReminders(notificationCtx)
 		notificationCancel()
 		if err != nil {
-			log.Printf("Создание напоминаний о сроках завершилось ошибкой: %v", err)
+			log.Printf("Не удалось создать напоминания о сроках: %v", err)
 		} else if reminders > 0 {
 			log.Printf("Создано напоминаний о сроках: %d", reminders)
 		}
