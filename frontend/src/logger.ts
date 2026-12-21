@@ -34,3 +34,15 @@ export function downloadClientLogs() {
   anchor.click()
   URL.revokeObjectURL(url)
 }
+
+declare global {
+  interface Window {
+    downloadDefiTrackerLogs: typeof downloadClientLogs
+    getDefiTrackerLogs: typeof getRecentClientLogs
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.downloadDefiTrackerLogs = downloadClientLogs
+  window.getDefiTrackerLogs = getRecentClientLogs
+}
