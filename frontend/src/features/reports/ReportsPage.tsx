@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Activity } from 'lucide-react'
 import { api, fetchAllHistoryReport, fetchAllTasks } from '../../api'
-import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type Priority, type TaskStatus } from '../../types'
+import { PRIORITY_LABELS, STATUSES, STATUS_LABELS } from '../../types'
 import { priorityClass } from '../tasks/TasksPage'
 import { PageHeading } from '../../shared/ui/PageHeading'
 
