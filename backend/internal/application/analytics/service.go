@@ -14,7 +14,7 @@ var ErrInvalidFilter=errors.New("invalid analytics filter")
 type Service struct{repo Repository}
 func NewService(repo Repository)*Service{return &Service{repo:repo}}
 
-func(s *Service)Dashboard(ctx context.Context,userID,role string,from,to time.Time,assignedTo string)(*Dashboard,error){
+func(s *Service)Dashboard(ctx context.Context,from,to time.Time,assignedTo string)(*Dashboard,error){
 	if assignedTo != "" && !domain.ValidUUID(assignedTo) { return nil, ErrInvalidFilter }
 	loc, err := time.LoadLocation("Europe/Moscow")
 	if err != nil { return nil, err }
@@ -24,5 +24,5 @@ func(s *Service)Dashboard(ctx context.Context,userID,role string,from,to time.Ti
 	from = time.Date(from.Year(), from.Month(), from.Day(), 0, 0, 0, 0, loc)
 	to = time.Date(to.Year(), to.Month(), to.Day(), 0, 0, 0, 0, loc)
 	if to.Before(from)||to.Sub(from)>366*24*time.Hour{return nil,ErrInvalidPeriod}
-	return s.repo.Dashboard(ctx,userID,role=="admin",assignedTo,from,to)
+	return s.repo.Dashboard(ctx,assignedTo,from,to)
 }
