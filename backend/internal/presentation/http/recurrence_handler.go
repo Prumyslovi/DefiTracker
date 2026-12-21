@@ -25,7 +25,10 @@ type createSeriesRequest struct {
 	IntervalUnit string `json:"interval_unit" binding:"required"`
 	NextDueDate string `json:"next_due_date" binding:"required"`
 	AssigneeIDs []string `json:"assignee_ids"`
+	ReminderDaysBefore int `json:"reminder_days_before"`
 }
+
+type seriesCommentRequest struct { Content string `json:"content" binding:"required"` }
 
 type seriesStatusRequest struct {
 	Status string `json:"status" binding:"required"`
@@ -49,10 +52,31 @@ func (h *RecurrenceHandler) Create(c *gin.Context) {
 	series, err := h.service.Create(c.Request.Context(), c.GetString("user_id"), c.GetString("user_role"), recapp.CreateInput{
 		Title: req.Title, Description: req.Description,
 		ResponsibleID: req.ResponsibleID, IntervalValue: req.IntervalValue,
-		IntervalUnit: req.IntervalUnit, NextDueDate: due, AssigneeIDs: req.AssigneeIDs,
+		IntervalUnit: req.IntervalUnit, NextDueDate: due, AssigneeIDs: req.AssigneeIDs, ReminderDaysBefore: req.ReminderDaysBefore,
 	})
 	if err != nil { recurrenceError(c, err); return }
 	c.JSON(http.StatusCreated, series)
+}
+
+func (h *RecurrenceHandler) Update(c *gin.Context) {
+ var req createSeriesRequest
+ if err:=c.ShouldBindJSON(&req);err!=nil{c.JSON(http.StatusBadRequest,gin.H{"error":"invalid request"});return}
+ due,err:=time.Parse("2006-01-02",req.NextDueDate);if err!=nil{c.JSON(http.StatusBadRequest,gin.H{"error":"next_due_date must use YYYY-MM-DD"});return}
+ item,err:=h.service.Update(c.Request.Context(),c.GetString("user_id"),c.GetString("user_role"),c.Param("id"),recapp.CreateInput{
+  Title:req.Title,Description:req.Description,ResponsibleID:req.ResponsibleID,IntervalValue:req.IntervalValue,
+  IntervalUnit:req.IntervalUnit,NextDueDate:due,AssigneeIDs:req.AssigneeIDs,ReminderDaysBefore:req.ReminderDaysBefore,
+ })
+ if err!=nil{recurrenceError(c,err);return};c.JSON(http.StatusOK,item)
+}
+func (h *RecurrenceHandler) Comments(c *gin.Context) {
+ limit,err:=strconv.Atoi(c.DefaultQuery("limit","50"));if err!=nil{c.JSON(http.StatusBadRequest,gin.H{"error":"invalid limit"});return}
+ items,err:=h.service.ListComments(c.Request.Context(),c.GetString("user_id"),c.GetString("user_role"),c.Param("id"),limit)
+ if err!=nil{recurrenceError(c,err);return};c.JSON(http.StatusOK,gin.H{"items":items})
+}
+func (h *RecurrenceHandler) AddComment(c *gin.Context) {
+ var req seriesCommentRequest;if err:=c.ShouldBindJSON(&req);err!=nil{c.JSON(http.StatusBadRequest,gin.H{"error":"invalid request"});return}
+ item,err:=h.service.AddComment(c.Request.Context(),c.GetString("user_id"),c.GetString("user_role"),c.Param("id"),req.Content)
+ if err!=nil{recurrenceError(c,err);return};c.JSON(http.StatusCreated,item)
 }
 
 func (h *RecurrenceHandler) List(c *gin.Context) {
