@@ -3,6 +3,7 @@ package http
 import (
 	"errors"
 	"net/http"
+	"log"
 
 	searchapp "defitracker/internal/application/search"
 
@@ -23,6 +24,7 @@ func (h *SearchHandler) Search(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Введите от 2 до 100 символов для поиска."})
 			return
 		}
+		log.Printf("Ошибка глобального поиска: %v", err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Не удалось выполнить поиск."})
 		return
 	}
