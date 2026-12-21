@@ -429,6 +429,12 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
 }
 
 export function CreateTask({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+  // Escape закрывает окно даже тогда, когда курсор находится в поле ввода.
+  useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); onClose() } }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [onClose])
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [priority, setPriority] = useState<Priority>('normal')
