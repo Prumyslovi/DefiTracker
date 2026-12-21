@@ -37,7 +37,7 @@ func(r *AnalyticsRepository)Dashboard(ctx context.Context,actorID string,isAdmin
 				AND planned_due_date<(NOW() AT TIME ZONE 'Europe/Moscow')::date),
 			COUNT(*) FILTER (WHERE created_at >= ($4::date::timestamp AT TIME ZONE 'Europe/Moscow') AND created_at < (($5::date + 1)::timestamp AT TIME ZONE 'Europe/Moscow')),
 			COALESCE((
-				SELECT COUNT(DISTINCT h.task_id)
+				SELECT COUNT(*)
 				FROM task_status_history h
 				JOIN visible_tasks v ON v.id=h.task_id
 				WHERE h.new_status='successful'
@@ -72,7 +72,7 @@ func(r *AnalyticsRepository)Dashboard(ctx context.Context,actorID string,isAdmin
 					GROUP BY 1
 				) c ON c.day=d.day::date
 				LEFT JOIN (
-					SELECT (h.created_at AT TIME ZONE 'Europe/Moscow')::date AS day,COUNT(DISTINCT h.task_id) AS completed
+					SELECT (h.created_at AT TIME ZONE 'Europe/Moscow')::date AS day,COUNT(*) AS completed
 					FROM task_status_history h JOIN visible_tasks v ON v.id=h.task_id
 					WHERE h.new_status='successful'
 						AND (h.created_at AT TIME ZONE 'Europe/Moscow')::date BETWEEN $4::date AND $5::date
