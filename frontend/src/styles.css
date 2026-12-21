@@ -119,3 +119,26 @@
  .create-dialog-actions{padding:12px 14px 0}
  .dialog-footer{flex-wrap:wrap}
 }
+
+/* Список задач и расширенные фильтры */
+.view-switch{display:flex;gap:4px;flex:none}
+.view-switch .button{gap:6px;padding:8px 10px}
+.selected-view{border-color:var(--accent)!important;color:var(--accent)!important;background:var(--surface-2)!important}
+.task-filter-extended{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));align-items:end}
+.task-filter-extended label{min-width:0}
+.task-filter-extended input[type=date]{width:100%;min-width:0}
+.task-filter-extended .overdue-filter{display:flex;align-items:center;gap:8px;min-height:38px;color:var(--text);font-size:11px}
+.overdue-filter input{width:15px;height:15px;accent-color:var(--accent)}
+.task-list-wrap{width:100%;overflow:auto;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.task-list-table{width:100%;border-collapse:collapse;min-width:850px;text-align:left}
+.task-list-table th{padding:12px 14px;background:var(--surface-2);color:var(--text-muted);font-size:10px;font-weight:700;white-space:nowrap}
+.task-list-table td{padding:13px 14px;border-top:1px solid var(--border);font-size:11px;color:var(--text);vertical-align:middle}
+.task-list-table tbody tr{cursor:pointer;transition:background .15s}
+.task-list-table tbody tr:hover,.task-list-table tbody tr:focus{background:var(--surface-2);outline:none}
+.list-task-title{display:grid;gap:4px;min-width:180px}
+.list-task-title b{font-size:12px;font-weight:650}
+.list-task-title small{font-size:9px;color:var(--text-muted)}
+.list-status{display:inline-flex;padding:5px 8px;border-radius:6px;background:var(--surface-2);font-size:10px;white-space:nowrap}
+.task-list-table .priority{white-space:nowrap}
+@media(max-width:900px){.task-filter-extended{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.task-toolbar .view-switch{width:100%}.view-switch .button{flex:1;justify-content:center}.task-filter-extended{grid-template-columns:1fr}.task-filter-extended label{min-width:0}}
