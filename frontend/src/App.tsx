@@ -21,7 +21,7 @@ import { GlobalSearch } from './features/search/GlobalSearch'
 function App(){
  const [user,setUser]=useState<User|null>(getStoredUser()); const [mobileOpen,setMobileOpen]=useState(false)
  const [theme,setTheme]=useState<'graphite'|'light'|'ocean'|'forest'>(()=>{const value=localStorage.getItem('defitracker.theme');return value==='light'||value==='ocean'||value==='forest'?value:'graphite'})
- const [shortcutsEnabled,setShortcutsEnabled]=useState(()=>localStorage.getItem('defitracker.shortcuts.enabled')!=='false')
+ const [shortcutsEnabled,setShortcutsEnabled]=useState(()=>localStorage.getItem('defitracker.shortcuts.enabled')==='true')
  const [globalSearchOpen,setGlobalSearchOpen]=useState(false)
  const [selected,setSelected]=useState<Task|null>(null); const [createOpen,setCreateOpen]=useState(false)
  const [search,setSearch]=useState(''); const [filterStatus,setFilterStatus]=useState(''); const [filterPriority,setFilterPriority]=useState(''); const [filterAssignee,setFilterAssignee]=useState(''); const [filterCreator,setFilterCreator]=useState(''); const [createdFrom,setCreatedFrom]=useState(''); const [createdTo,setCreatedTo]=useState(''); const [overdueOnly,setOverdueOnly]=useState(false)
