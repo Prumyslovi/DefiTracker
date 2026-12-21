@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarDays, CircleAlert, LayoutGrid, List, Pencil, Plus, Search, SlidersHorizontal, Users, X } from 'lucide-react'
 import { api } from '../../api'
@@ -83,6 +83,7 @@ export function TasksPage(p: {
   userId: string
 }) {
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const searchInputRef = useRef<HTMLInputElement>(null)
   const [dueFrom, setDueFrom] = useState('')
   const [dueTo, setDueTo] = useState('')
   const [sort, setSort] = useState<'newest'|'oldest'|'due'|'priority'|'title'|'updated'>(() => {
@@ -115,6 +116,17 @@ export function TasksPage(p: {
   const activeFilters = [p.status, p.priority, p.assignee, p.creator, p.createdFrom, p.createdTo, dueFrom, dueTo, p.overdueOnly ? 'overdue' : ''].filter(Boolean).length
   const setViewMode = (next: 'board' | 'list') => { setView(next); localStorage.setItem('defitracker.tasks.view', next) }
   const setSortMode = (next: typeof sort) => { setSort(next); localStorage.setItem('defitracker.tasks.sort', next) }
+  useEffect(() => {
+    const onShortcut = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return
+      const target = event.target as HTMLElement | null
+      if (target && (target.isContentEditable || ['INPUT','TEXTAREA','SELECT'].includes(target.tagName))) return
+      if (event.key.toLowerCase() === 'n') { event.preventDefault(); p.onCreate() }
+      if (event.key === '/') { event.preventDefault(); searchInputRef.current?.focus() }
+    }
+    window.addEventListener('keydown', onShortcut)
+    return () => window.removeEventListener('keydown', onShortcut)
+  }, [p.onCreate])
   const userName = (id: string) => {
     const found = users.find(item => item.id === id)
     return found ? found.first_name + ' ' + found.last_name : 'Неизвестный сотрудник'
@@ -129,7 +141,7 @@ export function TasksPage(p: {
         <div><small>Просрочено</small><b className={overdueCount ? 'stat-danger' : ''}>{overdueCount}</b></div>
       </div>
       <div className="task-toolbar">
-        <label className="search-field"><Search size={16} /><input aria-label="Поиск по задачам" maxLength={200} placeholder="Поиск по названию и описанию…" value={p.search} onChange={event => p.setSearch(event.target.value)} />
+        <label className="search-field"><Search size={16} /><input ref={searchInputRef} aria-label="Поиск по задачам" maxLength={200} placeholder="Поиск по названию и описанию…" value={p.search} onChange={event => p.setSearch(event.target.value)} />
           {p.search && <button type="button" aria-label="Очистить поиск" onClick={() => p.setSearch('')}><X size={14} /></button>}
         </label>
         <button type="button" className={filtersOpen ? 'button secondary active-filter' : 'button secondary'} onClick={() => setFiltersOpen(open => !open)}><SlidersHorizontal size={15} />Фильтры {activeFilters > 0 && <span className="filter-count">{activeFilters}</span>}</button>
@@ -139,7 +151,7 @@ export function TasksPage(p: {
           <button type="button" className={view === 'list' ? 'button secondary selected-view' : 'button secondary'} onClick={() => setViewMode('list')} title="Список"><List size={15} />Список</button>
         </div>
       </div>
-      <div className="task-quick-filters">
+      <div className="task-shortcut-hint">Быстрые клавиши: <kbd>N</kbd> — новая задача, <kbd>/</kbd> — поиск</div>\n      <div className="task-quick-filters">
         <button type="button" className={p.assignee === p.userId ? 'quick-filter active' : 'quick-filter'} onClick={() => p.setAssignee(p.assignee === p.userId ? '' : p.userId)}>Мои задачи</button>
         <button type="button" className={p.overdueOnly ? 'quick-filter active' : 'quick-filter'} onClick={() => p.setOverdueOnly(!p.overdueOnly)}>Просроченные</button>
       </div>
@@ -320,7 +332,7 @@ export function TaskDialog({ task, user, onClose, onChanged }: { task: Task; use
               <label>Срок выполнения<span className={isOverdue(currentTask) ? 'due overdue' : 'due'}>{displayDate(currentTask.planned_due_date)}</span></label>
             </div>
             <div className="task-extra-meta">
-              <div><small>Создатель</small><b>{usersById.has(currentTask.created_by) ? userName(currentTask.created_by) : 'Загрузка…'}</b></div>
+              <div><small>Создатель</small><b>{usersById.has(currentTask.created_by) ? `${usersById.get(currentTask.created_by)?.first_name ?? ''} ${usersById.get(currentTask.created_by)?.last_name ?? ''}`.trim() : 'Загрузка…'}</b></div>
               <div><small>Создана</small><b>{new Date(currentTask.created_at).toLocaleString('ru-RU')}</b></div>
               <div><small>Текущий цикл</small><b>№ {currentTask.cycle_number}</b></div>
               <div><small>Тип</small><b>{currentTask.type === 'regular' ? 'Повторяющаяся' : 'Обычная'}</b></div>
