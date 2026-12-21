@@ -48,7 +48,10 @@ export interface RecurringSeries {
  id:string; title:string; description:string; responsible_id:string
  interval_value:number; interval_unit:'day'|'week'|'month'|'year'
  next_due_date:string; status:'active'|'paused'|'stopped'
- created_by:string; created_at:string; updated_at:string; assignee_ids:string[]
+ created_by:string; created_at:string; updated_at:string; assignee_ids:string[]; reminder_days_before:number
+}
+export interface RecurringSeriesComment {
+ id:string; series_id:string; author_id:string; content:string; created_at:string; updated_at:string
 }
 export interface RecurringOccurrence {
  id:string; series_id:string; task_id:string; period_number:number
