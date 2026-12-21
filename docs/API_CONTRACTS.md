@@ -77,13 +77,13 @@ All active team members can read all active tasks, comments and task history. Th
 
 GET /analytics/dashboard?from=YYYY-MM-DD&to=YYYY-MM-DD&assigned_to=UUID
 
-Returns current open/overdue counts, created/completed counts for the selected period, average completed-cycle duration, status distribution and priority distribution. By default it aggregates the whole active team. assigned_to scopes the dashboard to tasks assigned to one team member. The selected period is capped at 366 days.
+Returns current open/overdue counts, created task count and completed cycle count for the selected period, average completed-cycle duration, status and priority distributions, daily trend and employee load. By default it aggregates the active team. assigned_to scopes the dashboard to tasks assigned to one team member. Dates are interpreted as Moscow calendar days; the selected period is capped at 366 days. Non-admin users only see tasks they created or are assigned to.
 
 ## Reports: current support and remaining work
 
 Task reports are generated from GET /tasks using server-side filters and keyset pagination. The report UI currently supports task tables, date ranges, status, priority, assignee and overdue filters. It does not send SQL fragments or accept user-defined query expressions.
 
-A cross-task system-history report endpoint is not yet implemented. Per-task history is available through GET /tasks/:id/history; adding a paginated GET /reports/history with actor/event/date filters and duration-by-status aggregation remains a backend task. Export is intentionally out of scope.
+A paginated GET /reports/history endpoint is implemented with date, actor and event-type filters. Results are restricted to tasks visible to the requesting user; administrators can review the full workspace. Duration-by-status aggregation is not yet implemented because the current status history does not expose a complete duration summary. Export is intentionally out of scope.
 
 ## Security and query rules
 
