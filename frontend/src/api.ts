@@ -57,7 +57,18 @@ async function request<T>(path:string, init:RequestInit = {}, retry=true):Promis
   const headers = new Headers(init.headers)
   if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type','application/json')
   if (accessToken) headers.set('Authorization',`Bearer ${accessToken}`)
-  let response = await fetch(`${API_BASE}${path}`, {...init,headers})
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE}${path}`, {...init,headers})
+  } catch (cause) {
+    writeClientLog({
+      level: 'error',
+      category: 'network',
+      message: `Network request failed: ${init.method ?? 'GET'} ${path}`,
+      details: { method: init.method ?? 'GET', path, cause: cause instanceof Error ? cause.message : String(cause) },
+    })
+    throw new Error('Не удалось связаться с сервером. Проверьте, запущен ли DefiTracker.')
+  }
   if (response.status===401 && retry && refreshToken && await refreshSession()) {
     return request<T>(path,init,false)
   }
