@@ -5,6 +5,7 @@ import { api, fetchAllHistoryReport, fetchAllTasks } from '../../api'
 import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type Task, type HistoryReportItem } from '../../types'
 import { priorityClass } from '../tasks/TasksPage'
 import { PageHeading } from '../../shared/ui/PageHeading'
+import { DatePicker } from '../../shared/ui/DatePicker'
 import { toLocalDate } from '../../shared/lib/date'
 
 const REPORT_COLORS: Record<string, string> = { undefined:'#697386', planned:'#8290A3', in_progress:'#4C9BE8', reassessment:'#E4A84F', testing:'#A78BFA', successful:'#35B58A', not_relevant:'#697386', low:'#8290A3', normal:'#4C9BE8', high:'#E4A84F', critical:'#E46D78' }
@@ -72,7 +73,7 @@ export function ReportsPage(){
  <label>Статус<select disabled={kind==='history'} value={status} onChange={e=>setStatus(e.target.value)}><option value="">Любой статус</option>{STATUSES.map(s=><option key={s} value={s}>{STATUS_LABELS[s]}</option>)}</select></label>
  <label>{kind==='history'?'Сотрудник':'Исполнитель'}<select value={assigned} onChange={e=>setAssigned(e.target.value)}><option value="">Все сотрудники</option>{directory.data?.items.map(u=><option key={u.id} value={u.id}>{u.first_name} {u.last_name}</option>)}</select></label>
  {kind==='tasks'&&<label className="report-overdue"><span><input type="checkbox" checked={overdueOnly} onChange={e=>setOverdueOnly(e.target.checked)}/> Только просроченные</span></label>}
- <label>С даты<input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>По дату<input type="date" value={to} onChange={e=>setTo(e.target.value)}/></label></div>
+ <label>С даты<DatePicker value={from} onChange={setFrom} /></label><label>По дату<DatePicker value={to} onChange={setTo} /></label></div>
  <button className="button primary" disabled={Boolean(from&&to&&from>to)}>Сформировать отчёт</button></form>}
  {submitted&&submittedKind&&<section className="panel report-results"><div className="report-result-toolbar"><div><h2>Результат отчёта</h2><p className="muted">{loading?'Загрузка…':submittedKind==='tasks'?'Найдено задач: '+generatedTasks.length:'Событий: '+generatedHistory.length}</p></div><div className="report-view-switch" role="group" aria-label="Вид отчёта"><button type="button" className={reportMode==='dashboard'?'button primary':'button secondary'} onClick={()=>setReportMode('dashboard')}>Обзор</button><button type="button" className={reportMode==='charts'?'button primary':'button secondary'} onClick={()=>setReportMode('charts')}>Графики</button><button type="button" className={reportMode==='list'?'button primary':'button secondary'} onClick={()=>setReportMode('list')}>Список</button></div></div>{reportMode==='charts'&&<div className="report-chart-type-row"><label className="report-chart-type">Тип графика<select value={chartType} onChange={e=>setChartType(e.target.value as 'bar'|'donut')}><option value="bar">Столбчатая диаграмма</option><option value="donut">Круговая диаграмма</option></select></label></div>}
  {error&&<p className="form-error">{error.message}</p>}
