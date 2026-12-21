@@ -1,4 +1,5 @@
-import { Check, Command, Leaf, Moon, Palette, Sun, Waves } from 'lucide-react'
+import { Check, Command, Leaf, Moon, Palette, Sun, Waves, Type } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { PageHeading } from '../../shared/ui/PageHeading'
 
 type Theme = 'graphite'|'light'|'ocean'|'forest'
@@ -13,6 +14,8 @@ export function SettingsPage({theme,onThemeChange,shortcutsEnabled,onShortcutsCh
  theme:Theme;onThemeChange:(theme:Theme)=>void
  shortcutsEnabled:boolean;onShortcutsChange:(enabled:boolean)=>void
 }) {
+ const [fontSize,setFontSize]=useState(()=>Number(localStorage.getItem('defitracker.font-size')||'14'))
+ useEffect(()=>{document.documentElement.style.setProperty('--ui-font-scale',String(fontSize/14));localStorage.setItem('defitracker.font-size',String(fontSize))},[fontSize])
  return <div className="page-stack">
   <PageHeading title="Настройки" subtitle="Внешний вид и поведение рабочего пространства"/>
   <section className="panel settings-panel">
@@ -24,6 +27,10 @@ export function SettingsPage({theme,onThemeChange,shortcutsEnabled,onShortcutsCh
       <small>{item.description}</small>
     </button>})}
    </div>
+  </section>
+  <section className="panel settings-panel">
+   <div className="panel-heading"><div><h2><Type size={16}/> Размер текста</h2><p className="muted">Настройка масштаба текста интерфейса. Применяется сразу и сохраняется в браузере.</p></div></div>
+   <label className="settings-font-size"><span><b>Размер основного текста</b><small className="muted">От 14 до 20 пикселей</small></span><strong>{fontSize}px</strong><input type="range" min={14} max={20} step={1} value={fontSize} onChange={event=>setFontSize(Number(event.target.value))}/></label>
   </section>
   <section className="panel settings-panel">
    <div className="panel-heading"><div><h2><Command size={16}/> Горячие клавиши</h2><p className="muted">Быстрые действия с клавиатуры. Можно полностью отключить.</p></div></div>
