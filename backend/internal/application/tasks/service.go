@@ -171,7 +171,7 @@ func validStatus(value string) bool {
 
 func validPriority(value string) bool {
 	switch value {
-	case "low", "normal", "high", "critical":
+	case "undefined", "low", "normal", "high", "critical":
 		return true
 	default:
 		return false

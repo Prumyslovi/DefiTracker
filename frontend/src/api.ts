@@ -1,5 +1,5 @@
 import { writeClientLog } from './logger'
-import type { Comment, Dashboard, HistoryItem, HistoryReportItem, Notification, Page, RecurringOccurrence, RecurringSeries, Task, User } from './types'
+import type { Comment, Dashboard, HistoryItem, HistoryReportItem, Notification, Page, RecurringOccurrence, RecurringSeries, RecurringSeriesComment, Task, User } from './types'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
 import type { GlobalSearchResult } from './types'
@@ -124,6 +124,9 @@ export const api = {
   resetPassword:(id:string,password:string)=>request<void>(`/users/${encodeURIComponent(id)}/password`,{method:'PATCH',body:JSON.stringify({password})}),
   recurring:()=>request<{items:RecurringSeries[]}>('/recurring'),
   createRecurring:(input:unknown)=>request<RecurringSeries>('/recurring',{method:'POST',body:JSON.stringify(input)}),
+  updateRecurring:(id:string,input:unknown)=>request<RecurringSeries>(`/recurring/${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify(input)}),
+  recurringComments:(id:string)=>request<{items:RecurringSeriesComment[]}>(`/recurring/${encodeURIComponent(id)}/comments`),
+  addRecurringComment:(id:string,content:string)=>request<RecurringSeriesComment>(`/recurring/${encodeURIComponent(id)}/comments`,{method:'POST',body:JSON.stringify({content})}),
   updateRecurringStatus:(id:string,status:string)=>request<RecurringSeries>(`/recurring/${encodeURIComponent(id)}/status`,{method:'PATCH',body:JSON.stringify({status})}),
   recurringOccurrences:(id:string)=>request<{items:RecurringOccurrence[]}>(`/recurring/${encodeURIComponent(id)}/occurrences`),
   decideContinuation:(id:string,decision:string)=>request<void>(`/recurring/occurrences/${encodeURIComponent(id)}/continuation`,{method:'PATCH',body:JSON.stringify({decision})}),

@@ -11,7 +11,7 @@ const STATUS_COLORS: Record<TaskStatus, string> = {
   testing: '#A78BFA', successful: '#35B58A', not_relevant: '#697386',
 }
 const PRIORITY_COLORS: Record<Priority, string> = {
-  low: '#8290A3', normal: '#4C9BE8', high: '#E4A84F', critical: '#E46D78',
+  undefined:'#8290A3', low: '#8290A3', normal: '#4C9BE8', high: '#E4A84F', critical: '#E46D78',
 }
 
 function Distribution({ title, values, labels, colors }: {

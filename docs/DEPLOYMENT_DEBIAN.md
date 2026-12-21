@@ -9,6 +9,31 @@
 
 В docker-compose.yml опубликован на сетевые интерфейсы только порт веб-интерфейса. Порты API и PostgreSQL привязаны к 127.0.0.1 хоста. Между контейнерами используется внутренняя сеть Docker.
 
+## Установка Docker Engine и Compose plugin
+
+Команды ниже предназначены для Debian 12/13 и устанавливают Docker из официального apt-репозитория Docker. Выполняйте их от пользователя с правами sudo.
+
+```bash
+sudo apt update
+sudo apt install -y ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+
+echo \
+  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian \
+  $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \
+  sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo systemctl enable --now docker
+sudo docker run hello-world
+docker compose version
+```
+
+Далее используйте `sudo docker` и `sudo docker compose`, если текущему пользователю не выданы права на Docker daemon. Членство в группе `docker` фактически предоставляет root-уровень доступа к серверу; добавляйте туда только доверенных администраторов.
+
 ## Требования
 
 - Debian 12/13 x64.
@@ -47,14 +72,28 @@ chmod 600 .env
 
 ## Первый запуск
 
+Клонируйте репозиторий и перейдите на интеграционную ветку, если тестируете актуальные изменения:
+
+```bash
+git clone https://github.com/Prumyslovi/DefiTracker.git
+cd DefiTracker
+git switch development
+cp .env.example .env
+chmod 600 .env
+```
+
+Перед запуском заполните секреты в `.env`. Не используйте демонстрационные значения на рабочем сервере.
+
+
 ```bash
 docker compose config
 docker compose up -d --build
+docker compose run --rm --no-deps backend bootstrap-admin
 docker compose ps
 docker compose logs --tail=100
 ```
 
-Откройте с рабочего компьютера http://АДРЕС-СЕРВЕРА:3000. Проверьте вход под первоначальным администратором и сразу смените временный пароль.
+Откройте с рабочего компьютера http://АДРЕС-СЕРВЕРА:3000. Войдите под созданным администратором и сразу смените временный пароль.
 
 ## Межсетевой экран
 
@@ -75,6 +114,29 @@ sudo ufw status
 4. Проверьте docker compose ps, журналы и вход в приложение.
 
 Не выполняйте docker compose down -v: ключ -v удаляет именованные тома и может привести к потере базы данных.
+
+Если обновляется уже существующая база со старой версии, сначала сделайте резервную копию и остановите backend. Миграцию 003 можно безопасно повторить; миграцию 004 запускайте только если колонка `reminder_days_before` ещё не существует.
+
+```bash
+docker compose stop backend
+docker compose cp database/migrations/003_task_priority_unspecified.sql postgres:/tmp/003.sql
+docker compose exec postgres psql -U defitracker_admin -d defitracker -f /tmp/003.sql
+docker compose exec postgres psql -U defitracker_admin -d defitracker -c "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='regular_series' AND column_name='reminder_days_before') AS migration_004_applied;"
+```
+
+Если результат `false`, выполните:
+
+```bash
+docker compose cp database/migrations/004_recurring_series_management.sql postgres:/tmp/004.sql
+docker compose exec postgres psql -U defitracker_admin -d defitracker -f /tmp/004.sql
+```
+
+Затем пересоберите сервисы:
+
+```bash
+docker compose up -d --build
+docker compose ps
+```
 
 ## Резервное копирование
 

@@ -69,13 +69,17 @@ docker compose run --rm --no-deps backend bootstrap-admin
 
 ## Повторяющиеся задачи
 
-- \`GET /recurring\` — серии, доступные пользователю.
-- \`POST /recurring\` — создать серию: \`title\`, \`description\`, \`responsible_id\`, \`interval_value\`, \`interval_unit\` (\`day\`, \`week\`, \`month\`, \`year\`), \`next_due_date\`, \`assignee_ids\`.
-- \`PATCH /recurring/:id/status\` — \`active\`, \`paused\` или \`stopped\`. Остановленную серию нельзя возобновить.
-- \`GET /recurring/:id/occurrences\` — экземпляры серии.
-- \`PATCH /recurring/occurrences/:occurrence_id/continuation\` — после завершения экземпляра выбрать \`continued\` или \`skipped\`.
+- GET /recurring — список доступных пользователю серий.
+- POST /recurring — создать серию: title, description, responsible_id, interval_value, interval_unit (day, week, month, year), next_due_date, assignee_ids, reminder_days_before (0–30).
+- PATCH /recurring/:id — изменить название, описание, ответственного, интервал, следующий срок, исполнителей и срок предварительного уведомления. Изменение транзакционное; остановленную серию редактировать нельзя.
+- PATCH /recurring/:id/status — active, paused или stopped. Остановленную серию нельзя возобновить.
+- GET /recurring/:id/occurrences — экземпляры серии.
+- GET /recurring/:id/comments и POST /recurring/:id/comments — чтение и добавление комментариев непосредственно к серии. Максимум 10 000 символов. Эти комментарии отделены от комментариев сгенерированных задач.
+- PATCH /recurring/occurrences/:occurrence_id/continuation — после завершения экземпляра выбрать continued или skipped.
 
-Фоновый обработчик проверяет серии раз в минуту и генерирует не более 100 задач за один проход. Каждый экземпляр — обычная задача типа \`regular\` со своим циклом, исполнителями, историей и уведомлениями. Пока у серии есть экземпляр со статусом \`pending\`, следующий не создаётся. \`continued\` переносит срок на следующий интервал; \`skipped\` ставит серию на паузу.
+Фоновый обработчик проверяет серии раз в минуту и генерирует не более 100 задач за один проход. Каждый экземпляр — обычная задача типа regular со своим циклом, исполнителями, историей и комментариями. Пока у серии есть экземпляр со статусом pending, следующий не создаётся. continued переносит срок на следующий интервал; skipped ставит серию на паузу.
+
+Настройка reminder_days_before задаётся в календарных днях: 0 — в день срока, 1–30 — заранее на указанное число дней. Для обычных задач сохраняется напоминание за один день. Backend запрещает дату следующего выполнения в прошлом.
 
 ## Уведомления
 
@@ -83,13 +87,49 @@ docker compose run --rm --no-deps backend bootstrap-admin
 - \`PATCH /notifications/:id/read\` — отметить уведомление прочитанным.
 - \`PATCH /notifications/read-all\` — отметить все уведомления прочитанными.
 
-Уведомления создаются при назначении исполнителя, смене статуса и генерации экземпляра повторяющейся задачи. Фоновая проверка создаёт напоминание за день до срока и при просрочке; одинаковое напоминание на одну дату не дублируется.
+Уведомления создаются при назначении исполнителя, смене статуса и генерации экземпляра повторяющейся задачи. Для обычных задач напоминание создаётся за день до срока и при просрочке. Для задач серии используется настройка `reminder_days_before` (0 — в день срока, 1–30 — за указанное число календарных дней). Повторные уведомления на одну дату не дублируются.
 
 ## Аналитика
 
 - \`GET /analytics/dashboard?from=YYYY-MM-DD&to=YYYY-MM-DD\`.
 
 Период включительный, по умолчанию — последние 30 календарных дней. Максимальный диапазон — 367 календарных дней. Возвращаются открытые и просроченные задачи, созданные задачи и завершённые циклы за период, средняя длительность завершённых циклов, распределения по статусам и приоритетам. Пользователь получает аналитику только по доступным ему задачам; администратор — по всем. Архивные задачи исключены.
+
+## Миграции
+
+Для существующей БД применяйте миграции по порядку. После миграции `003_task_priority_unspecified.sql` выполните `004_recurring_series_management.sql`, чтобы добавить настройки заблаговременных уведомлений и комментарии серий. Для новой БД эти структуры уже входят в `database/init/001_schema.sql`.
+
+### Применение миграций на существующей базе
+
+Новая база получает актуальную структуру из `database/init/001_schema.sql`. Для уже существующего Docker volume миграции выполняются вручную и только один раз. Перед изменением схемы сделайте резервную копию.
+
+В PowerShell из корня репозитория:
+
+```powershell
+docker compose stop backend
+
+docker compose cp .\database\migrations\003_task_priority_unspecified.sql postgres:/tmp/003_task_priority_unspecified.sql
+docker compose exec postgres psql -U defitracker_admin -d defitracker -f /tmp/003_task_priority_unspecified.sql
+
+docker compose exec postgres psql -U defitracker_admin -d defitracker -c "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='regular_series' AND column_name='reminder_days_before') AS migration_004_applied;"
+```
+
+Если запрос вернул `false`, примените миграцию 004:
+
+```powershell
+docker compose cp .\database\migrations\004_recurring_series_management.sql postgres:/tmp/004_recurring_series_management.sql
+docker compose exec postgres psql -U defitracker_admin -d defitracker -f /tmp/004_recurring_series_management.sql
+```
+
+После успешного применения:
+
+```powershell
+docker compose up -d --build
+docker compose ps
+docker compose logs --since=10m backend
+```
+
+Миграция 003 допускает повторный запуск. Миграцию 004 повторно не запускайте: она создаёт колонку и таблицу без `IF NOT EXISTS`. Для новой БД обе миграции уже учтены в init-схеме и вручную не нужны.
 
 ## Производительность
 

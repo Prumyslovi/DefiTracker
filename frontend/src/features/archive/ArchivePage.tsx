@@ -7,7 +7,7 @@ import { PageHeading } from '../../shared/ui/PageHeading'
 export function ArchivePage({ onOpen }: { onOpen: (task: Task) => void }) {
   const query = useQuery({
     queryKey: ['archive'],
-    queryFn: () => api.tasks(new URLSearchParams({ limit: '100', include_archived: 'true' })),
+    queryFn: () => api.tasks(new URLSearchParams({ limit: '100', include_archived: 'true', type: 'standard' })),
   })
   const items = query.data?.items.filter(task => Boolean(task.archived_at)) ?? []
 

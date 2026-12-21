@@ -23,6 +23,7 @@ func(r *AnalyticsRepository)Dashboard(ctx context.Context,assignedTo string,from
 			FROM tasks t
 			LEFT JOIN task_cycles c ON c.task_id=t.id AND c.is_current=TRUE
 			WHERE t.archived_at IS NULL
+			AND t.type = 'standard'
 			AND ($1::uuid IS NULL OR EXISTS (
 				SELECT 1 FROM task_assignees selected WHERE selected.task_id=t.id AND selected.user_id=$1
 			))
