@@ -55,7 +55,7 @@ function TrendChart({ data }: { data: Dashboard['trend'] }) {
     </div>
     {data.length === 0 ? <div className="chart-empty">Нет событий за выбранный период</div> : <div className="line-chart-scroll">
       <svg className="line-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="График создания и завершения задач">
-        {ticks.map(tick => <g key={tick}><line x1={left} x2={width-right} y1={y(tick)} y2={y(tick)} className="chart-grid-line"/><text x={left-10} y={y(tick)+4} textAnchor="end" className="chart-axis-label">{tick}</text></g>)}
+        {ticks.map((tick, index) => <g key={index}><line x1={left} x2={width-right} y1={y(tick)} y2={y(tick)} className="chart-grid-line"/><text x={left-10} y={y(tick)+4} textAnchor="end" className="chart-axis-label">{tick}</text></g>)}
         <polyline points={line('created')} className="chart-line-created"/>
         <polyline points={line('completed')} className="chart-line-completed"/>
         {data.map((point, index) => <g key={point.date}>
