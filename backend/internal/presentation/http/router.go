@@ -3,6 +3,7 @@ package http
 import (
 	"net/http"
 	"fmt"
+	"log"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -25,7 +26,10 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
 		gin.LoggerWithFormatter(func(param gin.LogFormatterParams) string {
 			return fmt.Sprintf("Запрос: метод=%s путь=%s статус=%d длительность=%s IP=%s\n", param.Method, param.Path, param.StatusCode, param.Latency, param.ClientIP)
 		}),
-		gin.Recovery(),
+		gin.CustomRecovery(func(c *gin.Context, recovered any) {
+			log.Printf("Необработанная ошибка при обработке запроса: %v", recovered)
+			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "Внутренняя ошибка сервера."})
+		}),
 	)
 
 	router.GET("/health/live", func(c *gin.Context) {
