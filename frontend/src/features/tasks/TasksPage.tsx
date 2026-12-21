@@ -94,7 +94,7 @@ export function TasksPage(p: {
   const [view, setView] = useState<'board' | 'list' | 'grid'>(() => { const saved=localStorage.getItem('defitracker.tasks.view'); return saved==='list'||saved==='grid'?saved:'board' })
   const queryClient=useQueryClient()
   const [draggedTask,setDraggedTask]=useState<string|null>(null)
-  const moveTask=useMutation({mutationFn:({id,status}:{id:string;status:TaskStatus})=>api.transition(id,status),onSuccess:()=>queryClient.invalidateQueries({queryKey:['tasks']}),onError:()=>setMoveError('Не удалось изменить статус. Проверьте права и допустимость перехода.')})
+  const moveTask=useMutation({mutationFn:({id,status,reason}:{id:string;status:TaskStatus;reason?:string})=>api.transition(id,status,reason??''),onSuccess:()=>queryClient.invalidateQueries({queryKey:['tasks']}),onError:()=>setMoveError('Не удалось изменить статус. Проверьте права и допустимость перехода.')})
   const [moveError,setMoveError]=useState('')
   const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
   const users = directory.data?.items ?? []
@@ -181,7 +181,7 @@ export function TasksPage(p: {
           const items = visibleTasks.filter(task => task.status === status)
           return <section className={'kanban-column'+(draggedTask?' drop-ready':'')} key={status}
             onDragOver={event=>{event.preventDefault();event.dataTransfer.dropEffect='move'}}
-            onDrop={event=>{event.preventDefault();const id=event.dataTransfer.getData('text/plain')||draggedTask;const task=visibleTasks.find(item=>item.id===id);setDraggedTask(null);if(task&&task.status!==status&&ALLOWED_TRANSITIONS[task.status].includes(status)){setMoveError('');moveTask.mutate({id,status})}else if(task&&task.status!==status){setMoveError('Для этой задачи такой переход статуса недоступен.')}}}>
+            onDrop={event=>{event.preventDefault();const id=event.dataTransfer.getData('text/plain')||draggedTask;const task=visibleTasks.find(item=>item.id===id);setDraggedTask(null);if(task&&task.status!==status&&ALLOWED_TRANSITIONS[task.status].includes(status)){const needsReason=status==='not_relevant'||task.status==='successful';const reason=needsReason?window.prompt('Укажите причину перехода статуса:'):'';if(needsReason&&!reason?.trim())return;setMoveError('');moveTask.mutate({id,status,reason:reason??''})}else if(task&&task.status!==status){setMoveError('Для этой задачи такой переход статуса недоступен.')}}}>
             <header><i className={'status-dot status-' + status} /><h2>{STATUS_LABELS[status]}</h2><span className="kanban-count">{items.length}</span></header>
             <div className="kanban-cards">{items.length === 0 ? <div className="column-empty">Перетащите задачу сюда</div> : items.map(task => <TaskCard key={task.id} task={task} onClick={() => p.onOpen(task)} onDragStart={id=>{setDraggedTask(id)}} />)}</div>
           </section>
@@ -255,7 +255,7 @@ export function TaskCard({ task, onClick, onDragStart }: { task: Task; onClick: 
       setMenuOpen(false)
     }
   }
-  return <div ref={menuRef} className="task-card-shell" draggable={Boolean(onDragStart)} onDragStart={event=>{if(onDragStart){event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',task.id);onDragStart(task.id)}}} onContextMenu={event => { event.preventDefault(); setMenuOpen(true) }}>
+  return <div ref={menuRef} className="task-card-shell" draggable={Boolean(onDragStart)} onDragStart={event=>{if(onDragStart){event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',task.id);onDragStart(task.id)}}} onDragEnd={()=>onDragStart?.('')} onContextMenu={event => { event.preventDefault(); setMenuOpen(true) }}>
     <button type="button" className="task-card" onClick={onClick}>
       <div className="task-card-top"><span className="task-id">#{task.id.slice(0, 8).toUpperCase()}</span><span className={'priority ' + priorityClass[task.priority]}><i />{PRIORITY_LABELS[task.priority]}</span></div>
       <strong>{task.title}</strong>
