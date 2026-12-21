@@ -64,7 +64,7 @@ func main() {
 	defer cancel()
 	pool, err := postgres.NewPool(startupCtx, cfg)
 	if err != nil {
-		log.Fatalf("database connection error: %v", err)
+		log.Fatalf("Не удалось подключиться к базе данных: %v", err)
 	}
 	defer pool.Close()
 
