@@ -307,6 +307,10 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
   const [formError, setFormError] = useState('')
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null)
   const [editingCommentText, setEditingCommentText] = useState('')
+  const [archiveConfirm,setArchiveConfirm]=useState(false)
+  const [archiveReady,setArchiveReady]=useState(false)
+
+  useEffect(()=>{if(!archiveConfirm){setArchiveReady(false);return}const timer=window.setTimeout(()=>setArchiveReady(true),3000);return()=>window.clearTimeout(timer)},[archiveConfirm])
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
@@ -364,6 +368,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
     },
   })
   const archive = useMutation({ mutationFn: () => api.archive(currentTask.id, true), onSuccess: () => { onChanged(); onClose() } })
+  const priorityUpdate=useMutation({mutationFn:(priority:Priority)=>api.updateTask(currentTask.id,{priority}),onSuccess:updated=>{setCurrentTask(updated);onChanged()}})
 
   function beginEditing() {
     setDraftTitle(currentTask.title); setDraftDescription(currentTask.description); setDraftPriority(currentTask.priority)
@@ -406,7 +411,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
           </section> : <>
             <div className="task-properties">
               <label>Статус<select disabled={!canTransition || nextStatuses.length === 0} value={currentTask.status} onChange={event => chooseStatus(event.target.value)}><option value={currentTask.status}>{STATUS_LABELS[currentTask.status]}</option>{nextStatuses.map(status => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}</select></label>
-              <label>Приоритет<span className={'priority ' + priorityClass[currentTask.priority]}><i />{PRIORITY_LABELS[currentTask.priority]}</span></label>
+              <label>Приоритет{canEdit?<select value={currentTask.priority} onChange={event=>priorityUpdate.mutate(event.target.value as Priority)}>{Object.entries(PRIORITY_LABELS).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>:<span className={'priority ' + priorityClass[currentTask.priority]}><i />{PRIORITY_LABELS[currentTask.priority]}</span>}{priorityUpdate.error&&<small className="form-error">Не удалось изменить приоритет.</small>}</label>
               <label>Плановое начало<span>{displayDate(currentTask.planned_start_date)}</span></label>
               <label>Фактическое начало<span>{currentTask.working_started_date ? displayDate(currentTask.working_started_date) : 'Не начаты'}</span></label>
               <label>Срок выполнения<span className={isOverdue(currentTask) ? 'due overdue' : 'due'}>{displayDate(currentTask.planned_due_date)}</span></label>
@@ -445,7 +450,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
               </div></article>
             })}
           </section>
-          <div className="dialog-footer task-dialog-footer">{canEdit ? <button type="button" className="button danger-ghost" disabled={archive.isPending} onClick={() => archive.mutate()}>Архивировать</button> : <span />}<button type="button" className="button secondary" onClick={onClose}>Закрыть</button></div>
+          <div className="dialog-footer task-dialog-footer">{canEdit ? (archiveConfirm?<div className="archive-confirm-inline"><span>Архивировать задачу?</span><button type="button" className="button secondary" onClick={()=>setArchiveConfirm(false)}>Отмена</button><button type="button" className="button danger-ghost" disabled={!archiveReady||archive.isPending} onClick={()=>archive.mutate()}>{archiveReady?'Подтвердить':'Подтвердите через 3 с'}</button></div>:<button type="button" className="button danger-ghost" disabled={archive.isPending} onClick={()=>setArchiveConfirm(true)}>Архивировать</button>) : <span />}<button type="button" className="button secondary" onClick={onClose}>Закрыть</button></div>
         </div>
         <aside className="dialog-history"><div className="section-heading"><h3>История изменений</h3></div>
           {history.isLoading ? <p className="muted">Загружаем историю…</p> : history.error ? <p className="form-error">Не удалось загрузить историю.</p> : history.data?.items.length ? history.data.items.map(item => (
