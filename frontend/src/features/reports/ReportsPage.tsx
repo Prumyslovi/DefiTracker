@@ -8,6 +8,13 @@ import { PageHeading } from '../../shared/ui/PageHeading'
 import { dateDaysAgo, toLocalDate } from '../../shared/lib/date'
 
 const REPORT_COLORS: Record<string, string> = { planned:'#8290A3', in_progress:'#4C9BE8', reassessment:'#E4A84F', testing:'#A78BFA', successful:'#35B58A', not_relevant:'#697386', low:'#8290A3', normal:'#4C9BE8', high:'#E4A84F', critical:'#E46D78' }
+function formatDuration(seconds: number): string {
+  const days=Math.floor(seconds/86400),hours=Math.floor((seconds%86400)/3600),minutes=Math.floor((seconds%3600)/60)
+  if(days>0)return `${days} дн. ${hours} ч.`
+  if(hours>0)return `${hours} ч. ${minutes} мин.`
+  return `${minutes} мин.`
+}
+
 const EVENT_LABELS: Record<string, string> = { created:'Создание', updated:'Изменение', status_changed:'Смена статуса', archived:'Архивация', unarchived:'Восстановление', comment_added:'Комментарий', comment_edited:'Изменение комментария' }
 
 function ReportVisualSummary({ tasks, history }: { tasks?: Task[]; history?: HistoryReportItem[] }) {
@@ -62,7 +69,7 @@ export function ReportsPage(){
  {submitted&&submittedKind&&<section className="panel report-results"><div className="panel-heading"><div><h2>Результат отчёта</h2><p className="muted">{loading?'Загрузка…':submittedKind==='tasks'?'Найдено задач: '+generatedTasks.length:'Событий: '+generatedHistory.length}</p></div><span className="muted">Экспорт пока не включён</span></div>
  {error&&<p className="form-error">{error.message}</p>}
  {submittedKind==='tasks'&&tasksReport.data&&<><ReportVisualSummary tasks={generatedTasks}/><div className="table-scroll"><table><thead><tr><th>Задача</th><th>Статус</th><th>Приоритет</th><th>Создана</th><th>Начало работ</th><th>Дедлайн</th></tr></thead><tbody>{generatedTasks.map(t=><tr key={t.id}><td><b>{t.title}</b><span className="table-sub">{t.id.slice(0,8)}</span></td><td>{STATUS_LABELS[t.status]}</td><td><span className={'priority '+priorityClass[t.priority]}><i/>{PRIORITY_LABELS[t.priority]}</span></td><td>{new Date(t.created_at).toLocaleDateString('ru-RU')}</td><td>{t.working_started_date??'—'}</td><td>{t.planned_due_date?.slice(0,10)??'—'}</td></tr>)}</tbody></table>{generatedTasks.length===0&&<div className="empty-state">По заданным параметрам задач нет</div>}</div></>}
- {submittedKind==='history'&&historyReport.data&&<><ReportVisualSummary history={generatedHistory}/><div className="table-scroll"><table><thead><tr><th>Дата</th><th>Задача</th><th>Кто</th><th>Событие</th><th>Изменения / причина</th></tr></thead><tbody>{generatedHistory.map(h=><tr key={h.id}><td>{new Date(h.created_at).toLocaleString('ru-RU')}</td><td><b>{h.task_title}</b><span className="table-sub">{h.task_id.slice(0,8)}</span></td><td>{h.actor_first_name} {h.actor_last_name}</td><td>{h.event_type.replaceAll('_',' ')}</td><td><span>{h.old_value||''}{h.old_value&&h.new_value?' → ':''}{h.new_value||''}</span>{h.reason&&<span className="table-sub">{h.reason}</span>}</td></tr>)}</tbody></table>{generatedHistory.length===0&&<div className="empty-state">Событий не найдено</div>}</div></>}
+ {submittedKind==='history'&&historyReport.data&&<><ReportVisualSummary history={generatedHistory}/><div className="table-scroll"><table><thead><tr><th>Дата</th><th>Задача</th><th>Кто</th><th>Событие</th><th>Статус / длительность</th><th>Изменения / причина</th></tr></thead><tbody>{generatedHistory.map(h=><tr key={h.id}><td>{new Date(h.created_at).toLocaleString('ru-RU')}</td><td><b>{h.task_title}</b><span className="table-sub">{h.task_id.slice(0,8)}</span></td><td>{h.actor_first_name} {h.actor_last_name}</td><td>{h.event_type.replaceAll('_',' ')}</td><td>{h.status?STATUS_LABELS[h.status as keyof typeof STATUS_LABELS]??h.status:'—'}{h.duration_seconds!==undefined&&<span className="table-sub">{formatDuration(h.duration_seconds)}</span>}</td><td><span>{h.old_value||''}{h.old_value&&h.new_value?' → ':''}{h.new_value||''}</span>{h.reason&&<span className="table-sub">{h.reason}</span>}</td></tr>)}</tbody></table>{generatedHistory.length===0&&<div className="empty-state">Событий не найдено</div>}</div></>}
  </section>}
  </div>
 }
