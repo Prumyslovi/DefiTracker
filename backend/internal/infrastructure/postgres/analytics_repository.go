@@ -14,7 +14,7 @@ import (
 type AnalyticsRepository struct{pool *pgxpool.Pool}
 func NewAnalyticsRepository(pool *pgxpool.Pool)*AnalyticsRepository{return &AnalyticsRepository{pool:pool}}
 
-func(r *AnalyticsRepository)Dashboard(ctx context.Context,_ string,_ bool,assignedTo string,from,to time.Time)(*analyticsapp.Dashboard,error){
+func(r *AnalyticsRepository)Dashboard(ctx context.Context,actorID string,isAdmin bool,assignedTo string,from,to time.Time)(*analyticsapp.Dashboard,error){
 	// Даты в фильтре трактуются как московские календарные дни, а не как UTC.
 	const query=`
 		WITH visible_tasks AS (
@@ -23,28 +23,31 @@ func(r *AnalyticsRepository)Dashboard(ctx context.Context,_ string,_ bool,assign
 			FROM tasks t
 			LEFT JOIN task_cycles c ON c.task_id=t.id AND c.is_current=TRUE
 			WHERE t.archived_at IS NULL
-			AND ($1::uuid IS NULL OR EXISTS (
-				SELECT 1 FROM task_assignees a WHERE a.task_id=t.id AND a.user_id=$1
+			AND ($2::boolean OR t.created_by=$1 OR EXISTS (
+				SELECT 1 FROM task_assignees own WHERE own.task_id=t.id AND own.user_id=$1
+			))
+			AND ($3::uuid IS NULL OR EXISTS (
+				SELECT 1 FROM task_assignees selected WHERE selected.task_id=t.id AND selected.user_id=$3
 			))
 		)
 		SELECT
 			COUNT(*) FILTER (WHERE status NOT IN ('successful','not_relevant')),
 			COUNT(*) FILTER (WHERE status NOT IN ('successful','not_relevant')
 				AND planned_due_date<(NOW() AT TIME ZONE 'Europe/Moscow')::date),
-			COUNT(*) FILTER (WHERE created_at >= ($2::date::timestamp AT TIME ZONE 'Europe/Moscow') AND created_at < (($3::date + 1)::timestamp AT TIME ZONE 'Europe/Moscow')),
+			COUNT(*) FILTER (WHERE created_at >= ($4::date::timestamp AT TIME ZONE 'Europe/Moscow') AND created_at < (($5::date + 1)::timestamp AT TIME ZONE 'Europe/Moscow')),
 			COALESCE((
 				SELECT COUNT(DISTINCT h.task_id)
 				FROM task_status_history h
 				JOIN visible_tasks v ON v.id=h.task_id
 				WHERE h.new_status='successful'
-					AND h.created_at >= ($2::date::timestamp AT TIME ZONE 'Europe/Moscow') AND h.created_at < (($3::date + 1)::timestamp AT TIME ZONE 'Europe/Moscow')
+					AND h.created_at >= ($4::date::timestamp AT TIME ZONE 'Europe/Moscow') AND h.created_at < (($5::date + 1)::timestamp AT TIME ZONE 'Europe/Moscow')
 			),0),
 			COALESCE((
 				SELECT AVG(EXTRACT(EPOCH FROM (c.completed_at-c.started_at))/3600.0)
 				FROM task_cycles c
 				JOIN visible_tasks v ON v.id=c.task_id
 				WHERE c.started_at IS NOT NULL AND c.completed_at IS NOT NULL
-					AND c.completed_at >= ($2::date::timestamp AT TIME ZONE 'Europe/Moscow') AND c.completed_at < (($3::date + 1)::timestamp AT TIME ZONE 'Europe/Moscow')
+					AND c.completed_at >= ($4::date::timestamp AT TIME ZONE 'Europe/Moscow') AND c.completed_at < (($5::date + 1)::timestamp AT TIME ZONE 'Europe/Moscow')
 			),0),
 			COALESCE((
 				SELECT jsonb_object_agg(x.status,x.amount)
@@ -60,18 +63,18 @@ func(r *AnalyticsRepository)Dashboard(ctx context.Context,_ string,_ bool,assign
 					'created', COALESCE(c.created,0),
 					'completed', COALESCE(x.completed,0)
 				) ORDER BY d.day)
-				FROM generate_series($2::date,$3::date,INTERVAL '1 day') AS d(day)
+				FROM generate_series($4::date,$5::date,INTERVAL '1 day') AS d(day)
 				LEFT JOIN (
 					SELECT (created_at AT TIME ZONE 'Europe/Moscow')::date AS day,COUNT(*) AS created
 					FROM visible_tasks
-					WHERE (created_at AT TIME ZONE 'Europe/Moscow')::date BETWEEN $2::date AND $3::date
+					WHERE (created_at AT TIME ZONE 'Europe/Moscow')::date BETWEEN $4::date AND $5::date
 					GROUP BY 1
 				) c ON c.day=d.day::date
 				LEFT JOIN (
 					SELECT (h.created_at AT TIME ZONE 'Europe/Moscow')::date AS day,COUNT(DISTINCT h.task_id) AS completed
 					FROM task_status_history h JOIN visible_tasks v ON v.id=h.task_id
 					WHERE h.new_status='successful'
-						AND (h.created_at AT TIME ZONE 'Europe/Moscow')::date BETWEEN $2::date AND $3::date
+						AND (h.created_at AT TIME ZONE 'Europe/Moscow')::date BETWEEN $4::date AND $5::date
 					GROUP BY 1
 				) x ON x.day=d.day::date
 			),'[]'::jsonb),
@@ -88,13 +91,13 @@ func(r *AnalyticsRepository)Dashboard(ctx context.Context,_ string,_ bool,assign
 							AND v.planned_due_date<(NOW() AT TIME ZONE 'Europe/Moscow')::date) AS overdue_tasks
 					FROM task_assignees a JOIN visible_tasks v ON v.id=a.task_id GROUP BY a.user_id
 				) x ON x.user_id=u.id
-				WHERE u.is_active=TRUE AND ($1::uuid IS NULL OR u.id=$1)
+				WHERE u.is_active=TRUE AND ($2::boolean OR u.id=$1) AND ($3::uuid IS NULL OR u.id=$3)
 			),'[]'::jsonb)
 		FROM visible_tasks
 	`
 	result:=&analyticsapp.Dashboard{From:from,To:to,ByStatus:map[string]int64{},ByPriority:map[string]int64{},Trend:[]analyticsapp.TrendPoint{},EmployeeLoad:[]analyticsapp.EmployeeLoad{}}
 	var statuses,priorities,trend,employeeLoad []byte
-	err:=r.pool.QueryRow(ctx,query,nullableUUID(assignedTo),from.Format("2006-01-02"),to.Format("2006-01-02")).Scan(
+	err:=r.pool.QueryRow(ctx,query,actorID,isAdmin,nullableUUID(assignedTo),from.Format("2006-01-02"),to.Format("2006-01-02")).Scan(
 		&result.OpenTasks,&result.OverdueTasks,&result.CreatedInPeriod,&result.CompletedInPeriod,
 		&result.AverageCycleHours,&statuses,&priorities,&trend,&employeeLoad,
 	)
