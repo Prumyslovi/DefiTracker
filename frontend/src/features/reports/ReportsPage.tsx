@@ -5,7 +5,7 @@ import { api, fetchAllHistoryReport, fetchAllTasks } from '../../api'
 import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type Task, type HistoryReportItem } from '../../types'
 import { priorityClass } from '../tasks/TasksPage'
 import { PageHeading } from '../../shared/ui/PageHeading'
-import { dateDaysAgo, toLocalDate } from '../../shared/lib/date'
+import { toLocalDate } from '../../shared/lib/date'
 
 const REPORT_COLORS: Record<string, string> = { undefined:'#697386', planned:'#8290A3', in_progress:'#4C9BE8', reassessment:'#E4A84F', testing:'#A78BFA', successful:'#35B58A', not_relevant:'#697386', low:'#8290A3', normal:'#4C9BE8', high:'#E4A84F', critical:'#E46D78' }
 function formatDuration(seconds: number): string {
@@ -67,7 +67,7 @@ export function ReportsPage(){
  const error=submittedKind==='tasks'?tasksReport.error:historyReport.error
  return <div className="page-stack"><PageHeading title="Отчёты" subtitle="Готовые выборки по задачам и системным событиям"/>
  <div className="template-grid">{[['Все задачи за период','Список задач, созданных за выбранный период'],['Просроченные задачи','Активные задачи с истёкшим сроком'],['Работа сотрудников','Задачи, назначенные выбранному сотруднику'],['История изменений','Кто, когда и какие поля изменил']].map(([t,d])=><button type="button" className="template-card" key={t} onClick={()=>{const history=t.startsWith('История');setKind(history?'history':'tasks');setStatus('');setAssigned('');setOverdueOnly(t.startsWith('Просроченные'));setFrom('');setTo('');setSubmitted(null);setSubmittedKind(null);setShowParameters(true)}}><span className="template-icon"><Activity size={18}/></span><b>{t}</b><small>{d}</small></button>)}</div>
- {showParameters&&<form className="panel report-builder" onSubmit={generate}><div className="panel-heading"><div><h2>Параметры отчёта</h2><p className="muted">Уточните период и при необходимости выберите сотрудника или статус.</p></div></div>
+ {showParameters&&<form className="panel report-builder" onSubmit={generate}><div className="panel-heading"><div><h2>Параметры отчёта</h2><p className="muted">Укажите даты и при необходимости выберите сотрудника или статус.</p></div></div>
  <div className="builder-grid">
  <label>Статус<select disabled={kind==='history'} value={status} onChange={e=>setStatus(e.target.value)}><option value="">Любой статус</option>{STATUSES.map(s=><option key={s} value={s}>{STATUS_LABELS[s]}</option>)}</select></label>
  <label>{kind==='history'?'Сотрудник':'Исполнитель'}<select value={assigned} onChange={e=>setAssigned(e.target.value)}><option value="">Все сотрудники</option>{directory.data?.items.map(u=><option key={u.id} value={u.id}>{u.first_name} {u.last_name}</option>)}</select></label>
