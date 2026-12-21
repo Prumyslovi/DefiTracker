@@ -187,12 +187,12 @@ func TestAnalyticsAndDeadlineNotificationsPostgres(t *testing.T) {
 	if err := notificationRepo.MarkRead(ctx, creator, page.Items[0].ID); err != nil { t.Fatalf("mark notification read: %v", err) }
 
 	analyticsRepo := NewAnalyticsRepository(appPool)
-	dashboard, err := analyticsRepo.Dashboard(ctx, creator, false, "", today, today)
+	dashboard, err := analyticsRepo.Dashboard(ctx, "", today, today)
 	if err != nil { t.Fatalf("load analytics dashboard: %v", err) }
 	if dashboard.CreatedInPeriod < 2 || dashboard.CompletedInPeriod < 2 || dashboard.OverdueTasks < 1 {
 		t.Fatalf("analytics counters are incorrect: %+v", dashboard)
 	}
-	teamView, err := analyticsRepo.Dashboard(ctx, outsideUser, false, "", today, today)
+	teamView, err := analyticsRepo.Dashboard(ctx, "", today, today)
 	if err != nil { t.Fatalf("load team analytics: %v", err) }
 	if teamView.OpenTasks < 1 || teamView.CreatedInPeriod < 2 || teamView.CompletedInPeriod < 2 {
 		t.Fatalf("team member must see analytics for all active team tasks and repeated cycles: %+v", teamView)
