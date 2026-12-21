@@ -24,9 +24,6 @@ func(r *AnalyticsRepository)Dashboard(ctx context.Context,actorID string,isAdmin
 			FROM tasks t
 			LEFT JOIN task_cycles c ON c.task_id=t.id AND c.is_current=TRUE
 			WHERE t.archived_at IS NULL
-			AND ($2::boolean OR t.created_by=$1 OR EXISTS (
-				SELECT 1 FROM task_assignees own WHERE own.task_id=t.id AND own.user_id=$1
-			))
 			AND ($3::uuid IS NULL OR EXISTS (
 				SELECT 1 FROM task_assignees selected WHERE selected.task_id=t.id AND selected.user_id=$3
 			))
@@ -92,7 +89,7 @@ func(r *AnalyticsRepository)Dashboard(ctx context.Context,actorID string,isAdmin
 							AND v.planned_due_date<(NOW() AT TIME ZONE 'Europe/Moscow')::date) AS overdue_tasks
 					FROM task_assignees a JOIN visible_tasks v ON v.id=a.task_id GROUP BY a.user_id
 				) x ON x.user_id=u.id
-				WHERE u.is_active=TRUE AND ($2::boolean OR u.id=$1) AND ($3::uuid IS NULL OR u.id=$3)
+				WHERE u.is_active=TRUE AND ($3::uuid IS NULL OR u.id=$3)
 			),'[]'::jsonb)
 		FROM visible_tasks
 	`
