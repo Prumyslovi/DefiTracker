@@ -1,23 +1,127 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Activity, AlertTriangle, CheckCircle2, Clock3, ListTodo, TrendingUp } from 'lucide-react'
 import { api } from '../../api'
-import { PRIORITY_LABELS, STATUS_LABELS, type Priority, type TaskStatus } from '../../types'
+import { PRIORITY_LABELS, STATUS_LABELS, type Dashboard, type Priority, type TaskStatus } from '../../types'
 import { PageHeading } from '../../shared/ui/PageHeading'
+import { dateDaysAgo, toLocalDate } from '../../shared/lib/date'
 
-export function AnalyticsPage(){
- const [range,setRange]=useState(30);const [employee,setEmployee]=useState('')
- const directory=useQuery({queryKey:['directory'],queryFn:api.directory})
- const to=new Date();const from=new Date();from.setDate(from.getDate()-range+1)
- const q=useQuery({queryKey:['dashboard',range,employee],queryFn:()=>api.dashboard(from.toISOString().slice(0,10),to.toISOString().slice(0,10),employee)})
- const d=q.data
- const trendMax=Math.max(1,...(d?.trend??[]).flatMap(p=>[p.created,p.completed]))
- const loadMax=Math.max(1,...(d?.employee_load??[]).map(x=>x.open_tasks))
- return <div className="page-stack"><PageHeading title="Аналитика" subtitle="Состояние команды и динамика за период"/><div className="heading-controls"><select aria-label="Сотрудник" value={employee} onChange={e=>setEmployee(e.target.value)}><option value="">Вся команда</option>{directory.data?.items.map(u=><option key={u.id} value={u.id}>{u.first_name} {u.last_name}</option>)}</select><select aria-label="Период" value={range} onChange={e=>setRange(Number(e.target.value))}><option value={7}>7 дней</option><option value={30}>30 дней</option><option value={90}>90 дней</option><option value={365}>Год</option></select></div>
- {q.isLoading?<div className="empty-state">Загружаем аналитику…</div>:q.error?<div className="empty-state error-state">Не удалось загрузить аналитику</div>:d&&<>
- <div className="kpi-grid">{[['Открытые задачи',d.open_tasks],['Завершено за период',d.completed_in_period],['Просрочено',d.overdue_tasks],['Создано за период',d.created_in_period]].map(([l,v])=><div className="kpi-card" key={String(l)}><small>{l}</small><strong>{v}</strong></div>)}</div>
- <section className="panel"><div className="panel-heading"><h2>Динамика задач</h2><div className="chart-legend"><span><i className="legend-created"/>Создано</span><span><i className="legend-completed"/>Завершено</span></div></div><div className="trend-scroll"><div className="trend-chart">{d.trend.map(p=><div className="trend-day" key={p.date} title={p.date+': создано '+p.created+', завершено '+p.completed}><div className="trend-bars"><i className="created-bar" style={{height:(p.created/trendMax*100)+'%'}}/><i className="completed-bar" style={{height:(p.completed/trendMax*100)+'%'}}/></div><small>{p.date.slice(8)}</small></div>)}</div></div></section>
- <div className="analytics-grid"><section className="panel"><h2>Распределение по статусам</h2>{Object.entries(d.by_status).map(([s,n])=><div className="metric-bar" key={s}><div><span>{STATUS_LABELS[s as TaskStatus]??s}</span><b>{n}</b></div><i style={{width:(n/Math.max(1,...Object.values(d.by_status))*100)+'%'}}/></div>)}</section><section className="panel"><h2>Приоритеты</h2>{Object.entries(d.by_priority).map(([s,n])=><div className="metric-bar" key={s}><div><span>{PRIORITY_LABELS[s as Priority]??s}</span><b>{n}</b></div><i style={{width:(n/Math.max(1,...Object.values(d.by_priority))*100)+'%'}}/></div>)}</section></div>
- <section className="panel"><h2>Нагрузка сотрудников</h2><div className="load-list">{d.employee_load.map(u=><div className="load-row" key={u.user_id}><span>{u.first_name} {u.last_name}</span><div className="load-track"><i style={{width:(u.open_tasks/loadMax*100)+'%'}}/></div><b>{u.open_tasks}</b><small>{u.overdue_tasks} просрочено</small></div>)}</div></section>
- <p className="muted">Средняя длительность завершённого цикла: {d.average_cycle_hours.toFixed(1)} ч. Показатели нагрузки отражают текущие назначенные задачи; созданные и завершённые — выбранный период.</p>
- </>}</div>
+const STATUS_COLORS: Record<TaskStatus, string> = {
+  planned: '#8290A3', in_progress: '#4C9BE8', reassessment: '#E4A84F',
+  testing: '#A78BFA', successful: '#35B58A', not_relevant: '#697386',
+}
+const PRIORITY_COLORS: Record<Priority, string> = {
+  low: '#8290A3', normal: '#4C9BE8', high: '#E4A84F', critical: '#E46D78',
+}
+
+function Distribution({ title, values, labels, colors }: {
+  title: string
+  values: Record<string, number>
+  labels: Record<string, string>
+  colors: Record<string, string>
+}) {
+  const entries = Object.entries(values).filter(([, value]) => value > 0)
+  const total = entries.reduce((sum, [, value]) => sum + value, 0)
+  let offset = 0
+  const gradient = entries.map(([key, value]) => {
+    const start = offset
+    offset += total ? value / total * 100 : 0
+    return `${colors[key] ?? '#8290A3'} ${start}% ${offset}%`
+  }).join(', ')
+  return <section className="panel analytics-distribution">
+    <div className="panel-heading"><h2>{title}</h2><span>{total} задач</span></div>
+    {total === 0 ? <div className="chart-empty">Нет данных для распределения</div> : <div className="distribution-content">
+      <div className="donut-chart" style={{ background: `conic-gradient(${gradient})` }} role="img" aria-label={`${title}: ${total} задач`}>
+        <div className="donut-hole"><strong>{total}</strong><small>всего</small></div>
+      </div>
+      <div className="distribution-legend">{entries.map(([key, value]) => <div key={key}>
+        <i style={{ background: colors[key] ?? '#8290A3' }}/><span>{labels[key] ?? key}</span><b>{value}</b><small>{Math.round(value / total * 100)}%</small>
+      </div>)}</div>
+    </div>}
+  </section>
+}
+
+function TrendChart({ data }: { data: Dashboard['trend'] }) {
+  const width = 920, height = 250, left = 42, right = 16, top = 18, bottom = 38
+  const max = Math.max(1, ...data.flatMap(point => [point.created, point.completed]))
+  const x = (index: number) => left + (data.length <= 1 ? 0 : index / (data.length - 1)) * (width - left - right)
+  const y = (value: number) => top + (1 - value / max) * (height - top - bottom)
+  const line = (key: 'created' | 'completed') => data.map((point, index) => `${x(index)},${y(point[key])}`).join(' ')
+  const ticks = Array.from({ length: 5 }, (_, index) => Math.round(max * (4 - index) / 4))
+  const labels = data.filter((_, index) => index === 0 || index === data.length - 1 || index % Math.max(1, Math.ceil(data.length / 6)) === 0)
+  return <section className="panel analytics-trend">
+    <div className="panel-heading"><div><h2>Динамика работы</h2><p className="muted">Количество созданных и завершённых циклов по дням</p></div>
+      <div className="chart-legend"><span><i className="legend-created"/>Создано</span><span><i className="legend-completed"/>Завершено</span></div>
+    </div>
+    {data.length === 0 ? <div className="chart-empty">Нет событий за выбранный период</div> : <div className="line-chart-scroll">
+      <svg className="line-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="График создания и завершения задач">
+        {ticks.map((tick, index) => <g key={tick}><line x1={left} x2={width-right} y1={y(tick)} y2={y(tick)} className="chart-grid-line"/><text x={left-10} y={y(tick)+4} textAnchor="end" className="chart-axis-label">{tick}</text></g>)}
+        <polyline points={line('created')} className="chart-line-created"/>
+        <polyline points={line('completed')} className="chart-line-completed"/>
+        {data.map((point, index) => <g key={point.date}>
+          <circle cx={x(index)} cy={y(point.created)} r="3" className="chart-point-created"><title>{point.date}: создано {point.created}</title></circle>
+          <circle cx={x(index)} cy={y(point.completed)} r="3" className="chart-point-completed"><title>{point.date}: завершено {point.completed}</title></circle>
+        </g>)}
+        {labels.map(point => { const index = data.indexOf(point); return <text key={point.date} x={x(index)} y={height-10} textAnchor="middle" className="chart-axis-label">{point.date.slice(5).replace('-', '.')}</text> })}
+      </svg>
+    </div>}
+  </section>
+}
+
+function MetricCard({ label, value, detail, icon: Icon, tone }: {
+  label: string; value: number; detail: string; icon: typeof Activity; tone: string
+}) {
+  return <article className={`analytics-kpi ${tone}`}>
+    <div className="analytics-kpi-top"><span>{label}</span><i><Icon size={18}/></i></div>
+    <strong>{value.toLocaleString('ru-RU')}</strong><small>{detail}</small>
+  </article>
+}
+
+export function AnalyticsPage() {
+  const [range, setRange] = useState(30)
+  const [employee, setEmployee] = useState('')
+  const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
+  const period = useMemo(() => {
+    const end = toLocalDate(new Date())
+    return { from: dateDaysAgo(end, range), to: end }
+  }, [range])
+  const query = useQuery({
+    queryKey: ['dashboard', period.from, period.to, employee],
+    queryFn: () => api.dashboard(period.from, period.to, employee),
+  })
+  const data = query.data
+  const selectedEmployee = directory.data?.items.find(user => user.id === employee)
+  const maxLoad = Math.max(1, ...(data?.employee_load ?? []).map(user => user.open_tasks))
+  return <div className="page-stack analytics-page">
+    <PageHeading title="Аналитика" subtitle="Показатели команды, динамика и распределение нагрузки"/>
+    <div className="analytics-toolbar">
+      <label><span>Состав команды</span><select value={employee} onChange={event => setEmployee(event.target.value)}>
+        <option value="">Вся команда</option>{directory.data?.items.map(user => <option key={user.id} value={user.id}>{user.first_name} {user.last_name}</option>)}
+      </select></label>
+      <label><span>Отчётный период</span><select value={range} onChange={event => setRange(Number(event.target.value))}>
+        <option value={7}>Последние 7 дней</option><option value={30}>Последние 30 дней</option><option value={90}>Последние 90 дней</option><option value={365}>Последний год</option>
+      </select></label>
+      <div className="analytics-period"><small>Период с учётом московского календаря</small><b>{period.from} — {period.to}</b></div>
+    </div>
+    {query.isLoading ? <div className="empty-state">Загружаем аналитику…</div> : query.error ? <div className="empty-state error-state">Не удалось загрузить аналитику. Проверьте соединение и повторите попытку.</div> : data && <>
+      <div className="analytics-kpi-grid">
+        <MetricCard label="Открытые задачи" value={data.open_tasks} detail="Текущее состояние" icon={ListTodo} tone="tone-blue"/>
+        <MetricCard label="Завершено" value={data.completed_in_period} detail="За выбранный период" icon={CheckCircle2} tone="tone-green"/>
+        <MetricCard label="Просрочено" value={data.overdue_tasks} detail="Среди открытых задач" icon={AlertTriangle} tone="tone-red"/>
+        <MetricCard label="Создано" value={data.created_in_period} detail="За выбранный период" icon={TrendingUp} tone="tone-violet"/>
+      </div>
+      <TrendChart data={data.trend}/>
+      <div className="analytics-grid">
+        <Distribution title="Задачи по статусам" values={data.by_status} labels={STATUS_LABELS} colors={STATUS_COLORS}/>
+        <Distribution title="Задачи по приоритетам" values={data.by_priority} labels={PRIORITY_LABELS} colors={PRIORITY_COLORS}/>
+      </div>
+      <section className="panel analytics-load">
+        <div className="panel-heading"><div><h2>Распределение нагрузки</h2><p className="muted">Текущие активные задачи по исполнителям</p></div><span>{data.employee_load.length} сотрудников</span></div>
+        {data.employee_load.length === 0 ? <div className="chart-empty">Нет сотрудников для отображения</div> : <div className="load-list">{data.employee_load.map(user => <div className="load-row" key={user.user_id}>
+          <span>{user.first_name} {user.last_name}</span><div className="load-track"><i style={{ width: `${user.open_tasks / maxLoad * 100}%` }}/></div><b>{user.open_tasks}</b><small>{user.overdue_tasks} просрочено</small>
+        </div>)}</div>}
+      </section>
+      <section className="analytics-footnote"><Clock3 size={16}/><p>Средняя длительность завершённого цикла: <b>{data.average_cycle_hours.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} ч.</b> Нагрузка и просрочки показывают текущее состояние. Созданные и завершённые циклы относятся к выбранному периоду{selectedEmployee ? ` сотрудника ${selectedEmployee.first_name} ${selectedEmployee.last_name}` : ' команды'}.</p></section>
+    </>}
+  </div>
 }
