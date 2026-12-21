@@ -13,7 +13,8 @@ import { SettingsPage } from './features/settings/SettingsPage'
 import { RecurringPage } from './features/recurring/RecurringPage'
 import type { Task, User } from './types'
 import { Login } from './features/auth/LoginPage'
-import { TasksPage, TaskDialog, CreateTask } from './features/tasks/TasksPage'\nimport { DocumentationPage } from './features/docs/DocumentationPage'
+import { TasksPage, TaskDialog, CreateTask } from './features/tasks/TasksPage'
+import { DocumentationPage } from './features/docs/DocumentationPage'
 
 
 function App(){
