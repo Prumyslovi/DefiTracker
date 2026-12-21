@@ -39,6 +39,17 @@ async function refreshSession(): Promise<boolean> {
   })()
   return refreshPromise
 }
+const ERROR_TRANSLATIONS: Record<string, string> = {
+  'invalid request': 'Проверьте правильность заполнения полей.',
+  'invalid input': 'Переданы некорректные данные.',
+  'task not found': 'Задача не найдена.',
+  'forbidden': 'Недостаточно прав для выполнения операции.',
+  'invalid status transition': 'Такой переход между статусами недопустим.',
+  'reason is required': 'Укажите причину изменения статуса.',
+  'task operation failed': 'Не удалось выполнить операцию с задачей.',
+  'too many login attempts': 'Слишком много попыток входа. Попробуйте позже.',
+  'authentication temporarily unavailable': 'Служба авторизации временно недоступна.',
+}
 async function request<T>(path:string, init:RequestInit = {}, retry=true):Promise<T> {
   const headers = new Headers(init.headers)
   if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type','application/json')
@@ -49,7 +60,8 @@ async function request<T>(path:string, init:RequestInit = {}, retry=true):Promis
   }
   if (!response.ok) {
     const body = await response.json().catch(()=>({}))
-    const error = new Error(body.error ?? `HTTP ${response.status}`) as Error & {status:number}
+    const message = typeof body.error === 'string' ? (ERROR_TRANSLATIONS[body.error] ?? 'Не удалось выполнить запрос. Проверьте данные и повторите попытку.') : 'Не удалось выполнить запрос. Проверьте подключение и повторите попытку.'
+    const error = new Error(message) as Error & {status:number}
     error.status=response.status; throw error
   }
   if (response.status===204) return undefined as T
