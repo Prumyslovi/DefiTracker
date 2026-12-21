@@ -24,12 +24,36 @@ func(s *Service)Create(ctx context.Context,actorID,role string,in CreateInput)(*
 	in.Title=strings.TrimSpace(in.Title)
 	if in.Title==""||len([]rune(in.Title))>255||len(in.Description)>50000||
 		in.IntervalValue<1||in.IntervalValue>365||!validUnit(in.IntervalUnit)||
-		in.NextDueDate.IsZero()||len(in.AssigneeIDs)>100{return nil,ErrInvalidInput}
+		in.NextDueDate.IsZero()||in.ReminderDaysBefore<0||in.ReminderDaysBefore>30||len(in.AssigneeIDs)>100{return nil,ErrInvalidInput}
 	if role!="admin"||strings.TrimSpace(in.ResponsibleID)==""{in.ResponsibleID=actorID}
 	if !domain.ValidUUID(in.ResponsibleID) { return nil, ErrInvalidInput }
 	in.AssigneeIDs=unique(in.AssigneeIDs)
 	for _, id := range in.AssigneeIDs { if !domain.ValidUUID(id) { return nil, ErrInvalidInput } }
 	return s.repo.Create(ctx,actorID,in)
+}
+
+func(s *Service)Update(ctx context.Context,actorID,role,id string,in CreateInput)(*Series,error){
+	if !domain.ValidUUID(id){return nil,ErrInvalidInput}
+	if role!="admin" { in.ResponsibleID=actorID }
+	if err:=validateInput(&in);err!=nil{return nil,err}
+	return s.repo.Update(ctx,actorID,role=="admin",id,in)
+}
+
+func(s *Service)ListComments(ctx context.Context,actorID,role,seriesID string,limit int)([]Comment,error){
+	if !domain.ValidUUID(seriesID){return nil,ErrInvalidInput};if limit==0{limit=50};if limit<1||limit>100{return nil,ErrInvalidInput}
+	return s.repo.ListComments(ctx,actorID,role=="admin",seriesID,limit)
+}
+func(s *Service)AddComment(ctx context.Context,actorID,role,seriesID,content string)(*Comment,error){
+	if !domain.ValidUUID(seriesID){return nil,ErrInvalidInput};content=strings.TrimSpace(content);if content==""||len([]rune(content))>10000{return nil,ErrInvalidInput}
+	return s.repo.AddComment(ctx,actorID,role=="admin",seriesID,content)
+}
+
+func validateInput(in *CreateInput)error{
+	in.Title=strings.TrimSpace(in.Title)
+	if in.Title==""||len([]rune(in.Title))>255||len(in.Description)>50000||in.IntervalValue<1||in.IntervalValue>365||!validUnit(in.IntervalUnit)||in.NextDueDate.IsZero()||in.ReminderDaysBefore<0||in.ReminderDaysBefore>30||len(in.AssigneeIDs)>100{return ErrInvalidInput}
+	if strings.TrimSpace(in.ResponsibleID)==""||!domain.ValidUUID(in.ResponsibleID){return ErrInvalidInput}
+	in.AssigneeIDs=unique(in.AssigneeIDs);for _,id:=range in.AssigneeIDs{if !domain.ValidUUID(id){return ErrInvalidInput}}
+	return nil
 }
 
 func(s *Service)List(ctx context.Context,actorID,role string,limit int)([]Series,error){
