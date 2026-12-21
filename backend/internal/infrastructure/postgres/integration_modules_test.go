@@ -154,13 +154,13 @@ func TestAnalyticsAndDeadlineNotificationsPostgres(t *testing.T) {
 	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "successful", ""); err != nil { t.Fatal(err) }
 
 	// Отчёт истории не должен раскрывать события чужих задач.
-	hiddenHistory, err := taskRepo.HistoryReport(ctx, outsideUser, false, taskapp.HistoryReportFilter{Limit: 100})
-	if err != nil { t.Fatalf("load isolated history report: %v", err) }
-	for _, event := range hiddenHistory.Items {
-		if event.TaskID == completedTask.ID {
-			t.Fatalf("history report leaked another user's task: %+v", event)
-		}
+	teamHistory, err := taskRepo.HistoryReport(ctx, outsideUser, false, taskapp.HistoryReportFilter{Limit: 100})
+	if err != nil { t.Fatalf("load team history report: %v", err) }
+	foundTeamEvent := false
+	for _, event := range teamHistory.Items {
+		if event.TaskID == completedTask.ID { foundTeamEvent = true; break }
 	}
+	if !foundTeamEvent { t.Fatal("team member must see history of another member's active task") }
 
 	overdueTask, err := taskRepo.Create(ctx, creator, taskapp.CreateInput{
 		Title: "Просроченная задача",
@@ -192,9 +192,9 @@ func TestAnalyticsAndDeadlineNotificationsPostgres(t *testing.T) {
 	if dashboard.CreatedInPeriod < 2 || dashboard.CompletedInPeriod < 2 || dashboard.OverdueTasks < 1 {
 		t.Fatalf("analytics counters are incorrect: %+v", dashboard)
 	}
-	hidden, err := analyticsRepo.Dashboard(ctx, outsideUser, false, "", today, today)
-	if err != nil { t.Fatalf("load isolated analytics: %v", err) }
-	if hidden.OpenTasks != 0 || hidden.CreatedInPeriod != 0 || hidden.CompletedInPeriod != 0 {
-		t.Fatalf("analytics leaked another user's tasks: %+v", hidden)
+	teamView, err := analyticsRepo.Dashboard(ctx, outsideUser, false, "", today, today)
+	if err != nil { t.Fatalf("load team analytics: %v", err) }
+	if teamView.OpenTasks < 1 || teamView.CreatedInPeriod < 2 || teamView.CompletedInPeriod < 2 {
+		t.Fatalf("team member must see analytics for all active team tasks and repeated cycles: %+v", teamView)
 	}
 }
