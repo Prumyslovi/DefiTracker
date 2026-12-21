@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarClock, MoreHorizontal, Pause, Play, Plus, RotateCcw, StopCircle, X, AlertTriangle } from 'lucide-react'
+import { CalendarClock, MoreHorizontal, Plus, RotateCcw, X, AlertTriangle } from 'lucide-react'
 import { api } from '../../api'
 import type { User } from '../../types'
 import { PageHeading } from '../../shared/ui/PageHeading'
