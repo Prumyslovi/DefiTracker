@@ -28,6 +28,7 @@ function App(){
  const queryClient=useQueryClient(); const navigate=useNavigate()
  useEffect(()=>{document.documentElement.dataset.theme=theme;localStorage.setItem('defitracker.theme',theme)},[theme])
  useEffect(()=>{localStorage.setItem('defitracker.shortcuts.enabled',String(shortcutsEnabled))},[shortcutsEnabled])
+ // Глобальные сочетания работают только после включения в настройках и вне полей ввода.
  useEffect(()=>{
   if(!user||!shortcutsEnabled)return
   const onGlobalShortcut=(event:KeyboardEvent)=>{
