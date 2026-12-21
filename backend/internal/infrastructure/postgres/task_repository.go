@@ -488,6 +488,10 @@ func (r *TaskRepository) HistoryReport(ctx context.Context, actor string, admin 
   JOIN tasks t ON t.id=e.task_id
   LEFT JOIN users u ON u.id=e.actor_id
   WHERE ($1::uuid IS NOT NULL AND $2::boolean IS NOT NULL)
+   -- Обычный сотрудник получает события только по задачам, которые ему доступны.
+   AND ($2::boolean OR t.created_by=$1 OR EXISTS (
+    SELECT 1 FROM task_assignees a WHERE a.task_id=t.id AND a.user_id=$1
+   ))
    AND ($3::date IS NULL OR e.created_at >= ($3::date::timestamp AT TIME ZONE 'Europe/Moscow'))
    AND ($4::date IS NULL OR e.created_at < (($4::date + 1)::timestamp AT TIME ZONE 'Europe/Moscow'))
    AND ($5::uuid IS NULL OR e.actor_id=$5)
