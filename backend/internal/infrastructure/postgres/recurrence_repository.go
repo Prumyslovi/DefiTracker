@@ -22,7 +22,7 @@ func NewRecurrenceRepository(pool *pgxpool.Pool) *RecurrenceRepository {
 const seriesSelect = `
 	SELECT s.id::text, s.title, s.description, s.responsible_id::text,
 		s.interval_value, s.interval_unit, s.next_due_date, s.status::text,
-		s.created_by::text, s.created_at, s.updated_at,
+		s.created_by::text, s.created_at, s.updated_at, s.reminder_days_before,
 		ARRAY(SELECT a.user_id::text FROM regular_series_assignees a
 			WHERE a.series_id = s.id ORDER BY a.user_id)
 	FROM regular_series s
@@ -35,7 +35,7 @@ func scanSeries(row seriesScanner) (*recapp.Series, error) {
 	err := row.Scan(
 		&s.ID, &s.Title, &s.Description, &s.ResponsibleID,
 		&s.IntervalValue, &s.IntervalUnit, &s.NextDueDate, &s.Status,
-		&s.CreatedBy, &s.CreatedAt, &s.UpdatedAt, &s.AssigneeIDs,
+		&s.CreatedBy, &s.CreatedAt, &s.UpdatedAt, &s.ReminderDaysBefore, &s.AssigneeIDs,
 	)
 	if err != nil { return nil, err }
 	return s, nil
@@ -49,12 +49,12 @@ func (r *RecurrenceRepository) Create(ctx context.Context, actor string, in reca
 	s := &recapp.Series{}
 	err = tx.QueryRow(ctx, `
 		INSERT INTO regular_series
-			(title, description, responsible_id, interval_value, interval_unit, next_due_date, created_by)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+			(title, description, responsible_id, interval_value, interval_unit, next_due_date, created_by, reminder_days_before)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		RETURNING id::text, title, description, responsible_id::text, interval_value,
 			interval_unit, next_due_date, status::text, created_by::text, created_at, updated_at
 	`, in.Title, in.Description, in.ResponsibleID, in.IntervalValue,
-		in.IntervalUnit, in.NextDueDate, actor).Scan(
+		in.IntervalUnit, in.NextDueDate, actor, in.ReminderDaysBefore).Scan(
 		&s.ID, &s.Title, &s.Description, &s.ResponsibleID, &s.IntervalValue,
 		&s.IntervalUnit, &s.NextDueDate, &s.Status, &s.CreatedBy, &s.CreatedAt, &s.UpdatedAt,
 	)
@@ -437,6 +437,88 @@ func saveSeriesVersion(ctx context.Context, tx pgx.Tx, s *recapp.Series, actor s
 		return fmt.Errorf("save recurring series version: %w", err)
 	}
 	return nil
+}
+
+
+
+// Update changes the series definition atomically and preserves an immutable version/event record.
+func (r *RecurrenceRepository) Update(ctx context.Context, actor string, admin bool, id string, in recapp.CreateInput) (*recapp.Series, error) {
+ tx, err := r.pool.Begin(ctx)
+ if err != nil { return nil, fmt.Errorf("begin recurring series update: %w", err) }
+ defer tx.Rollback(ctx)
+
+ s, err := scanSeries(tx.QueryRow(ctx, seriesSelect+`
+  WHERE s.id = $1 AND ($3::boolean OR s.created_by = $2 OR s.responsible_id = $2)
+  FOR UPDATE OF s
+ `, id, actor, admin))
+ if errors.Is(err, pgx.ErrNoRows) { return nil, recapp.ErrNotFound }
+ if err != nil { return nil, fmt.Errorf("lock recurring series for update: %w", err) }
+ if s.Status == "stopped" { return nil, recapp.ErrInvalidInput }
+
+ old := *s
+ _, err = tx.Exec(ctx, `
+  UPDATE regular_series SET title=$2, description=$3, responsible_id=$4,
+   interval_value=$5, interval_unit=$6, next_due_date=$7,
+   reminder_days_before=$8, updated_at=NOW()
+  WHERE id=$1
+ `, id, in.Title, in.Description, in.ResponsibleID, in.IntervalValue,
+  in.IntervalUnit, in.NextDueDate, in.ReminderDaysBefore)
+ if err != nil { return nil, fmt.Errorf("update recurring series fields: %w", err) }
+
+ ids := uniqueIDs(append([]string{in.ResponsibleID}, in.AssigneeIDs...))
+ var activeCount int
+ if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM users WHERE id=ANY($1::uuid[]) AND is_active=TRUE`, ids).Scan(&activeCount); err != nil {
+  return nil, fmt.Errorf("validate recurring series assignees: %w", err)
+ }
+ if activeCount != len(ids) { return nil, recapp.ErrInvalidInput }
+ if _, err := tx.Exec(ctx, `DELETE FROM regular_series_assignees WHERE series_id=$1`, id); err != nil {
+  return nil, fmt.Errorf("replace recurring series assignees: %w", err)
+ }
+ if _, err := tx.Exec(ctx, `
+  INSERT INTO regular_series_assignees(series_id,user_id)
+  SELECT $1,u.id FROM users u WHERE u.id=ANY($2::uuid[]) AND u.is_active=TRUE
+ `, id, ids); err != nil { return nil, fmt.Errorf("save recurring series assignees: %w", err) }
+
+ s.Title=in.Title; s.Description=in.Description; s.ResponsibleID=in.ResponsibleID
+ s.IntervalValue=in.IntervalValue; s.IntervalUnit=in.IntervalUnit; s.NextDueDate=in.NextDueDate
+ s.ReminderDaysBefore=in.ReminderDaysBefore; s.AssigneeIDs=ids
+ if err := writeSeriesEvent(ctx, tx, id, actor, "series_updated", &old, s); err != nil { return nil, err }
+ if err := saveSeriesVersion(ctx, tx, s, actor); err != nil { return nil, err }
+ if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit recurring series update: %w", err) }
+ return s, nil
+}
+
+func (r *RecurrenceRepository) ListComments(ctx context.Context, actor string, admin bool, seriesID string, limit int) ([]recapp.Comment, error) {
+ rows, err := r.pool.Query(ctx, `
+  SELECT c.id::text,c.series_id::text,c.author_id::text,c.content,c.created_at,c.updated_at
+  FROM regular_series_comments c JOIN regular_series s ON s.id=c.series_id
+  WHERE c.series_id=$1 AND ($3::boolean OR s.created_by=$2 OR s.responsible_id=$2 OR
+   EXISTS(SELECT 1 FROM regular_series_assignees a WHERE a.series_id=s.id AND a.user_id=$2))
+  ORDER BY c.created_at DESC,c.id DESC LIMIT $4
+ `, seriesID, actor, admin, limit)
+ if err != nil { return nil, fmt.Errorf("list recurring series comments: %w", err) }
+ defer rows.Close()
+ items:=make([]recapp.Comment,0)
+ for rows.Next(){var c recapp.Comment;if err:=rows.Scan(&c.ID,&c.SeriesID,&c.AuthorID,&c.Content,&c.CreatedAt,&c.UpdatedAt);err!=nil{return nil,fmt.Errorf("scan recurring series comment: %w",err)};items=append(items,c)}
+ if err:=rows.Err();err!=nil{return nil,fmt.Errorf("iterate recurring series comments: %w",err)}
+ var allowed bool
+ if err:=r.pool.QueryRow(ctx,`SELECT EXISTS(SELECT 1 FROM regular_series s WHERE s.id=$1 AND ($3::boolean OR s.created_by=$2 OR s.responsible_id=$2 OR EXISTS(SELECT 1 FROM regular_series_assignees a WHERE a.series_id=s.id AND a.user_id=$2)))`,seriesID,actor,admin).Scan(&allowed);err!=nil{return nil,fmt.Errorf("check recurring series access: %w",err)}
+ if !allowed{return nil,recapp.ErrNotFound}
+ return items,nil
+}
+
+func (r *RecurrenceRepository) AddComment(ctx context.Context, actor string, admin bool, seriesID, content string) (*recapp.Comment,error) {
+ var c recapp.Comment
+ err:=r.pool.QueryRow(ctx,`
+  INSERT INTO regular_series_comments(series_id,author_id,content)
+  SELECT s.id,$2,$3 FROM regular_series s
+  WHERE s.id=$1 AND ($4::boolean OR s.created_by=$2 OR s.responsible_id=$2 OR
+   EXISTS(SELECT 1 FROM regular_series_assignees a WHERE a.series_id=s.id AND a.user_id=$2))
+  RETURNING id::text,series_id::text,author_id::text,content,created_at,updated_at
+ `,seriesID,actor,content,admin).Scan(&c.ID,&c.SeriesID,&c.AuthorID,&c.Content,&c.CreatedAt,&c.UpdatedAt)
+ if errors.Is(err,pgx.ErrNoRows){return nil,recapp.ErrNotFound}
+ if err!=nil{return nil,fmt.Errorf("add recurring series comment: %w",err)}
+ return &c,nil
 }
 
 var _ recapp.Repository = (*RecurrenceRepository)(nil)
