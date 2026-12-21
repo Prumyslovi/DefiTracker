@@ -7,7 +7,7 @@ import { priorityClass } from '../tasks/TasksPage'
 import { PageHeading } from '../../shared/ui/PageHeading'
 import { dateDaysAgo, toLocalDate } from '../../shared/lib/date'
 
-const REPORT_COLORS: Record<string, string> = { planned:'#8290A3', in_progress:'#4C9BE8', reassessment:'#E4A84F', testing:'#A78BFA', successful:'#35B58A', not_relevant:'#697386', low:'#8290A3', normal:'#4C9BE8', high:'#E4A84F', critical:'#E46D78' }
+const REPORT_COLORS: Record<string, string> = { undefined:'#697386', planned:'#8290A3', in_progress:'#4C9BE8', reassessment:'#E4A84F', testing:'#A78BFA', successful:'#35B58A', not_relevant:'#697386', low:'#8290A3', normal:'#4C9BE8', high:'#E4A84F', critical:'#E46D78' }
 function formatDuration(seconds: number): string {
   const days=Math.floor(seconds/86400),hours=Math.floor((seconds%86400)/3600),minutes=Math.floor((seconds%3600)/60)
   if(days>0)return `${days} дн. ${hours} ч.`
