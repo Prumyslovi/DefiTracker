@@ -159,6 +159,22 @@ docker compose logs --tail=300 backend postgres
 
 Не публикуйте логи без проверки: в них могут встречаться адреса электронной почты, идентификаторы пользователей и другие рабочие данные. Секреты и токены в логах приложения не должны присутствовать.
 
+## Миграция БД для приоритета «Не определено»
+
+Для существующей базы данных (если Docker volume уже создан) один раз примените миграцию перед обновлением backend:
+
+~~~powershell
+Get-Content .\database\migrations\003_task_priority_unspecified.sql | docker compose exec -T postgres psql -U defitracker_admin -d defitracker
+~~~
+
+Проверить наличие значения:
+
+~~~powershell
+docker compose exec postgres psql -U defitracker_admin -d defitracker -c "SELECT enumlabel FROM pg_enum WHERE enumtypid = 'task_priority'::regtype ORDER BY enumsortorder;"
+~~~
+
+Для новой базы значение уже входит в database/init/001_schema.sql; отдельная команда не нужна.
+
 ## Работа с ветками
 
 Обновить локальную ветку разработки:
