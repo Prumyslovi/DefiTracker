@@ -187,3 +187,31 @@
 .task-list-table td:nth-child(6),.task-list-table td:nth-child(7){white-space:nowrap}
 @media(max-width:900px){.task-extra-meta{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.task-extra-meta{grid-template-columns:1fr 1fr;gap:12px}}
+
+
+/* Документация */
+.documentation-page{max-width:1120px}
+.documentation-intro{display:flex;align-items:flex-start;gap:14px;padding:18px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--border));border-radius:12px;background:color-mix(in srgb,var(--accent) 7%,var(--surface))}
+.documentation-intro>svg{flex:none;color:var(--accent)}
+.documentation-intro b{font-size:13px}
+.documentation-intro p{margin:6px 0 0;color:var(--text-muted);font-size:12px;line-height:1.6}
+.documentation-sections{display:grid;gap:18px}
+.documentation-section{padding:18px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.documentation-section h2{display:flex;align-items:center;gap:9px;margin:0 0 12px;font:700 15px Manrope,sans-serif}
+.documentation-section h2 svg{color:var(--accent)}
+.documentation-items{display:grid}
+.documentation-item{border-top:1px solid var(--border)}
+.documentation-item summary{position:relative;display:flex;align-items:center;min-height:44px;padding:11px 28px 11px 0;cursor:pointer;list-style:none;font-size:12px;font-weight:650}
+.documentation-item summary::-webkit-details-marker{display:none}
+.documentation-item summary:after{content:'+';position:absolute;right:4px;color:var(--accent);font-size:18px;font-weight:400}
+.documentation-item[open] summary:after{content:'−'}
+.documentation-item p{max-width:850px;margin:0;padding:0 20px 14px 0;color:var(--text-muted);font-size:12px;line-height:1.7}
+.documentation-footnote{margin:0;color:var(--text-muted);font-size:11px;line-height:1.6}
+.task-shortcut-hint{margin-top:-12px;color:var(--text-muted);font-size:10px}
+kbd{display:inline-block;min-width:19px;margin:0 2px;padding:2px 5px;border:1px solid var(--border);border-radius:4px;background:var(--surface-2);color:var(--text);font:600 10px inherit;text-align:center}
+@media(max-width:640px){
+ .documentation-section{padding:14px}
+ .documentation-intro{padding:14px}
+ .documentation-item summary{min-height:48px}
+ .task-shortcut-hint{margin-top:-14px}
+}
