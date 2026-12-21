@@ -17,11 +17,12 @@ const icons: Record<GlobalSearchResult['type'], typeof Search> = {
   person: UserRound, notification: Bell, history: Activity,
 }
 
-export function GlobalSearch({ onClose, onOpenTask, onOpenRecurring, onOpenPerson }: {
+export function GlobalSearch({ onClose, onOpenTask, onOpenRecurring, onOpenPerson, onOpenNotifications }: {
   onClose: () => void
   onOpenTask: (id: string) => void
   onOpenRecurring: (query: string) => void
   onOpenPerson: (id: string) => void
+  onOpenNotifications: () => void
 }) {
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
@@ -47,6 +48,7 @@ export function GlobalSearch({ onClose, onOpenTask, onOpenRecurring, onOpenPerso
     if (item.task_id) { onOpenTask(item.task_id); return }
     if (item.type === 'recurring') { onOpenRecurring(item.title); return }
     if (item.type === 'person') { onOpenPerson(item.id); return }
+    if (item.type === 'notification') { onOpenNotifications(); return }
   }
 
   return <div className="modal-backdrop global-search-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
