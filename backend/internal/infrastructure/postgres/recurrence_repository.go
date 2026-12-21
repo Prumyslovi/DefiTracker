@@ -59,6 +59,7 @@ func (r *RecurrenceRepository) Create(ctx context.Context, actor string, in reca
 		&s.IntervalUnit, &s.NextDueDate, &s.Status, &s.CreatedBy, &s.CreatedAt, &s.UpdatedAt,
 	)
 	if err != nil { return nil, fmt.Errorf("insert recurring series: %w", err) }
+	s.ReminderDaysBefore = in.ReminderDaysBefore
 
 	ids := uniqueIDs(append([]string{in.ResponsibleID}, in.AssigneeIDs...))
 	_, err = tx.Exec(ctx, `
