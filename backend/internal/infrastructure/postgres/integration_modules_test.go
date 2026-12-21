@@ -202,4 +202,9 @@ func TestAnalyticsAndDeadlineNotificationsPostgres(t *testing.T) {
 	if teamView.OpenTasks < 1 || teamView.CreatedInPeriod < 2 || teamView.CompletedInPeriod < 2 {
 		t.Fatalf("team member must see analytics for all active team tasks and repeated cycles: %+v", teamView)
 	}
+	selectedView, err := analyticsRepo.Dashboard(ctx, creator, today, today)
+	if err != nil { t.Fatalf("load analytics for selected employee: %v", err) }
+	if selectedView.CreatedInPeriod != 1 || selectedView.CompletedInPeriod < 2 {
+		t.Fatalf("employee filter must include only tasks assigned to that employee: %+v", selectedView)
+	}
 }
