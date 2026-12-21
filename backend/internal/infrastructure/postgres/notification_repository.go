@@ -96,14 +96,17 @@ func(r *NotificationRepository)GenerateDeadlineReminders(ctx context.Context)(in
 	tag,err:=tx.Exec(ctx,`
 		WITH due_tasks AS (
 			SELECT t.id,t.title,t.created_by,c.planned_due_date,
-				CASE WHEN c.planned_due_date=((NOW() AT TIME ZONE 'Europe/Moscow')::date + 1) THEN 'deadline_approaching'::notification_type
+				CASE WHEN c.planned_due_date=((NOW() AT TIME ZONE 'Europe/Moscow')::date + COALESCE(s.reminder_days_before,1)) THEN 'deadline_approaching'::notification_type
 					ELSE 'deadline_overdue'::notification_type END AS reminder_type
 			FROM tasks t
 			JOIN task_cycles c ON c.task_id=t.id AND c.is_current=TRUE
+			LEFT JOIN regular_occurrences o ON o.task_id=t.id
+			LEFT JOIN regular_series s ON s.id=o.series_id
 			WHERE t.archived_at IS NULL
 				AND t.status IN ('planned','in_progress','reassessment','testing')
 				AND c.planned_due_date IS NOT NULL
-				AND (c.planned_due_date=((NOW() AT TIME ZONE 'Europe/Moscow')::date + 1) OR c.planned_due_date<(NOW() AT TIME ZONE 'Europe/Moscow')::date)
+				AND (c.planned_due_date=((NOW() AT TIME ZONE 'Europe/Moscow')::date + COALESCE(s.reminder_days_before,1))
+					OR c.planned_due_date<(NOW() AT TIME ZONE 'Europe/Moscow')::date)
 		), recipients AS (
 			SELECT d.id AS task_id,d.title,d.planned_due_date,d.reminder_type,d.created_by AS user_id
 			FROM due_tasks d
