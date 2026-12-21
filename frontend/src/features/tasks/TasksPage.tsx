@@ -215,6 +215,7 @@ export function TasksPage(p: {
 export function TaskCard({ task, onClick }: { task: Task; onClick: () => void }) {
   const overdue = isOverdue(task)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [copied, setCopied] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!menuOpen) return
@@ -225,7 +226,27 @@ export function TaskCard({ task, onClick }: { task: Task; onClick: () => void })
     return () => { document.removeEventListener('mousedown', closeOnOutsideClick); document.removeEventListener('keydown', closeOnEscape) }
   }, [menuOpen])
   const copyId = async () => {
-    try { await navigator.clipboard.writeText(task.id); setMenuOpen(false) } catch { setMenuOpen(false) }
+    try {
+      // На обычном HTTP в локальной сети Clipboard API может быть недоступен — используем резервный способ.
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(task.id)
+      } else {
+        const temporaryInput = document.createElement('textarea')
+        temporaryInput.value = task.id
+        temporaryInput.setAttribute('readonly', '')
+        temporaryInput.style.position = 'fixed'
+        temporaryInput.style.opacity = '0'
+        document.body.appendChild(temporaryInput)
+        temporaryInput.select()
+        const copiedSuccessfully = document.execCommand('copy')
+        temporaryInput.remove()
+        if (!copiedSuccessfully) throw new Error('Не удалось скопировать номер задачи')
+      }
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1400)
+    } catch {
+      setMenuOpen(false)
+    }
   }
   return <div ref={menuRef} className="task-card-shell" onContextMenu={event => { event.preventDefault(); setMenuOpen(true) }}>
     <button type="button" className="task-card" onClick={onClick}>
@@ -240,7 +261,7 @@ export function TaskCard({ task, onClick }: { task: Task; onClick: () => void })
     <button type="button" className="task-card-menu-trigger" aria-label="Действия с задачей" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}><MoreHorizontal size={16}/></button>
     {menuOpen && <div className="task-context-menu" role="menu">
       <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onClick() }}>Открыть карточку</button>
-      <button type="button" role="menuitem" onClick={copyId}>Копировать номер</button><div className="task-context-shortcuts">Если включены:<br/>T — создать задачу<br/>Ctrl + K — глобальный поиск<br/>E — редактировать при наличии прав</div>
+      <button type="button" role="menuitem" onClick={copyId}>{copied?'Номер скопирован':'Копировать номер'}</button><div className="task-context-shortcuts">Если включены:<br/>T — создать задачу<br/>Ctrl + K — глобальный поиск<br/>E — редактировать при наличии прав</div>
     </div>}
   </div>
 }
