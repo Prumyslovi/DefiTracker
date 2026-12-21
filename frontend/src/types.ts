@@ -61,3 +61,12 @@ export interface HistoryReportItem {
  old_value?:string; new_value?:string; reason?:string; actor_id:string
  actor_first_name:string; actor_last_name:string; created_at:string
 }
+
+export interface GlobalSearchResult {
+  id: string
+  type: 'task'|'comment'|'recurring'|'person'|'notification'|'history'
+  title: string
+  subtitle: string
+  task_id?: string
+  updated_at: string
+}
