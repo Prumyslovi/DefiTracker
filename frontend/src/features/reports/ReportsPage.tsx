@@ -2,10 +2,26 @@ import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Activity } from 'lucide-react'
 import { api, fetchAllHistoryReport, fetchAllTasks } from '../../api'
-import { PRIORITY_LABELS, STATUSES, STATUS_LABELS } from '../../types'
+import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type Task, type HistoryReportItem } from '../../types'
 import { priorityClass } from '../tasks/TasksPage'
 import { PageHeading } from '../../shared/ui/PageHeading'
 import { dateDaysAgo, toLocalDate } from '../../shared/lib/date'
+
+const REPORT_COLORS: Record<string, string> = { planned:'#8290A3', in_progress:'#4C9BE8', reassessment:'#E4A84F', testing:'#A78BFA', successful:'#35B58A', not_relevant:'#697386', low:'#8290A3', normal:'#4C9BE8', high:'#E4A84F', critical:'#E46D78' }
+const EVENT_LABELS: Record<string, string> = { created:'Создание', updated:'Изменение', status_changed:'Смена статуса', archived:'Архивация', unarchived:'Восстановление', comment_added:'Комментарий', comment_edited:'Изменение комментария' }
+
+function ReportVisualSummary({ tasks, history }: { tasks?: Task[]; history?: HistoryReportItem[] }) {
+  const groups = tasks ? [
+    { title:'Распределение по статусам', items:Object.entries(tasks.reduce<Record<string,number>>((acc,t)=>{acc[t.status]=(acc[t.status]??0)+1;return acc},{})), labels:STATUS_LABELS },
+    { title:'Распределение по приоритетам', items:Object.entries(tasks.reduce<Record<string,number>>((acc,t)=>{acc[t.priority]=(acc[t.priority]??0)+1;return acc},{})), labels:PRIORITY_LABELS },
+  ] : []
+  if (tasks) return <div className="report-visual-grid">{groups.map(group=><section className="report-visual" key={group.title}><h3>{group.title}</h3>{group.items.length===0?<p className="muted">Нет данных</p>:group.items.sort((a,b)=>b[1]-a[1]).map(([key,value])=><div className="report-bar-row" key={key}><div><span>{group.labels[key as keyof typeof group.labels]??key}</span><b>{value}</b></div><i><span style={{width:`${value/Math.max(1,tasks.length)*100}%`,background:REPORT_COLORS[key]??'#8290A3'}}/></i></div>)}</section>)}</div>
+  if (history) {
+    const counts=Object.entries(history.reduce<Record<string,number>>((acc,event)=>{acc[event.event_type]=(acc[event.event_type]??0)+1;return acc},{})).sort((a,b)=>b[1]-a[1])
+    return <section className="report-visual"><h3>Состав событий</h3>{counts.length===0?<p className="muted">Нет событий</p>:counts.map(([key,value])=><div className="report-bar-row" key={key}><div><span>{EVENT_LABELS[key]??key}</span><b>{value}</b></div><i><span style={{width:`${value/Math.max(1,history.length)*100}%`}}/></i></div>)}</section>
+  }
+  return null
+}
 
 export function ReportsPage(){
  const [kind,setKind]=useState<'tasks'|'history'>('tasks')
@@ -45,8 +61,8 @@ export function ReportsPage(){
  <button className="button primary" disabled={Boolean(from&&to&&from>to)}>Сформировать отчёт</button></form>
  {submitted&&submittedKind&&<section className="panel report-results"><div className="panel-heading"><div><h2>Результат отчёта</h2><p className="muted">{loading?'Загрузка…':submittedKind==='tasks'?'Найдено задач: '+generatedTasks.length:'Событий: '+generatedHistory.length}</p></div><span className="muted">Экспорт пока не включён</span></div>
  {error&&<p className="form-error">{error.message}</p>}
- {submittedKind==='tasks'&&tasksReport.data&&<div className="table-scroll"><table><thead><tr><th>Задача</th><th>Статус</th><th>Приоритет</th><th>Создана</th><th>Начало работ</th><th>Дедлайн</th></tr></thead><tbody>{generatedTasks.map(t=><tr key={t.id}><td><b>{t.title}</b><span className="table-sub">{t.id.slice(0,8)}</span></td><td>{STATUS_LABELS[t.status]}</td><td><span className={'priority '+priorityClass[t.priority]}><i/>{PRIORITY_LABELS[t.priority]}</span></td><td>{new Date(t.created_at).toLocaleDateString('ru-RU')}</td><td>{t.working_started_date??'—'}</td><td>{t.planned_due_date?.slice(0,10)??'—'}</td></tr>)}</tbody></table>{generatedTasks.length===0&&<div className="empty-state">По заданным параметрам задач нет</div>}</div>}
- {submittedKind==='history'&&historyReport.data&&<div className="table-scroll"><table><thead><tr><th>Дата</th><th>Задача</th><th>Кто</th><th>Событие</th><th>Изменения / причина</th></tr></thead><tbody>{generatedHistory.map(h=><tr key={h.id}><td>{new Date(h.created_at).toLocaleString('ru-RU')}</td><td><b>{h.task_title}</b><span className="table-sub">{h.task_id.slice(0,8)}</span></td><td>{h.actor_first_name} {h.actor_last_name}</td><td>{h.event_type.replaceAll('_',' ')}</td><td><span>{h.old_value||''}{h.old_value&&h.new_value?' → ':''}{h.new_value||''}</span>{h.reason&&<span className="table-sub">{h.reason}</span>}</td></tr>)}</tbody></table>{generatedHistory.length===0&&<div className="empty-state">Событий не найдено</div>}</div>}
+ {submittedKind==='tasks'&&tasksReport.data&&<><ReportVisualSummary tasks={generatedTasks}/><div className="table-scroll"><table><thead><tr><th>Задача</th><th>Статус</th><th>Приоритет</th><th>Создана</th><th>Начало работ</th><th>Дедлайн</th></tr></thead><tbody>{generatedTasks.map(t=><tr key={t.id}><td><b>{t.title}</b><span className="table-sub">{t.id.slice(0,8)}</span></td><td>{STATUS_LABELS[t.status]}</td><td><span className={'priority '+priorityClass[t.priority]}><i/>{PRIORITY_LABELS[t.priority]}</span></td><td>{new Date(t.created_at).toLocaleDateString('ru-RU')}</td><td>{t.working_started_date??'—'}</td><td>{t.planned_due_date?.slice(0,10)??'—'}</td></tr>)}</tbody></table>{generatedTasks.length===0&&<div className="empty-state">По заданным параметрам задач нет</div>}</div></>}
+ {submittedKind==='history'&&historyReport.data&&<><ReportVisualSummary history={generatedHistory}/><div className="table-scroll"><table><thead><tr><th>Дата</th><th>Задача</th><th>Кто</th><th>Событие</th><th>Изменения / причина</th></tr></thead><tbody>{generatedHistory.map(h=><tr key={h.id}><td>{new Date(h.created_at).toLocaleString('ru-RU')}</td><td><b>{h.task_title}</b><span className="table-sub">{h.task_id.slice(0,8)}</span></td><td>{h.actor_first_name} {h.actor_last_name}</td><td>{h.event_type.replaceAll('_',' ')}</td><td><span>{h.old_value||''}{h.old_value&&h.new_value?' → ':''}{h.new_value||''}</span>{h.reason&&<span className="table-sub">{h.reason}</span>}</td></tr>)}</tbody></table>{generatedHistory.length===0&&<div className="empty-state">Событий не найдено</div>}</div></>}
  </section>}
  </div>
 }
