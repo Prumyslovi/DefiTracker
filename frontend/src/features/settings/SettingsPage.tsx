@@ -15,7 +15,7 @@ export function SettingsPage({theme,onThemeChange,shortcutsEnabled,onShortcutsCh
  shortcutsEnabled:boolean;onShortcutsChange:(enabled:boolean)=>void
 }) {
  const [fontSize,setFontSize]=useState(()=>Number(localStorage.getItem('defitracker.font-size')||'14'))
- const [headingSizes,setHeadingSizes]=useState(()=>{try{const saved=JSON.parse(localStorage.getItem('defitracker.heading-sizes')||'{}');return {page:Number(saved.page)||20,section:Number(saved.section)||18,card:Number(saved.card)||16}}catch{return {page:28,section:16,card:13}}})
+ const [headingSizes,setHeadingSizes]=useState(()=>{try{const saved=JSON.parse(localStorage.getItem('defitracker.heading-sizes')||'{}');return {page:Number(saved.page)||20,section:Number(saved.section)||18,card:Number(saved.card)||16}}catch{return {page:20,section:18,card:16}}})
  useEffect(()=>{document.documentElement.style.setProperty('--ui-font-scale',String(fontSize/14));localStorage.setItem('defitracker.font-size',String(fontSize))},[fontSize])
  useEffect(()=>{document.documentElement.style.setProperty('--heading-page-size',headingSizes.page+'px');document.documentElement.style.setProperty('--heading-section-size',headingSizes.section+'px');document.documentElement.style.setProperty('--heading-card-size',headingSizes.card+'px');localStorage.setItem('defitracker.heading-sizes',JSON.stringify(headingSizes))},[headingSizes])
  const updateHeadingSize=(key:'page'|'section'|'card',value:number)=>setHeadingSizes(current=>({...current,[key]:value}))
