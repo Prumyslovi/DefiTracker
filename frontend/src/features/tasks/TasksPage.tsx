@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarDays, CircleAlert, LayoutGrid, List, Pencil, Plus, Search, SlidersHorizontal, Users, X } from 'lucide-react'
 import { api } from '../../api'
-import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type Priority, type Task, type TaskStatus, type User } from '../../types'
+import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type HistoryItem, type Priority, type Task, type TaskStatus, type User } from '../../types'
 import { PageHeading } from '../../shared/ui/PageHeading'
 
 export const priorityClass: Record<Priority, string> = {
@@ -33,6 +33,44 @@ function displayDate(value?: string | null) {
   if (!value) return 'Без срока'
   const date = new Date(dateValue(value) + 'T00:00:00')
   return Number.isNaN(date.getTime()) ? dateValue(value) : date.toLocaleDateString('ru-RU')
+}
+
+function historyDetails(item: HistoryItem) {
+  if (item.type === 'comment_added') return 'Добавлен комментарий'
+  if (item.type === 'comment_edited') return 'Комментарий отредактирован'
+  const labels: Record<string, string> = {
+    title: 'Название', description: 'Описание', priority: 'Приоритет', status: 'Статус',
+    planned_start_date: 'Плановое начало', planned_due_date: 'Срок выполнения',
+    assignee_ids: 'Исполнители', archived: 'Состояние архива',
+  }
+  const format = (key: string, value: unknown): string => {
+    if (value === null || value === undefined || value === '') return 'Не задано'
+    if (key === 'status' && typeof value === 'string') return STATUS_LABELS[value as TaskStatus] ?? value
+    if (key === 'priority' && typeof value === 'string') return PRIORITY_LABELS[value as Priority] ?? value
+    if (key === 'planned_start_date' || key === 'planned_due_date') return typeof value === 'string' ? displayDate(value) : 'Не задано'
+    if (key === 'assignee_ids' && Array.isArray(value)) return value.length ? `Назначено: ${value.length}` : 'Не назначено'
+    if (key === 'archived' && typeof value === 'boolean') return value ? 'В архиве' : 'Активна'
+    if (key === 'description') return 'Описание изменено'
+    if (Array.isArray(value)) return `Элементов: ${value.length}`
+    return String(value)
+  }
+  const parse = (raw?: string) => {
+    if (!raw) return null
+    try { return JSON.parse(raw) as unknown } catch { return raw }
+  }
+  const oldValue = parse(item.old_value)
+  const newValue = parse(item.new_value)
+  if (oldValue && newValue && typeof oldValue === 'object' && typeof newValue === 'object' && !Array.isArray(oldValue) && !Array.isArray(newValue)) {
+    const before = oldValue as Record<string, unknown>
+    const after = newValue as Record<string, unknown>
+    const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])]
+    const changes = keys.filter(key => JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+      .filter(key => labels[key])
+      .map(key => `${labels[key]}: ${format(key, before[key])} → ${format(key, after[key])}`)
+    if (changes.length) return changes.join(' · ')
+  }
+  if (item.reason) return item.reason
+  return 'Данные задачи обновлены'
 }
 
 export function TasksPage(p: {
@@ -310,7 +348,7 @@ export function TaskDialog({ task, user, onClose, onChanged }: { task: Task; use
         </div>
         <aside className="dialog-history"><div className="section-heading"><h3>История изменений</h3></div>
           {history.isLoading ? <p className="muted">Загружаем историю…</p> : history.error ? <p className="form-error">Не удалось загрузить историю.</p> : history.data?.items.length ? history.data.items.map(item => (
-            <div className="history-item" key={item.id}><i /><div><b>{historyEventLabel(item.type)}</b><p>{item.old_value || '—'} → {item.new_value || '—'}{item.reason ? ' · ' + item.reason : ''}</p><time>{new Date(item.created_at).toLocaleString('ru-RU')}</time></div></div>
+            <div className="history-item" key={item.id}><i /><div><b>{historyEventLabel(item.type)}</b><p>{historyDetails(item)}{item.reason && item.type !== 'status_changed' ? ' · ' + item.reason : ''}</p><small>{item.actor_id ? (() => { const actor = usersById.get(item.actor_id); return actor ? actor.first_name + ' ' + actor.last_name : 'Участник команды' })() : 'Система'}</small><time>{new Date(item.created_at).toLocaleString('ru-RU')}</time></div></div>
           )) : <p className="muted">Изменений пока нет.</p>}
         </aside>
       </div>
