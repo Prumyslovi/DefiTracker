@@ -37,9 +37,9 @@ export function SettingsPage({theme,onThemeChange,shortcutsEnabled,onShortcutsCh
   </section>
   <section className="panel settings-panel">
    <div className="panel-heading"><div><h2><Type size={16}/> Размеры заголовков</h2><p className="muted">Настройте иерархию текста отдельно для основных заголовков, разделов и карточек.</p></div></div>
-   <label className="settings-font-size"><span><b>Заголовок страницы</b><small className="muted">20–30 пикселей</small></span><strong>{headingSizes.page}px</strong><input type="range" min={20} max={30} step={1} value={headingSizes.page} onChange={event=>updateHeadingSize('page',Number(event.target.value))}/></label>
-   <label className="settings-font-size"><span><b>Заголовок раздела</b><small className="muted">16–24 пикселя</small></span><strong>{headingSizes.section}px</strong><input type="range" min={16} max={24} step={1} value={headingSizes.section} onChange={event=>updateHeadingSize('section',Number(event.target.value))}/></label>
-   <label className="settings-font-size"><span><b>Заголовок карточки</b><small className="muted">14–20 пикселей</small></span><strong>{headingSizes.card}px</strong><input type="range" min={14} max={20} step={1} value={headingSizes.card} onChange={event=>updateHeadingSize('card',Number(event.target.value))}/></label>
+   <label className="settings-font-size settings-number-size"><span><b>Заголовок страницы</b><small className="muted">20–30 px</small></span><input aria-label="Заголовок страницы" type="number" min={20} max={30} step={1} value={headingSizes.page} onChange={event=>updateHeadingSize('page',Number(event.target.value))}/></label>
+   <label className="settings-font-size settings-number-size"><span><b>Заголовок раздела</b><small className="muted">16–24 px</small></span><input aria-label="Заголовок раздела" type="number" min={16} max={24} step={1} value={headingSizes.section} onChange={event=>updateHeadingSize('section',Number(event.target.value))}/></label>
+   <label className="settings-font-size settings-number-size"><span><b>Заголовок карточки</b><small className="muted">14–20 px</small></span><input aria-label="Заголовок карточки" type="number" min={14} max={20} step={1} value={headingSizes.card} onChange={event=>updateHeadingSize('card',Number(event.target.value))}/></label>
   </section>
   <section className="panel settings-panel">
    <div className="panel-heading"><div><h2><Command size={16}/> Горячие клавиши</h2><p className="muted">Быстрые действия с клавиатуры. Можно полностью отключить.</p></div></div>
