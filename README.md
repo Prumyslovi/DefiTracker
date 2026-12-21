@@ -187,10 +187,16 @@ git pull --ff-only origin main
 
 ## Проверки
 
-Backend-тесты:
+Для каждой публикации в development и main запускаются GitHub Actions:
+
+- Backend CI: PostgreSQL integration tests, race detector, go vet, сборка API и проверка Docker Compose.
+- Frontend CI: TypeScript typecheck и production build.
+
+Результаты доступны во вкладке Actions репозитория GitHub. Локальный запуск production-сборки frontend:
 
 ~~~powershell
-docker compose run --rm backend-test
+cd frontend
+npm ci
+npm run typecheck
+npm run build
 ~~~
-
-Если сервис backend-test не определён в текущей конфигурации Compose, используйте CI GitHub Actions как основной источник результата тестирования либо запустите Go-тесты в backend build-контейнере согласно workflow проекта.
