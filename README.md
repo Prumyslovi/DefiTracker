@@ -199,7 +199,8 @@ docker compose down
 В репозитории есть необязательный SQL seed с 7 задачами и 2 сериями. Он не запускается автоматически и предназначен для локальной или отдельной тестовой базы. Сначала создайте администратора, затем из корня проекта выполните:
 
 ~~~powershell
-Get-Content .\database\seeds\sample_data.sql | docker compose exec -T postgres psql -U defitracker_admin -d defitracker
+docker compose cp .\database\seeds\sample_data.sql postgres:/tmp/sample_data.sql
+docker compose exec postgres psql -U defitracker_admin -d defitracker -f /tmp/sample_data.sql
 ~~~
 
 Seed идемпотентен по названиям записей с префиксом `DEMO`. Не запускайте его в рабочей базе.
