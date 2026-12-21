@@ -119,16 +119,18 @@ export function TasksPage(p: {
   const setSortMode = (next: typeof sort) => { setSort(next); localStorage.setItem('defitracker.tasks.sort', next) }
   useEffect(() => {
     const onShortcut = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && shortcutHelpOpen) { event.preventDefault(); setShortcutHelpOpen(false); return }
       if (event.altKey || event.ctrlKey || event.metaKey) return
       const target = event.target as HTMLElement | null
       if (target && (target.isContentEditable || ['INPUT','TEXTAREA','SELECT'].includes(target.tagName))) return
+      if (document.querySelector('.task-dialog, .create-dialog')) return
       if (event.key === '?' ) { event.preventDefault(); setShortcutHelpOpen(true); return }
       if (event.key.toLowerCase() === 'c') { event.preventDefault(); p.onCreate(); return }
       if (event.key === '/') { event.preventDefault(); searchInputRef.current?.focus() }
     }
     window.addEventListener('keydown', onShortcut)
     return () => window.removeEventListener('keydown', onShortcut)
-  }, [p.onCreate])
+  }, [p.onCreate, shortcutHelpOpen])
   const userName = (id: string) => {
     const found = users.find(item => item.id === id)
     return found ? found.first_name + ' ' + found.last_name : 'Неизвестный сотрудник'
