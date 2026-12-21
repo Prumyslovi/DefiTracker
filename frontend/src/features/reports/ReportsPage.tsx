@@ -5,21 +5,22 @@ import { api, fetchAllHistoryReport, fetchAllTasks } from '../../api'
 import { PRIORITY_LABELS, STATUSES, STATUS_LABELS } from '../../types'
 import { priorityClass } from '../tasks/TasksPage'
 import { PageHeading } from '../../shared/ui/PageHeading'
+import { dateDaysAgo, toLocalDate } from '../../shared/lib/date'
 
 export function ReportsPage(){
  const [kind,setKind]=useState<'tasks'|'history'>('tasks')
  const [period,setPeriod]=useState('30');const [status,setStatus]=useState('planned');const [priority,setPriority]=useState('')
  const [assigned,setAssigned]=useState('');const [overdueOnly,setOverdueOnly]=useState(false);const [eventType,setEventType]=useState('')
- const [from,setFrom]=useState('');const [to,setTo]=useState('');const [submitted,setSubmitted]=useState<URLSearchParams|null>(null)
+ const [from,setFrom]=useState('');const [to,setTo]=useState('');const [submitted,setSubmitted]=useState<URLSearchParams|null>(null);const [submittedKind,setSubmittedKind]=useState<'tasks'|'history'|null>(null)
  const directory=useQuery({queryKey:['directory'],queryFn:api.directory})
- const tasksReport=useQuery({queryKey:['report-tasks',submitted?.toString()],queryFn:()=>fetchAllTasks(submitted!),enabled:!!submitted&&kind==='tasks'})
- const historyReport=useQuery({queryKey:['report-history',submitted?.toString()],queryFn:()=>fetchAllHistoryReport(submitted!),enabled:!!submitted&&kind==='history'})
+ const tasksReport=useQuery({queryKey:['report-tasks',submitted?.toString()],queryFn:()=>fetchAllTasks(submitted!),enabled:!!submitted&&submittedKind==='tasks'})
+ const historyReport=useQuery({queryKey:['report-history',submitted?.toString()],queryFn:()=>fetchAllHistoryReport(submitted!),enabled:!!submitted&&submittedKind==='history'})
  const generatedTasks=tasksReport.data?.filter(t=>!t.archived_at)??[]
  const generatedHistory=historyReport.data??[]
  function generate(e:FormEvent){
-  e.preventDefault();const p=new URLSearchParams();const today=new Date();const endDate=to||today.toISOString().slice(0,10)
+  e.preventDefault();const p=new URLSearchParams();const endDate=to||toLocalDate(new Date())
   let startDate=from
-  if(!startDate&&period!=='all'){const start=new Date(endDate+'T00:00:00');start.setDate(start.getDate()-Number(period)+1);startDate=start.toISOString().slice(0,10)}
+  if(!startDate&&period!=='all')startDate=dateDaysAgo(endDate,Number(period))
   if(kind==='tasks'){
    if(status)p.set('status',status);if(priority)p.set('priority',priority);if(assigned)p.set('assigned_to',assigned);if(overdueOnly)p.set('overdue_only','true')
    if(startDate)p.set('created_from',startDate);if(period!=='all'||to)p.set('created_to',endDate)
@@ -27,12 +28,12 @@ export function ReportsPage(){
    if(assigned)p.set('actor_id',assigned);if(eventType)p.set('event_type',eventType)
    if(startDate)p.set('from',startDate);if(period!=='all'||to)p.set('to',endDate)
   }
-  setSubmitted(p)
+  setSubmitted(p);setSubmittedKind(kind)
  }
- const loading=kind==='tasks'?tasksReport.isLoading:historyReport.isLoading
- const error=kind==='tasks'?tasksReport.error:historyReport.error
+ const loading=submittedKind==='tasks'?tasksReport.isLoading:historyReport.isLoading
+ const error=submittedKind==='tasks'?tasksReport.error:historyReport.error
  return <div className="page-stack"><PageHeading title="Отчёты" subtitle="Готовые выборки по задачам и системным событиям"/>
- <div className="template-grid">{[['Все задачи за период','Список задач, созданных за выбранный период'],['Просроченные задачи','Активные задачи с истёкшим сроком'],['Работа сотрудников','Задачи, назначенные выбранному сотруднику'],['История изменений','Кто, когда и какие поля изменил']].map(([t,d])=><button type="button" className="template-card" key={t} onClick={()=>{if(t.startsWith('История'))setKind('history');else setKind('tasks');if(t.startsWith('Просроченные')){setStatus('');setOverdueOnly(true)}else setOverdueOnly(false);if(t.startsWith('Работа'))setAssigned('')}}><span className="template-icon"><Activity size={18}/></span><b>{t}</b><small>{d}</small></button>)}</div>
+ <div className="template-grid">{[['Все задачи за период','Список задач, созданных за выбранный период'],['Просроченные задачи','Активные задачи с истёкшим сроком'],['Работа сотрудников','Задачи, назначенные выбранному сотруднику'],['История изменений','Кто, когда и какие поля изменил']].map(([t,d])=><button type="button" className="template-card" key={t} onClick={()=>{const history=t.startsWith('История');setKind(history?'history':'tasks');setPeriod('30');setStatus('');setPriority('');setAssigned('');setEventType('');setOverdueOnly(t.startsWith('Просроченные'));setFrom('');setTo('');setSubmitted(null);setSubmittedKind(null)}}><span className="template-icon"><Activity size={18}/></span><b>{t}</b><small>{d}</small></button>)}</div>
  <form className="panel report-builder" onSubmit={generate}><div className="panel-heading"><div><h2>Конструктор отчёта</h2><p className="muted">Фильтры передаются как типизированные параметры API; произвольные SQL-условия не принимаются.</p></div></div>
  <div className="builder-grid"><label>Источник<select value={kind} onChange={e=>setKind(e.target.value as 'tasks'|'history')}><option value="tasks">Задачи</option><option value="history">История изменений</option></select></label>
  <label>Период<select value={period} onChange={e=>setPeriod(e.target.value)}><option value="7">7 дней</option><option value="30">30 дней</option><option value="90">90 дней</option><option value="all">Всё время</option></select></label>
@@ -42,10 +43,10 @@ export function ReportsPage(){
  {kind==='history'?<label>Событие<select value={eventType} onChange={e=>setEventType(e.target.value)}><option value="">Все события</option><option value="created">Создание</option><option value="updated">Изменение</option><option value="status_changed">Смена статуса</option><option value="archived">Архивация</option><option value="unarchived">Восстановление</option><option value="comment_added">Комментарий</option><option value="comment_edited">Изменение комментария</option></select></label>:<label className="report-overdue"><span><input type="checkbox" checked={overdueOnly} onChange={e=>setOverdueOnly(e.target.checked)}/> Только просроченные</span></label>}
  <label>С даты<input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>По дату<input type="date" value={to} onChange={e=>setTo(e.target.value)}/></label></div>
  <button className="button primary" disabled={Boolean(from&&to&&from>to)}>Сформировать отчёт</button></form>
- {submitted&&<section className="panel report-results"><div className="panel-heading"><div><h2>Результат отчёта</h2><p className="muted">{loading?'Загрузка…':kind==='tasks'?'Найдено задач: '+generatedTasks.length:'Событий: '+generatedHistory.length}</p></div><span className="muted">Экспорт пока не включён</span></div>
+ {submitted&&submittedKind&&<section className="panel report-results"><div className="panel-heading"><div><h2>Результат отчёта</h2><p className="muted">{loading?'Загрузка…':submittedKind==='tasks'?'Найдено задач: '+generatedTasks.length:'Событий: '+generatedHistory.length}</p></div><span className="muted">Экспорт пока не включён</span></div>
  {error&&<p className="form-error">{error.message}</p>}
- {kind==='tasks'&&tasksReport.data&&<div className="table-scroll"><table><thead><tr><th>Задача</th><th>Статус</th><th>Приоритет</th><th>Создана</th><th>Начало работ</th><th>Дедлайн</th></tr></thead><tbody>{generatedTasks.map(t=><tr key={t.id}><td><b>{t.title}</b><span className="table-sub">{t.id.slice(0,8)}</span></td><td>{STATUS_LABELS[t.status]}</td><td><span className={'priority '+priorityClass[t.priority]}><i/>{PRIORITY_LABELS[t.priority]}</span></td><td>{new Date(t.created_at).toLocaleDateString('ru-RU')}</td><td>{t.working_started_date??'—'}</td><td>{t.planned_due_date?.slice(0,10)??'—'}</td></tr>)}</tbody></table>{generatedTasks.length===0&&<div className="empty-state">По заданным параметрам задач нет</div>}</div>}
- {kind==='history'&&historyReport.data&&<div className="table-scroll"><table><thead><tr><th>Дата</th><th>Задача</th><th>Кто</th><th>Событие</th><th>Изменения / причина</th></tr></thead><tbody>{generatedHistory.map(h=><tr key={h.id}><td>{new Date(h.created_at).toLocaleString('ru-RU')}</td><td><b>{h.task_title}</b><span className="table-sub">{h.task_id.slice(0,8)}</span></td><td>{h.actor_first_name} {h.actor_last_name}</td><td>{h.event_type.replaceAll('_',' ')}</td><td><span>{h.old_value||''}{h.old_value&&h.new_value?' → ':''}{h.new_value||''}</span>{h.reason&&<span className="table-sub">{h.reason}</span>}</td></tr>)}</tbody></table>{generatedHistory.length===0&&<div className="empty-state">Событий не найдено</div>}</div>}
+ {submittedKind==='tasks'&&tasksReport.data&&<div className="table-scroll"><table><thead><tr><th>Задача</th><th>Статус</th><th>Приоритет</th><th>Создана</th><th>Начало работ</th><th>Дедлайн</th></tr></thead><tbody>{generatedTasks.map(t=><tr key={t.id}><td><b>{t.title}</b><span className="table-sub">{t.id.slice(0,8)}</span></td><td>{STATUS_LABELS[t.status]}</td><td><span className={'priority '+priorityClass[t.priority]}><i/>{PRIORITY_LABELS[t.priority]}</span></td><td>{new Date(t.created_at).toLocaleDateString('ru-RU')}</td><td>{t.working_started_date??'—'}</td><td>{t.planned_due_date?.slice(0,10)??'—'}</td></tr>)}</tbody></table>{generatedTasks.length===0&&<div className="empty-state">По заданным параметрам задач нет</div>}</div>}
+ {submittedKind==='history'&&historyReport.data&&<div className="table-scroll"><table><thead><tr><th>Дата</th><th>Задача</th><th>Кто</th><th>Событие</th><th>Изменения / причина</th></tr></thead><tbody>{generatedHistory.map(h=><tr key={h.id}><td>{new Date(h.created_at).toLocaleString('ru-RU')}</td><td><b>{h.task_title}</b><span className="table-sub">{h.task_id.slice(0,8)}</span></td><td>{h.actor_first_name} {h.actor_last_name}</td><td>{h.event_type.replaceAll('_',' ')}</td><td><span>{h.old_value||''}{h.old_value&&h.new_value?' → ':''}{h.new_value||''}</span>{h.reason&&<span className="table-sub">{h.reason}</span>}</td></tr>)}</tbody></table>{generatedHistory.length===0&&<div className="empty-state">Событий не найдено</div>}</div>}
  </section>}
  </div>
 }
