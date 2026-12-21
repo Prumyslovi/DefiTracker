@@ -25,7 +25,7 @@ type createSeriesRequest struct {
 	IntervalUnit string `json:"interval_unit" binding:"required"`
 	NextDueDate string `json:"next_due_date" binding:"required"`
 	AssigneeIDs []string `json:"assignee_ids"`
-	ReminderDaysBefore int `json:"reminder_days_before"`
+	ReminderDaysBefore *int `json:"reminder_days_before"`
 }
 
 type seriesCommentRequest struct { Content string `json:"content" binding:"required"` }
@@ -49,10 +49,11 @@ func (h *RecurrenceHandler) Create(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "next_due_date must use YYYY-MM-DD"})
 		return
 	}
+	leadDays:=1;if req.ReminderDaysBefore!=nil{leadDays=*req.ReminderDaysBefore}
 	series, err := h.service.Create(c.Request.Context(), c.GetString("user_id"), c.GetString("user_role"), recapp.CreateInput{
 		Title: req.Title, Description: req.Description,
 		ResponsibleID: req.ResponsibleID, IntervalValue: req.IntervalValue,
-		IntervalUnit: req.IntervalUnit, NextDueDate: due, AssigneeIDs: req.AssigneeIDs, ReminderDaysBefore: req.ReminderDaysBefore,
+		IntervalUnit: req.IntervalUnit, NextDueDate: due, AssigneeIDs: req.AssigneeIDs, ReminderDaysBefore: leadDays,
 	})
 	if err != nil { recurrenceError(c, err); return }
 	c.JSON(http.StatusCreated, series)
@@ -62,9 +63,10 @@ func (h *RecurrenceHandler) Update(c *gin.Context) {
  var req createSeriesRequest
  if err:=c.ShouldBindJSON(&req);err!=nil{c.JSON(http.StatusBadRequest,gin.H{"error":"invalid request"});return}
  due,err:=time.Parse("2006-01-02",req.NextDueDate);if err!=nil{c.JSON(http.StatusBadRequest,gin.H{"error":"next_due_date must use YYYY-MM-DD"});return}
+ leadDays:=1;if req.ReminderDaysBefore!=nil{leadDays=*req.ReminderDaysBefore}
  item,err:=h.service.Update(c.Request.Context(),c.GetString("user_id"),c.GetString("user_role"),c.Param("id"),recapp.CreateInput{
   Title:req.Title,Description:req.Description,ResponsibleID:req.ResponsibleID,IntervalValue:req.IntervalValue,
-  IntervalUnit:req.IntervalUnit,NextDueDate:due,AssigneeIDs:req.AssigneeIDs,ReminderDaysBefore:req.ReminderDaysBefore,
+  IntervalUnit:req.IntervalUnit,NextDueDate:due,AssigneeIDs:req.AssigneeIDs,ReminderDaysBefore:leadDays,
  })
  if err!=nil{recurrenceError(c,err);return};c.JSON(http.StatusOK,item)
 }
