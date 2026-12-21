@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarDays, CircleAlert, Plus, Search, SlidersHorizontal, Users, X } from 'lucide-react'
+import { CalendarDays, CircleAlert, LayoutGrid, List, Plus, Search, SlidersHorizontal, Users, X } from 'lucide-react'
 import { api } from '../../api'
 import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type Priority, type Task, type TaskStatus, type User } from '../../types'
 import { PageHeading } from '../../shared/ui/PageHeading'
@@ -33,10 +33,22 @@ export function TasksPage(p: {
   tasks: Task[]; loading: boolean; error: unknown; onOpen: (task: Task) => void; onCreate: () => void
   search: string; setSearch: (value: string) => void; status: string; setStatus: (value: string) => void
   priority: string; setPriority: (value: string) => void
+  assignee: string; setAssignee: (value: string) => void; creator: string; setCreator: (value: string) => void
+  createdFrom: string; setCreatedFrom: (value: string) => void; createdTo: string; setCreatedTo: (value: string) => void
+  overdueOnly: boolean; setOverdueOnly: (value: boolean) => void
 }) {
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [view, setView] = useState<'board' | 'list'>(() => localStorage.getItem('defitracker.tasks.view') === 'list' ? 'list' : 'board')
+  const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
+  const users = directory.data?.items ?? []
   const overdueCount = p.tasks.filter(isOverdue).length
   const activeCount = p.tasks.filter(task => !['successful', 'not_relevant'].includes(task.status)).length
+  const activeFilters = [p.status, p.priority, p.assignee, p.creator, p.createdFrom, p.createdTo, p.overdueOnly ? 'overdue' : ''].filter(Boolean).length
+  const setViewMode = (next: 'board' | 'list') => { setView(next); localStorage.setItem('defitracker.tasks.view', next) }
+  const userName = (id: string) => {
+    const found = users.find(item => item.id === id)
+    return found ? found.first_name + ' ' + found.last_name : 'Неизвестный сотрудник'
+  }
   return (
     <div className="page-stack">
       <PageHeading title="Задачи" subtitle="Общий рабочий список команды" action={<button type="button" className="button primary" onClick={p.onCreate}><Plus size={16} />Создать задачу</button>} />
@@ -47,17 +59,26 @@ export function TasksPage(p: {
         <div><small>Просрочено</small><b className={overdueCount ? 'stat-danger' : ''}>{overdueCount}</b></div>
       </div>
       <div className="task-toolbar">
-        <label className="search-field"><Search size={16} /><input aria-label="Поиск по задачам" placeholder="Поиск по названию и описанию…" value={p.search} onChange={event => p.setSearch(event.target.value)} />
+        <label className="search-field"><Search size={16} /><input aria-label="Поиск по задачам" maxLength={200} placeholder="Поиск по названию и описанию…" value={p.search} onChange={event => p.setSearch(event.target.value)} />
           {p.search && <button type="button" aria-label="Очистить поиск" onClick={() => p.setSearch('')}><X size={14} /></button>}
         </label>
-        <button type="button" className={filtersOpen ? 'button secondary active-filter' : 'button secondary'} onClick={() => setFiltersOpen(open => !open)}><SlidersHorizontal size={15} />Фильтры {(p.status || p.priority) && <span className="filter-count">!</span>}</button>
+        <button type="button" className={filtersOpen ? 'button secondary active-filter' : 'button secondary'} onClick={() => setFiltersOpen(open => !open)}><SlidersHorizontal size={15} />Фильтры {activeFilters > 0 && <span className="filter-count">{activeFilters}</span>}</button>
+        <div className="view-switch" role="group" aria-label="Представление задач">
+          <button type="button" className={view === 'board' ? 'button secondary selected-view' : 'button secondary'} onClick={() => setViewMode('board')} title="Канбан-доска"><LayoutGrid size={15} />Доска</button>
+          <button type="button" className={view === 'list' ? 'button secondary selected-view' : 'button secondary'} onClick={() => setViewMode('list')} title="Список"><List size={15} />Список</button>
+        </div>
       </div>
-      {filtersOpen && <div className="task-filter-panel">
+      {filtersOpen && <div className="task-filter-panel task-filter-extended">
         <label>Статус<select value={p.status} onChange={event => p.setStatus(event.target.value)}><option value="">Все статусы</option>{STATUSES.map(status => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}</select></label>
         <label>Приоритет<select value={p.priority} onChange={event => p.setPriority(event.target.value)}><option value="">Все приоритеты</option>{Object.entries(PRIORITY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        <button type="button" className="text-button filter-reset" onClick={() => { p.setStatus(''); p.setPriority('') }}>Сбросить фильтры</button>
+        <label>Исполнитель<select value={p.assignee} onChange={event => p.setAssignee(event.target.value)}><option value="">Все исполнители</option>{users.map(item => <option key={item.id} value={item.id}>{item.first_name} {item.last_name}</option>)}</select></label>
+        <label>Создатель<select value={p.creator} onChange={event => p.setCreator(event.target.value)}><option value="">Все создатели</option>{users.map(item => <option key={item.id} value={item.id}>{item.first_name} {item.last_name}</option>)}</select></label>
+        <label>Созданы с<input type="date" value={p.createdFrom} max={p.createdTo || undefined} onChange={event => p.setCreatedFrom(event.target.value)} /></label>
+        <label>Созданы по<input type="date" value={p.createdTo} min={p.createdFrom || undefined} onChange={event => p.setCreatedTo(event.target.value)} /></label>
+        <label className="overdue-filter"><input type="checkbox" checked={p.overdueOnly} onChange={event => p.setOverdueOnly(event.target.checked)} />Только просроченные</label>
+        <button type="button" className="text-button filter-reset" onClick={() => { p.setStatus(''); p.setPriority(''); p.setAssignee(''); p.setCreator(''); p.setCreatedFrom(''); p.setCreatedTo(''); p.setOverdueOnly(false) }}>Сбросить фильтры</button>
       </div>}
-      {p.loading ? <div className="empty-state">Загружаем задачи…</div> : p.error ? <div className="empty-state error-state">Не удалось загрузить задачи. Обновите страницу.</div> : (
+      {p.loading ? <div className="empty-state">Загружаем задачи…</div> : p.error ? <div className="empty-state error-state">Не удалось загрузить задачи. Обновите страницу.</div> : p.tasks.length === 0 ? <div className="empty-state">По заданным условиям задачи не найдены.</div> : view === 'board' ? (
         <div className="kanban-board">{BOARD_STATUSES.map(status => {
           const items = p.tasks.filter(task => task.status === status)
           return <section className="kanban-column" key={status}>
@@ -65,11 +86,22 @@ export function TasksPage(p: {
             <div className="kanban-cards">{items.length === 0 ? <div className="column-empty">Нет задач</div> : items.map(task => <TaskCard key={task.id} task={task} onClick={() => p.onOpen(task)} />)}</div>
           </section>
         })}</div>
+      ) : (
+        <div className="task-list-wrap"><table className="task-list-table">
+          <thead><tr><th>Задача</th><th>Статус</th><th>Приоритет</th><th>Исполнители</th><th>Создана</th><th>Срок</th></tr></thead>
+          <tbody>{p.tasks.map(task => <tr key={task.id} onClick={() => p.onOpen(task)} tabIndex={0} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); p.onOpen(task) } }}>
+            <td><div className="list-task-title"><b>{task.title}</b><small>#{task.id.slice(0, 8).toUpperCase()}</small></div></td>
+            <td><span className={'list-status status-label-' + task.status}>{STATUS_LABELS[task.status]}</span></td>
+            <td><span className={'priority ' + priorityClass[task.priority]}><i />{PRIORITY_LABELS[task.priority]}</span></td>
+            <td>{task.assignee_ids.length ? task.assignee_ids.map(userName).join(', ') : 'Не назначено'}</td>
+            <td>{displayDate(task.created_at)}</td>
+            <td><span className={isOverdue(task) ? 'due overdue' : 'due'}>{isOverdue(task) && <CircleAlert size={12} />}{displayDate(task.planned_due_date)}</span></td>
+          </tr>)}</tbody>
+        </table></div>
       )}
     </div>
   )
 }
-
 export function TaskCard({ task, onClick }: { task: Task; onClick: () => void }) {
   const overdue = isOverdue(task)
   return <button type="button" className="task-card" onClick={onClick}>
