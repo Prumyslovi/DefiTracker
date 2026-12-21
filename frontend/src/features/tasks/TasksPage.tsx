@@ -92,7 +92,11 @@ export function TasksPage(p: {
     const saved = localStorage.getItem('defitracker.tasks.sort')
     return saved === 'oldest' || saved === 'due' || saved === 'priority' || saved === 'title' || saved === 'updated' ? saved : 'newest'
   })
-  const [view, setView] = useState<'board' | 'list'>(() => localStorage.getItem('defitracker.tasks.view') === 'list' ? 'list' : 'board')
+  const [view, setView] = useState<'board' | 'list' | 'grid'>(() => { const saved=localStorage.getItem('defitracker.tasks.view'); return saved==='list'||saved==='grid'?saved:'board' })
+  const queryClient=useQueryClient()
+  const [draggedTask,setDraggedTask]=useState<string|null>(null)
+  const moveTask=useMutation({mutationFn:({id,status}:{id:string;status:TaskStatus})=>api.transition(id,status),onSuccess:()=>queryClient.invalidateQueries({queryKey:['tasks']}),onError:()=>setMoveError('Не удалось изменить статус. Проверьте права и допустимость перехода.')})
+  const [moveError,setMoveError]=useState('')
   const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
   const users = directory.data?.items ?? []
   const visibleTasks = useMemo(() => {
@@ -116,7 +120,7 @@ export function TasksPage(p: {
   const overdueCount = visibleTasks.filter(isOverdue).length
   const activeCount = visibleTasks.filter(task => !['successful', 'not_relevant'].includes(task.status)).length
   const activeFilters = [p.status, p.priority, p.assignee, p.creator, p.createdFrom, p.createdTo, dueFrom, dueTo, p.overdueOnly ? 'overdue' : ''].filter(Boolean).length
-  const setViewMode = (next: 'board' | 'list') => { setView(next); localStorage.setItem('defitracker.tasks.view', next) }
+  const setViewMode = (next: 'board' | 'list' | 'grid') => { setView(next); localStorage.setItem('defitracker.tasks.view', next) }
   const setSortMode = (next: typeof sort) => { setSort(next); localStorage.setItem('defitracker.tasks.sort', next) }
   // Локальные сочетания доски не перехватывают ввод текста и отключаются вместе с общей настройкой.
   useEffect(() => {
@@ -147,14 +151,12 @@ export function TasksPage(p: {
         <div><small>Просрочено</small><b className={overdueCount ? 'stat-danger' : ''}>{overdueCount}</b></div>
       </div>
       <div className="task-toolbar">
-        <label className="search-field"><Search size={16} /><input ref={searchInputRef} aria-label="Поиск по задачам" maxLength={200} placeholder="Поиск по названию и описанию…" value={p.search} onChange={event => p.setSearch(event.target.value)} />
-          {p.search && <button type="button" aria-label="Очистить поиск" onClick={() => p.setSearch('')}><X size={14} /></button>}
-        </label>
-        <button type="button" className={filtersOpen ? 'button secondary active-filter' : 'button secondary'} onClick={() => setFiltersOpen(open => !open)}><SlidersHorizontal size={15} />Фильтры {activeFilters > 0 && <span className="filter-count">{activeFilters}</span>}</button>
+        <button type="button" className={filtersOpen ? 'button secondary active-filter' : 'button secondary'} onClick={() => setFiltersOpen(true)}><SlidersHorizontal size={15} />Фильтры {activeFilters > 0 && <span className="filter-count">{activeFilters}</span>}</button>
         <label className="task-sort"><span>Сортировка</span><select value={sort} onChange={event => setSortMode(event.target.value as typeof sort)}><option value="newest">Сначала новые</option><option value="oldest">Сначала старые</option><option value="due">Ближайший срок</option><option value="priority">По приоритету</option><option value="updated">Недавно изменённые</option><option value="title">По названию</option></select></label>
         <div className="view-switch" role="group" aria-label="Представление задач">
           <button type="button" className={view === 'board' ? 'button secondary selected-view' : 'button secondary'} onClick={() => setViewMode('board')} title="Канбан-доска"><LayoutGrid size={15} />Доска</button>
           <button type="button" className={view === 'list' ? 'button secondary selected-view' : 'button secondary'} onClick={() => setViewMode('list')} title="Список"><List size={15} />Список</button>
+          <button type="button" className={view === 'grid' ? 'button secondary selected-view' : 'button secondary'} onClick={() => setViewMode('grid')} title="Карточки"><LayoutGrid size={15} />Карточки</button>
         </div>
       </div>
       <div className="task-shortcut-hint">Быстрые клавиши: <kbd>N</kbd> — новая задача, <kbd>/</kbd> — поиск</div>
@@ -162,7 +164,7 @@ export function TasksPage(p: {
         <button type="button" className={p.assignee === p.userId ? 'quick-filter active' : 'quick-filter'} onClick={() => p.setAssignee(p.assignee === p.userId ? '' : p.userId)}>Мои задачи</button>
         <button type="button" className={p.overdueOnly ? 'quick-filter active' : 'quick-filter'} onClick={() => p.setOverdueOnly(!p.overdueOnly)}>Просроченные</button>
       </div>
-      {filtersOpen && <div className="task-filter-panel task-filter-extended">
+      {filtersOpen && <div className="modal-backdrop filter-modal-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)setFiltersOpen(false)}}><section className="filter-modal" role="dialog" aria-modal="true"><header className="dialog-header"><div><div className="eyebrow">НАСТРОЙКА СПИСКА</div><h2>Фильтры задач</h2></div><button type="button" className="icon-btn" onClick={()=>setFiltersOpen(false)} aria-label="Закрыть"><X size={18}/></button></header><div className="task-filter-panel task-filter-extended">
         <label>Статус<select value={p.status} onChange={event => p.setStatus(event.target.value)}><option value="">Все статусы</option>{STATUSES.map(status => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}</select></label>
         <label>Приоритет<select value={p.priority} onChange={event => p.setPriority(event.target.value)}><option value="">Все приоритеты</option>{Object.entries(PRIORITY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label>Исполнитель<select value={p.assignee} onChange={event => p.setAssignee(event.target.value)}><option value="">Все исполнители</option>{users.map(item => <option key={item.id} value={item.id}>{item.first_name} {item.last_name}</option>)}</select></label>
@@ -173,15 +175,20 @@ export function TasksPage(p: {
         <label>Срок по<input type="date" value={dueTo} min={dueFrom || undefined} onChange={event => setDueTo(event.target.value)} /></label>
         <label className="overdue-filter"><input type="checkbox" checked={p.overdueOnly} onChange={event => p.setOverdueOnly(event.target.checked)} />Только просроченные</label>
         <button type="button" className="text-button filter-reset" onClick={() => { p.setStatus(''); p.setPriority(''); p.setAssignee(''); p.setCreator(''); p.setCreatedFrom(''); p.setCreatedTo(''); setDueFrom(''); setDueTo(''); p.setOverdueOnly(false) }}>Сбросить фильтры</button>
-      </div>}
+      </div><footer className="dialog-footer"><button type="button" className="button primary" onClick={()=>setFiltersOpen(false)}>Показать задачи</button></footer></section></div>}
+      {moveError&&<p className="form-error task-move-error">{moveError}</p>}
       {p.loading ? <div className="empty-state">Загружаем задачи…</div> : p.error ? <div className="empty-state error-state">Не удалось загрузить задачи. Обновите страницу.</div> : visibleTasks.length === 0 ? <div className="empty-state">По заданным условиям задачи не найдены.</div> : view === 'board' ? (
         <div className="kanban-board">{BOARD_STATUSES.map(status => {
           const items = visibleTasks.filter(task => task.status === status)
-          return <section className="kanban-column" key={status}>
-            <header><i className={'status-dot status-' + status} /><h2>{STATUS_LABELS[status]}</h2></header>
-            <div className="kanban-cards">{items.length === 0 ? <div className="column-empty">Нет задач</div> : items.map(task => <TaskCard key={task.id} task={task} onClick={() => p.onOpen(task)} />)}</div>
+          return <section className={'kanban-column'+(draggedTask?' drop-ready':'')} key={status}
+            onDragOver={event=>{event.preventDefault();event.dataTransfer.dropEffect='move'}}
+            onDrop={event=>{event.preventDefault();const id=event.dataTransfer.getData('text/plain')||draggedTask;const task=visibleTasks.find(item=>item.id===id);setDraggedTask(null);if(task&&task.status!==status&&ALLOWED_TRANSITIONS[task.status].includes(status)){setMoveError('');moveTask.mutate({id,status})}else if(task&&task.status!==status){setMoveError('Для этой задачи такой переход статуса недоступен.')}}}>
+            <header><i className={'status-dot status-' + status} /><h2>{STATUS_LABELS[status]}</h2><span className="kanban-count">{items.length}</span></header>
+            <div className="kanban-cards">{items.length === 0 ? <div className="column-empty">Перетащите задачу сюда</div> : items.map(task => <TaskCard key={task.id} task={task} onClick={() => p.onOpen(task)} onDragStart={id=>{setDraggedTask(id)}} />)}</div>
           </section>
         })}</div>
+      ) : view === 'grid' ? (
+        <div className="task-card-grid">{visibleTasks.map(task=><TaskCard key={task.id} task={task} onClick={()=>p.onOpen(task)}/>)}</div>
       ) : (
         <div className="task-list-wrap"><table className="task-list-table">
           <thead><tr><th>Задача</th><th>Статус</th><th>Приоритет</th><th>Исполнители</th><th>Создатель</th><th>Создана</th><th>Изменена</th><th>Срок</th></tr></thead>
@@ -213,7 +220,7 @@ export function TasksPage(p: {
     </div>
   )
 }
-export function TaskCard({ task, onClick }: { task: Task; onClick: () => void }) {
+export function TaskCard({ task, onClick, onDragStart }: { task: Task; onClick: () => void; onDragStart?: (id:string)=>void }) {
   const overdue = isOverdue(task)
   const [menuOpen, setMenuOpen] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -249,7 +256,7 @@ export function TaskCard({ task, onClick }: { task: Task; onClick: () => void })
       setMenuOpen(false)
     }
   }
-  return <div ref={menuRef} className="task-card-shell" onContextMenu={event => { event.preventDefault(); setMenuOpen(true) }}>
+  return <div ref={menuRef} className="task-card-shell" draggable={Boolean(onDragStart)} onDragStart={event=>{if(onDragStart){event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',task.id);onDragStart(task.id)}}} onContextMenu={event => { event.preventDefault(); setMenuOpen(true) }}>
     <button type="button" className="task-card" onClick={onClick}>
       <div className="task-card-top"><span className="task-id">#{task.id.slice(0, 8).toUpperCase()}</span><span className={'priority ' + priorityClass[task.priority]}><i />{PRIORITY_LABELS[task.priority]}</span></div>
       <strong>{task.title}</strong>
@@ -450,7 +457,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
   </div>
 }
 
-export function CreateTask({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+export function CreateTask({ onClose, onCreated, userIdForCreate }: { onClose: () => void; onCreated: () => void; userIdForCreate: string }) {
   // Escape закрывает окно даже тогда, когда курсор находится в поле ввода.
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); onClose() } }
@@ -466,7 +473,7 @@ export function CreateTask({ onClose, onCreated }: { onClose: () => void; onCrea
   const [formError, setFormError] = useState('')
   const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
   const mutation = useMutation({
-    mutationFn: () => api.createTask({ title: title.trim(), description, priority, planned_start_date: start, planned_due_date: due, assignee_ids: assignees }),
+    mutationFn: () => api.createTask({ title: title.trim(), description, priority, planned_start_date: start, planned_due_date: due, assignee_ids: assignees.length ? assignees : directory.data?.items.some(item=>item.id===userIdForCreate) ? [userIdForCreate] : [] }),
     onSuccess: onCreated,
   })
   function submit() {
