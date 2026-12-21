@@ -9,6 +9,31 @@
 
 В docker-compose.yml опубликован на сетевые интерфейсы только порт веб-интерфейса. Порты API и PostgreSQL привязаны к 127.0.0.1 хоста. Между контейнерами используется внутренняя сеть Docker.
 
+## Установка Docker Engine и Compose plugin
+
+Команды ниже предназначены для Debian 12/13 и устанавливают Docker из официального apt-репозитория Docker. Выполняйте их от пользователя с правами sudo.
+
+```bash
+sudo apt update
+sudo apt install -y ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+
+echo \
+  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian \
+  $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \
+  sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo systemctl enable --now docker
+sudo docker run hello-world
+docker compose version
+```
+
+Далее используйте `sudo docker` и `sudo docker compose`, если текущему пользователю не выданы права на Docker daemon. Членство в группе `docker` фактически предоставляет root-уровень доступа к серверу; добавляйте туда только доверенных администраторов.
+
 ## Требования
 
 - Debian 12/13 x64.
@@ -47,6 +72,19 @@ chmod 600 .env
 
 ## Первый запуск
 
+Клонируйте репозиторий и перейдите на интеграционную ветку, если тестируете актуальные изменения:
+
+```bash
+git clone https://github.com/Prumyslovi/DefiTracker.git
+cd DefiTracker
+git switch development
+cp .env.example .env
+chmod 600 .env
+```
+
+Перед запуском заполните секреты в `.env`. Не используйте демонстрационные значения на рабочем сервере.
+
+
 ```bash
 docker compose config
 docker compose up -d --build
@@ -54,7 +92,7 @@ docker compose ps
 docker compose logs --tail=100
 ```
 
-Откройте с рабочего компьютера http://АДРЕС-СЕРВЕРА:3000. Проверьте вход под первоначальным администратором и сразу смените временный пароль.
+Откройте с рабочего компьютера http://АДРЕС-СЕРВЕРА:3000. Войдите под созданным администратором и сразу смените временный пароль.
 
 ## Межсетевой экран
 
