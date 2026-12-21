@@ -81,6 +81,7 @@ export function TasksPage(p: {
   createdFrom: string; setCreatedFrom: (value: string) => void; createdTo: string; setCreatedTo: (value: string) => void
   overdueOnly: boolean; setOverdueOnly: (value: boolean) => void
   userId: string
+  shortcutsEnabled: boolean
 }) {
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false)
@@ -119,18 +120,18 @@ export function TasksPage(p: {
   const setSortMode = (next: typeof sort) => { setSort(next); localStorage.setItem('defitracker.tasks.sort', next) }
   useEffect(() => {
     const onShortcut = (event: KeyboardEvent) => {
+      if (!p.shortcutsEnabled) return
       if (event.key === 'Escape' && shortcutHelpOpen) { event.preventDefault(); setShortcutHelpOpen(false); return }
       if (event.altKey || event.ctrlKey || event.metaKey) return
       const target = event.target as HTMLElement | null
       if (target && (target.isContentEditable || ['INPUT','TEXTAREA','SELECT'].includes(target.tagName))) return
       if (document.querySelector('.task-dialog, .create-dialog')) return
       if (event.key === '?' ) { event.preventDefault(); setShortcutHelpOpen(true); return }
-      if (event.key.toLowerCase() === 'c') { event.preventDefault(); p.onCreate(); return }
-      if (event.key === '/') { event.preventDefault(); searchInputRef.current?.focus() }
+      if (event.key.toLowerCase() === 't') { event.preventDefault(); p.onCreate(); return }
     }
     window.addEventListener('keydown', onShortcut)
     return () => window.removeEventListener('keydown', onShortcut)
-  }, [p.onCreate, shortcutHelpOpen])
+  }, [p.onCreate, p.shortcutsEnabled, shortcutHelpOpen])
   const userName = (id: string) => {
     const found = users.find(item => item.id === id)
     return found ? found.first_name + ' ' + found.last_name : 'Неизвестный сотрудник'
@@ -198,8 +199,8 @@ export function TasksPage(p: {
         <section className="shortcut-help-dialog" role="dialog" aria-modal="true" aria-labelledby="shortcut-help-title">
           <header className="dialog-header"><div><div className="eyebrow">БЫСТРЫЕ ДЕЙСТВИЯ</div><h2 id="shortcut-help-title">Горячие клавиши</h2></div><button type="button" className="icon-btn" onClick={() => setShortcutHelpOpen(false)} aria-label="Закрыть"><X/></button></header>
           <div className="shortcut-help-list">
-            <div className="shortcut-help-row"><span>Создать задачу</span><kbd>C</kbd></div>
-            <div className="shortcut-help-row"><span>Перейти к поиску</span><kbd>/</kbd></div>
+            <div className="shortcut-help-row"><span>Создать задачу</span><kbd>T</kbd></div>
+            <div className="shortcut-help-row"><span>Открыть глобальный поиск</span><kbd>Ctrl</kbd><kbd>K</kbd></div>
             <div className="shortcut-help-row"><span>Показать эту справку</span><kbd>?</kbd></div>
             <div className="shortcut-help-row"><span>Открыть выбранную задачу</span><kbd>Enter</kbd></div>
             <div className="shortcut-help-row"><span>Закрыть карточку или окно</span><kbd>Esc</kbd></div>
@@ -230,7 +231,7 @@ export function TaskCard({ task, onClick }: { task: Task; onClick: () => void })
     <button type="button" className="task-card-menu-trigger" aria-label="Действия с задачей" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}><MoreHorizontal size={16}/></button>
     {menuOpen && <div className="task-context-menu" role="menu">
       <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onClick() }}>Открыть карточку</button>
-      <button type="button" role="menuitem" onClick={copyId}>Копировать номер</button>
+      <button type="button" role="menuitem" onClick={copyId}>Копировать номер</button><div className="task-context-shortcuts">T — новая задача<br/>Ctrl + K — глобальный поиск<br/>E — редактировать карточку</div>
     </div>}
   </div>
 }
@@ -252,7 +253,7 @@ function AssigneePicker({ selected, users, onChange }: {
   </div>
 }
 
-export function TaskDialog({ task, user, onClose, onChanged }: { task: Task; user: User; onClose: () => void; onChanged: () => void }) {
+export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }: { task: Task; user: User; onClose: () => void; onChanged: () => void; shortcutsEnabled: boolean }) {
   const queryClient = useQueryClient()
   const [currentTask, setCurrentTask] = useState(task)
   const [comment, setComment] = useState('')
@@ -275,9 +276,9 @@ export function TaskDialog({ task, user, onClose, onChanged }: { task: Task; use
       if (event.key === 'Escape') { onClose(); return }
       const target = event.target as HTMLElement | null
       const typing = Boolean(target && (target.isContentEditable || ['INPUT','TEXTAREA','SELECT'].includes(target.tagName)))
-      if (!typing && !event.ctrlKey && !event.metaKey && !event.altKey && event.key.toLowerCase() === 'e' && (user.role === 'admin' || currentTask.created_by === user.id)) { event.preventDefault(); setEditing(value => !value); return }
-      if (!typing && !event.ctrlKey && !event.metaKey && !event.altKey && event.key.toLowerCase() === 'm') { event.preventDefault(); document.querySelector<HTMLTextAreaElement>('.comment-composer textarea')?.focus(); return }
-      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+      if (shortcutsEnabled && !typing && !event.ctrlKey && !event.metaKey && !event.altKey && event.key.toLowerCase() === 'e' && (user.role === 'admin' || currentTask.created_by === user.id)) { event.preventDefault(); setEditing(value => !value); return }
+      if (shortcutsEnabled && !typing && !event.ctrlKey && !event.metaKey && !event.altKey && event.key.toLowerCase() === 'm') { event.preventDefault(); document.querySelector<HTMLTextAreaElement>('.comment-composer textarea')?.focus(); return }
+      if (shortcutsEnabled && (event.ctrlKey || event.metaKey) && event.key === 'Enter') {
         event.preventDefault()
         if (editing) document.querySelector<HTMLButtonElement>('.edit-task-form .button.primary')?.click()
         else if (comment.trim()) document.querySelector<HTMLButtonElement>('.comment-composer .button.primary')?.click()
@@ -286,7 +287,7 @@ export function TaskDialog({ task, user, onClose, onChanged }: { task: Task; use
     document.body.style.overflow = 'hidden'
     document.addEventListener('keydown', handleKeyDown)
     return () => { document.body.style.overflow = previousOverflow; document.removeEventListener('keydown', handleKeyDown) }
-  }, [onClose, editing, user.role, currentTask.created_by, user.id])
+  }, [onClose, editing, user.role, currentTask.created_by, user.id, shortcutsEnabled, comment])
 
   const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
   const history = useQuery({ queryKey: ['history', currentTask.id], queryFn: () => api.history(currentTask.id) })
