@@ -165,7 +165,7 @@ export function TasksPage(p: {
         })}</div>
       ) : (
         <div className="task-list-wrap"><table className="task-list-table">
-          <thead><tr><th>Задача</th><th>Статус</th><th>Приоритет</th><th>Исполнители</th><th>Создана</th><th>Срок</th></tr></thead>
+          <thead><tr><th>Задача</th><th>Статус</th><th>Приоритет</th><th>Исполнители</th><th>Создатель</th><th>Создана</th><th>Изменена</th><th>Срок</th></tr></thead>
           <tbody>{visibleTasks.map(task => <tr key={task.id} onClick={() => p.onOpen(task)} tabIndex={0} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); p.onOpen(task) } }}>
             <td><div className="list-task-title"><b>{task.title}</b><small>#{task.id.slice(0, 8).toUpperCase()}</small></div></td>
             <td><span className={'list-status status-label-' + task.status}>{STATUS_LABELS[task.status]}</span></td>
@@ -313,8 +313,15 @@ export function TaskDialog({ task, user, onClose, onChanged }: { task: Task; use
             <div className="task-properties">
               <label>Статус<select disabled={!canTransition || nextStatuses.length === 0} value={currentTask.status} onChange={event => chooseStatus(event.target.value)}><option value={currentTask.status}>{STATUS_LABELS[currentTask.status]}</option>{nextStatuses.map(status => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}</select></label>
               <label>Приоритет<span className={'priority ' + priorityClass[currentTask.priority]}><i />{PRIORITY_LABELS[currentTask.priority]}</span></label>
-              <label>Начало работ<span>{currentTask.working_started_date ? displayDate(currentTask.working_started_date) : 'Не начаты'}</span></label>
-              <label>Дедлайн<span>{displayDate(currentTask.planned_due_date)}</span></label>
+              <label>Плановое начало<span>{displayDate(currentTask.planned_start_date)}</span></label>
+              <label>Фактическое начало<span>{currentTask.working_started_date ? displayDate(currentTask.working_started_date) : 'Не начаты'}</span></label>
+              <label>Срок выполнения<span className={isOverdue(currentTask) ? 'due overdue' : 'due'}>{displayDate(currentTask.planned_due_date)}</span></label>
+            </div>
+            <div className="task-extra-meta">
+              <div><small>Создатель</small><b>{usersById.has(currentTask.created_by) ? userName(currentTask.created_by) : 'Загрузка…'}</b></div>
+              <div><small>Создана</small><b>{new Date(currentTask.created_at).toLocaleString('ru-RU')}</b></div>
+              <div><small>Текущий цикл</small><b>№ {currentTask.cycle_number}</b></div>
+              <div><small>Тип</small><b>{currentTask.type === 'regular' ? 'Повторяющаяся' : 'Обычная'}</b></div>
             </div>
             {pendingStatus && <section className="reason-panel"><label>Причина перехода<input required maxLength={2000} value={reason} onChange={event => setReason(event.target.value)} placeholder="Укажите причину" /></label>
               <div className="dialog-footer"><button type="button" className="button secondary" onClick={() => { setPendingStatus(null); setReason('') }}>Отмена</button><button type="button" className="button primary" disabled={!reason.trim() || transition.isPending} onClick={() => transition.mutate({ status: pendingStatus, transitionReason: reason.trim() })}>Подтвердить</button></div>
