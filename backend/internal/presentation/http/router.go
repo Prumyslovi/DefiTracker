@@ -12,7 +12,7 @@ import (
 
 func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHandler *AuthHandler,
 	taskHandler *TaskHandler, userHandler *UserHandler, recurrenceHandler *RecurrenceHandler,
-	notificationHandler *NotificationHandler, analyticsHandler *AnalyticsHandler) *gin.Engine {
+	notificationHandler *NotificationHandler, analyticsHandler *AnalyticsHandler, searchHandler *SearchHandler) *gin.Engine {
 	router := gin.New()
 
 	if err := router.SetTrustedProxies(nil); err != nil {
@@ -40,6 +40,7 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
 	})
 
 	api := router.Group("/api/v1")
+	api.GET("/search", AuthMiddleware(tokenManager, pool), searchHandler.Search)
 	auth := api.Group("/auth")
 	auth.POST("/login/session", authHandler.CreateLoginSession)
 	auth.POST("/login", authHandler.Login)
