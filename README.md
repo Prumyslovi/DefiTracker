@@ -105,6 +105,7 @@
 cd C:\Projects
 git clone https://github.com/Prumyslovi/DefiTracker.git
 cd .\DefiTracker
+git switch development
 ~~~
 
 3. Создайте конфигурацию:
@@ -139,6 +140,7 @@ docker compose run --rm --no-deps backend bootstrap-admin
 ~~~bash
 git clone https://github.com/Prumyslovi/DefiTracker.git
 cd DefiTracker
+git switch development
 cp .env.example .env
 chmod 600 .env
 ~~~
