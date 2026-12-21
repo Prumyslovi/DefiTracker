@@ -25,6 +25,7 @@ func (r *GlobalSearchRepository) Search(ctx context.Context, actorID string, isA
 			FROM tasks t
 			WHERE strpos(lower(t.title), lower($1)) > 0
 				OR strpos(lower(t.description), lower($1)) > 0
+				OR strpos(lower(t.id::text), lower($1)) > 0
 
 			UNION ALL
 
@@ -41,7 +42,8 @@ func (r *GlobalSearchRepository) Search(ctx context.Context, actorID string, isA
 			WHERE ($3::boolean OR s.created_by = $2 OR s.responsible_id = $2
 				OR EXISTS (SELECT 1 FROM regular_series_assignees a WHERE a.series_id=s.id AND a.user_id=$2))
 				AND (strpos(lower(s.title), lower($1)) > 0
-					OR strpos(lower(s.description), lower($1)) > 0)
+					OR strpos(lower(s.description), lower($1)) > 0
+					OR strpos(lower(s.id::text), lower($1)) > 0)
 
 			UNION ALL
 
