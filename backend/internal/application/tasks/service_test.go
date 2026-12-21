@@ -38,7 +38,7 @@ func ptrDate(value string) *time.Time {
 
 
 func TestCanTransition(t *testing.T) {
-	allowed := [][2]string{{"planned","in_progress"},{"in_progress","testing"},{"testing","successful"},{"successful","in_progress"}}
+	allowed := [][2]string{{"planned","in_progress"},{"in_progress","planned"},{"in_progress","testing"},{"testing","successful"},{"successful","in_progress"}}
 	for _, pair := range allowed {
 		if !CanTransition(pair[0],pair[1]) { t.Fatalf("transition %s -> %s should be allowed",pair[0],pair[1]) }
 	}
