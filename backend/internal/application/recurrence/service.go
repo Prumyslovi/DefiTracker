@@ -27,6 +27,7 @@ func(s *Service)Create(ctx context.Context,actorID,role string,in CreateInput)(*
 		in.NextDueDate.IsZero()||in.ReminderDaysBefore<0||in.ReminderDaysBefore>30||len(in.AssigneeIDs)>100{return nil,ErrInvalidInput}
 	if role!="admin"||strings.TrimSpace(in.ResponsibleID)==""{in.ResponsibleID=actorID}
 	if !domain.ValidUUID(in.ResponsibleID) { return nil, ErrInvalidInput }
+	loc,err:=time.LoadLocation("Europe/Moscow");if err!=nil{return nil,ErrInvalidInput};if in.NextDueDate.Format("2006-01-02")<time.Now().In(loc).Format("2006-01-02"){return nil,ErrInvalidInput}
 	in.AssigneeIDs=unique(in.AssigneeIDs)
 	for _, id := range in.AssigneeIDs { if !domain.ValidUUID(id) { return nil, ErrInvalidInput } }
 	return s.repo.Create(ctx,actorID,in)
