@@ -494,7 +494,7 @@ func (r *TaskRepository) HistoryReport(ctx context.Context, actor string, admin 
    FROM (
     SELECT h.task_id,h.cycle_id,h.created_at,h.previous_status,h.new_status,
      EXTRACT(EPOCH FROM (COALESCE(
-      LEAD(h.created_at) OVER (PARTITION BY h.task_id ORDER BY h.created_at),
+      LEAD(h.created_at) OVER (PARTITION BY h.task_id ORDER BY h.created_at,h.id),
       NOW()
      )-h.created_at))::bigint AS duration_seconds
     FROM task_status_history h
