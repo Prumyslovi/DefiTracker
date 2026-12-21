@@ -83,7 +83,7 @@ Returns current open/overdue counts, created task count and completed cycle coun
 
 Task reports are generated from GET /tasks using server-side filters and keyset pagination. The report UI currently supports task tables, date ranges, status, priority, assignee and overdue filters. It does not send SQL fragments or accept user-defined query expressions.
 
-A paginated GET /reports/history endpoint is implemented with date, actor and event-type filters. Results are restricted to tasks visible to the requesting user; administrators can review the full workspace. Duration-by-status aggregation is not yet implemented because the current status history does not expose a complete duration summary. Export is intentionally out of scope.
+A paginated GET /reports/history endpoint is implemented with date, actor and event-type filters. Results are restricted to tasks visible to the requesting user; administrators can review the full workspace. History rows for task creation and status transitions include the status name and duration in seconds until the next transition (or the current time for the active status). Export is intentionally out of scope.
 
 ## Security and query rules
 
