@@ -15,6 +15,7 @@ type AnalyticsRepository struct{pool *pgxpool.Pool}
 func NewAnalyticsRepository(pool *pgxpool.Pool)*AnalyticsRepository{return &AnalyticsRepository{pool:pool}}
 
 func(r *AnalyticsRepository)Dashboard(ctx context.Context,_ string,_ bool,assignedTo string,from,to time.Time)(*analyticsapp.Dashboard,error){
+	// Даты в фильтре трактуются как московские календарные дни, а не как UTC.
 	const query=`
 		WITH visible_tasks AS (
 			SELECT t.id,t.status::text AS status,t.priority::text AS priority,t.created_at,
