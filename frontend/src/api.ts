@@ -1,3 +1,4 @@
+import { writeClientLog } from './logger'
 import type { Comment, Dashboard, HistoryItem, HistoryReportItem, Notification, Page, RecurringOccurrence, RecurringSeries, Task, User } from './types'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
@@ -62,9 +63,22 @@ async function request<T>(path:string, init:RequestInit = {}, retry=true):Promis
   }
   if (!response.ok) {
     const body = await response.json().catch(()=>({}))
+    const requestId = response.headers.get('X-Request-ID') ?? (typeof body.request_id === 'string' ? body.request_id : undefined)
+    writeClientLog({
+      level: response.status >= 500 ? 'error' : 'warning',
+      category: 'http',
+      message: `API request failed: ${init.method ?? 'GET'} ${path} (${response.status})`,
+      details: {
+        method: init.method ?? 'GET',
+        path,
+        status: response.status,
+        requestId,
+        serverError: typeof body.error === 'string' ? body.error : undefined,
+      },
+    })
     const message = typeof body.error === 'string' ? (ERROR_TRANSLATIONS[body.error] ?? 'Не удалось выполнить запрос. Проверьте данные и повторите попытку.') : 'Не удалось выполнить запрос. Проверьте подключение и повторите попытку.'
-    const error = new Error(message) as Error & {status:number}
-    error.status=response.status; throw error
+    const error = new Error(message) as Error & {status:number; requestId?:string}
+    error.status=response.status; error.requestId=requestId; throw error
   }
   if (response.status===204) return undefined as T
   return response.json() as Promise<T>
