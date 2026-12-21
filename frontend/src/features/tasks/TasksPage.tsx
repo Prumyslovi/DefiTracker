@@ -118,6 +118,7 @@ export function TasksPage(p: {
   const activeFilters = [p.status, p.priority, p.assignee, p.creator, p.createdFrom, p.createdTo, dueFrom, dueTo, p.overdueOnly ? 'overdue' : ''].filter(Boolean).length
   const setViewMode = (next: 'board' | 'list') => { setView(next); localStorage.setItem('defitracker.tasks.view', next) }
   const setSortMode = (next: typeof sort) => { setSort(next); localStorage.setItem('defitracker.tasks.sort', next) }
+  // Локальные сочетания доски не перехватывают ввод текста и отключаются вместе с общей настройкой.
   useEffect(() => {
     const onShortcut = (event: KeyboardEvent) => {
       if (!p.shortcutsEnabled) return
