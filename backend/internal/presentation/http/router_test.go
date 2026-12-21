@@ -13,6 +13,6 @@ func TestNewRouterRegistersAllRoutes(t *testing.T) {
 			t.Fatalf("router registration panicked: %v", recovered)
 		}
 	}()
-	router := NewRouter(nil, nil, nil, nil, nil, nil, nil, nil)
+	router := NewRouter(nil, nil, nil, nil, nil, nil, nil, nil, nil)
 	if router == nil { t.Fatal("router is nil") }
 }
