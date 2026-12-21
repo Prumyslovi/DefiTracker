@@ -15,7 +15,10 @@ export function SettingsPage({theme,onThemeChange,shortcutsEnabled,onShortcutsCh
  shortcutsEnabled:boolean;onShortcutsChange:(enabled:boolean)=>void
 }) {
  const [fontSize,setFontSize]=useState(()=>Number(localStorage.getItem('defitracker.font-size')||'14'))
+ const [headingSizes,setHeadingSizes]=useState(()=>{try{const saved=JSON.parse(localStorage.getItem('defitracker.heading-sizes')||'{}');return {page:Number(saved.page)||28,section:Number(saved.section)||16,card:Number(saved.card)||13}}catch{return {page:28,section:16,card:13}}})
  useEffect(()=>{document.documentElement.style.setProperty('--ui-font-scale',String(fontSize/14));localStorage.setItem('defitracker.font-size',String(fontSize))},[fontSize])
+ useEffect(()=>{document.documentElement.style.setProperty('--heading-page-size',headingSizes.page+'px');document.documentElement.style.setProperty('--heading-section-size',headingSizes.section+'px');document.documentElement.style.setProperty('--heading-card-size',headingSizes.card+'px');localStorage.setItem('defitracker.heading-sizes',JSON.stringify(headingSizes))},[headingSizes])
+ const updateHeadingSize=(key:'page'|'section'|'card',value:number)=>setHeadingSizes(current=>({...current,[key]:value}))
  return <div className="page-stack">
   <PageHeading title="Настройки" subtitle="Внешний вид и поведение рабочего пространства"/>
   <section className="panel settings-panel">
@@ -31,6 +34,12 @@ export function SettingsPage({theme,onThemeChange,shortcutsEnabled,onShortcutsCh
   <section className="panel settings-panel">
    <div className="panel-heading"><div><h2><Type size={16}/> Размер текста</h2><p className="muted">Настройка масштаба текста интерфейса. Применяется сразу и сохраняется в браузере.</p></div></div>
    <label className="settings-font-size"><span><b>Размер основного текста</b><small className="muted">От 14 до 20 пикселей</small></span><strong>{fontSize}px</strong><input type="range" min={14} max={20} step={1} value={fontSize} onChange={event=>setFontSize(Number(event.target.value))}/></label>
+  </section>
+  <section className="panel settings-panel">
+   <div className="panel-heading"><div><h2><Type size={16}/> Размеры заголовков</h2><p className="muted">Настройте иерархию текста отдельно для основных заголовков, разделов и карточек.</p></div></div>
+   <label className="settings-font-size"><span><b>Заголовок страницы</b><small className="muted">22–36 пикселей</small></span><strong>{headingSizes.page}px</strong><input type="range" min={22} max={36} step={1} value={headingSizes.page} onChange={event=>updateHeadingSize('page',Number(event.target.value))}/></label>
+   <label className="settings-font-size"><span><b>Заголовок раздела</b><small className="muted">14–22 пикселя</small></span><strong>{headingSizes.section}px</strong><input type="range" min={14} max={22} step={1} value={headingSizes.section} onChange={event=>updateHeadingSize('section',Number(event.target.value))}/></label>
+   <label className="settings-font-size"><span><b>Заголовок карточки</b><small className="muted">12–18 пикселей</small></span><strong>{headingSizes.card}px</strong><input type="range" min={12} max={18} step={1} value={headingSizes.card} onChange={event=>updateHeadingSize('card',Number(event.target.value))}/></label>
   </section>
   <section className="panel settings-panel">
    <div className="panel-heading"><div><h2><Command size={16}/> Горячие клавиши</h2><p className="muted">Быстрые действия с клавиатуры. Можно полностью отключить.</p></div></div>
