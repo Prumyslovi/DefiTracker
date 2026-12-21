@@ -477,6 +477,7 @@ export function CreateTask({ onClose, onCreated, userIdForCreate }: { onClose: (
   const [assignees, setAssignees] = useState<string[]>([])
   const [formError, setFormError] = useState('')
   const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
+  useEffect(()=>{if(directory.data?.items.some(item=>item.id===userIdForCreate)&&assignees.length===0)setAssignees([userIdForCreate])},[directory.data,userIdForCreate])
   const mutation = useMutation({
     mutationFn: () => api.createTask({ title: title.trim(), description, priority, planned_start_date: start, planned_due_date: due, assignee_ids: assignees.length ? assignees : directory.data?.items.some(item=>item.id===userIdForCreate) ? [userIdForCreate] : [] }),
     onSuccess: onCreated,
