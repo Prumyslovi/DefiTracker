@@ -24,9 +24,10 @@ export function GlobalSearch({ onClose, onOpenTask, onOpenRecurring, onOpenPerso
   onOpenPerson: (id: string) => void
 }) {
   const [query, setQuery] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
   const [selectedIndex, setSelectedIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
-  const normalized = query.trim()
+  const normalized = debouncedQuery
   const search = useQuery({
     queryKey: ['global-search', normalized],
     queryFn: () => api.search(normalized),
@@ -38,6 +39,8 @@ export function GlobalSearch({ onClose, onOpenTask, onOpenRecurring, onOpenPerso
   const grouped = useMemo(() => items, [items])
 
   useEffect(() => { inputRef.current?.focus() }, [])
+  // Небольшая задержка не позволяет отправлять запрос на сервер после каждого нажатия клавиши.
+  useEffect(() => { const timer = window.setTimeout(() => setDebouncedQuery(query.trim()), 180); return () => window.clearTimeout(timer) }, [query])
   useEffect(() => { setSelectedIndex(0) }, [normalized])
 
   const openItem = (item: GlobalSearchResult) => {
