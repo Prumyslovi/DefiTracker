@@ -88,6 +88,7 @@ chmod 600 .env
 ```bash
 docker compose config
 docker compose up -d --build
+docker compose run --rm --no-deps backend bootstrap-admin
 docker compose ps
 docker compose logs --tail=100
 ```
