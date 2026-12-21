@@ -175,6 +175,27 @@ docker compose exec postgres psql -U defitracker_admin -d defitracker -c "SELECT
 
 Для новой базы значение уже входит в database/init/001_schema.sql; отдельная команда не нужна.
 
+## Небольшой набор тестовых данных
+
+Тестовые записи не создаются автоматически и не загружаются при старте приложения. После создания первого пользователя/администратора их можно добавить вручную:
+
+~~~powershell
+Get-Content .\\database\\seeds\\sample_data.sql | docker compose exec -T postgres psql -U defitracker_admin -d defitracker
+~~~
+
+Скрипт добавляет до 7 обычных задач и 2 серии напоминаний, назначая их первому активному пользователю. Повторный запуск не дублирует записи. В названиях используется префикс `DEMO ·`. Это тестовые данные в вашей локальной БД, а не отдельная демо-среда. Не запускайте скрипт на рабочей базе.
+
+## Обновление схемы БД
+
+Для существующей базы данных применяйте новые миграции после уже выполненных миграций, в порядке номеров:
+
+~~~powershell
+Get-Content .\\database\\migrations\\003_task_priority_unspecified.sql | docker compose exec -T postgres psql -U defitracker_admin -d defitracker
+Get-Content .\\database\\migrations\\004_recurring_series_management.sql | docker compose exec -T postgres psql -U defitracker_admin -d defitracker
+~~~
+
+Если миграция `003` уже применялась, повторно её запускать не нужно. Для новой базы обе структуры включены в `database/init/001_schema.sql`.
+
 ## Работа с ветками
 
 Обновить локальную ветку разработки:
