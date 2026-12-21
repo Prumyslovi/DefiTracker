@@ -25,7 +25,15 @@ function ReportVisualSummary({ tasks, history }: { tasks?: Task[]; history?: His
   if (tasks) return <div className="report-visual-grid">{groups.map(group=><section className="report-visual" key={group.title}><h3>{group.title}</h3>{group.items.length===0?<p className="muted">Нет данных</p>:group.items.sort((a,b)=>b[1]-a[1]).map(([key,value])=><div className="report-bar-row" key={key}><div><span>{group.labels[key as keyof typeof group.labels]??key}</span><b>{value}</b></div><i><span style={{width:`${value/Math.max(1,tasks.length)*100}%`,background:REPORT_COLORS[key]??'#8290A3'}}/></i></div>)}</section>)}</div>
   if (history) {
     const counts=Object.entries(history.reduce<Record<string,number>>((acc,event)=>{acc[event.event_type]=(acc[event.event_type]??0)+1;return acc},{})).sort((a,b)=>b[1]-a[1])
-    return <section className="report-visual"><h3>Состав событий</h3>{counts.length===0?<p className="muted">Нет событий</p>:counts.map(([key,value])=><div className="report-bar-row" key={key}><div><span>{EVENT_LABELS[key]??key}</span><b>{value}</b></div><i><span style={{width:`${value/Math.max(1,history.length)*100}%`}}/></i></div>)}</section>
+    const durations=Object.entries(history.reduce<Record<string,number>>((acc,event)=>{
+      if(event.status&&event.duration_seconds!==undefined)acc[event.status]=(acc[event.status]??0)+event.duration_seconds
+      return acc
+    },{})).sort((a,b)=>b[1]-a[1])
+    const maxDuration=Math.max(1,...durations.map(([,seconds])=>seconds))
+    return <div className="report-visual-grid">
+      <section className="report-visual"><h3>Состав событий</h3>{counts.length===0?<p className="muted">Нет событий</p>:counts.map(([key,value])=><div className="report-bar-row" key={key}><div><span>{EVENT_LABELS[key]??key}</span><b>{value}</b></div><i><span style={{width:`${value/Math.max(1,history.length)*100}%`}}/></i></div>)}</section>
+      <section className="report-visual"><h3>Время в статусах по событиям отчёта</h3>{durations.length===0?<p className="muted">В выбранной выборке нет переходов со временем</p>:durations.map(([key,seconds])=><div className="report-bar-row" key={key}><div><span>{STATUS_LABELS[key as keyof typeof STATUS_LABELS]??key}</span><b>{formatDuration(seconds)}</b></div><i><span style={{width:`${seconds/maxDuration*100}%`}}/></i></div>)}</section>
+    </div>
   }
   return null
 }
