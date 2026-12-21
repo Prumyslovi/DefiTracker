@@ -1,6 +1,8 @@
 import type { Comment, Dashboard, HistoryItem, HistoryReportItem, Notification, Page, RecurringOccurrence, RecurringSeries, Task, User } from './types'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
+import type { GlobalSearchResult } from './types'
+
 type Tokens = { access_token: string; refresh_token: string; expires_in: number; user: User }
 let accessToken: string | null = null
 let refreshToken: string | null = sessionStorage.getItem('defitracker.refresh')
@@ -68,6 +70,7 @@ async function request<T>(path:string, init:RequestInit = {}, retry=true):Promis
   return response.json() as Promise<T>
 }
 export const api = {
+  search:(query:string)=>request<{items:GlobalSearchResult[]}>(`/search?q=${encodeURIComponent(query)}`),
   createLoginSession:(email:string)=>request<{session_id:string;expires_in:number}>('/auth/login/session',{method:'POST',body:JSON.stringify({email})},false),
   login:(session_id:string,password:string)=>request<Tokens>('/auth/login',{method:'POST',body:JSON.stringify({session_id,password})},false),
   logout:async()=>{try{if(refreshToken)await request<void>('/auth/logout',{method:'POST',body:JSON.stringify({refresh_token:refreshToken})},false)}finally{clearSession()}},
