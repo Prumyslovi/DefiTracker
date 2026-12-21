@@ -148,6 +148,19 @@ func TestAnalyticsAndDeadlineNotificationsPostgres(t *testing.T) {
 	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "in_progress", ""); err != nil { t.Fatal(err) }
 	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "testing", ""); err != nil { t.Fatal(err) }
 	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "successful", ""); err != nil { t.Fatal(err) }
+	// Повторный запуск должен учитываться как отдельный завершённый цикл.
+	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "in_progress", "Повторный цикл"); err != nil { t.Fatal(err) }
+	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "testing", ""); err != nil { t.Fatal(err) }
+	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "successful", ""); err != nil { t.Fatal(err) }
+
+	// Отчёт истории не должен раскрывать события чужих задач.
+	hiddenHistory, err := taskRepo.HistoryReport(ctx, outsideUser, false, taskapp.HistoryReportFilter{Limit: 100})
+	if err != nil { t.Fatalf("load isolated history report: %v", err) }
+	for _, event := range hiddenHistory.Items {
+		if event.TaskID == completedTask.ID {
+			t.Fatalf("history report leaked another user's task: %+v", event)
+		}
+	}
 
 	overdueTask, err := taskRepo.Create(ctx, creator, taskapp.CreateInput{
 		Title: "Просроченная задача",
@@ -176,7 +189,7 @@ func TestAnalyticsAndDeadlineNotificationsPostgres(t *testing.T) {
 	analyticsRepo := NewAnalyticsRepository(appPool)
 	dashboard, err := analyticsRepo.Dashboard(ctx, creator, false, "", today, today)
 	if err != nil { t.Fatalf("load analytics dashboard: %v", err) }
-	if dashboard.CreatedInPeriod < 2 || dashboard.CompletedInPeriod < 1 || dashboard.OverdueTasks < 1 {
+	if dashboard.CreatedInPeriod < 2 || dashboard.CompletedInPeriod < 2 || dashboard.OverdueTasks < 1 {
 		t.Fatalf("analytics counters are incorrect: %+v", dashboard)
 	}
 	hidden, err := analyticsRepo.Dashboard(ctx, outsideUser, false, "", today, today)
