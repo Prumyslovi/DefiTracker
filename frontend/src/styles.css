@@ -226,3 +226,13 @@ kbd{display:inline-block;min-width:19px;margin:0 2px;padding:2px 5px;border:1px 
 .task-context-menu button:hover,.task-context-menu button:focus-visible{background:var(--surface-3);outline:none}
 @media(max-width:900px){.task-card-menu-trigger{opacity:1}}
 @media(max-width:560px){.task-card-menu-trigger{opacity:1;top:8px;right:7px}.task-card-shell .task-card{padding-right:38px}}
+
+.task-skeleton-hint{margin:0 0 2px;padding:10px 12px;border:1px solid var(--border);border-radius:7px;background:var(--surface-2);color:var(--text-muted);font-size:11px;line-height:1.55}
+.shortcut-help-backdrop{z-index:80}
+.shortcut-help-dialog{width:min(480px,94vw);max-height:85vh;overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:13px;box-shadow:var(--shadow)}
+.shortcut-help-list{display:grid;gap:0;padding:10px 22px 20px}
+.shortcut-help-row{min-height:43px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--border);font-size:12px}
+.shortcut-help-row kbd{min-width:28px}
+.shortcut-help-note{margin-top:15px;padding:12px;border-radius:8px;background:var(--surface-2);color:var(--text-muted);font-size:11px;line-height:1.8}
+.shortcut-help-list>p{margin:12px 0 0;font-size:10px;line-height:1.6}
+@media(max-width:560px){.shortcut-help-list{padding:8px 16px 16px}.shortcut-help-dialog .dialog-header{padding:15px 16px}}
