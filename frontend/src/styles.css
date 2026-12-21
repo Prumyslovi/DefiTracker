@@ -177,3 +177,13 @@
  .quick-filter{flex:1}
  .comment-edit-actions .button{flex:1}
 }
+
+.task-extra-meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:12px 0 16px;border-bottom:1px solid var(--border)}
+.task-extra-meta>div{display:grid;gap:5px;min-width:0}
+.task-extra-meta small{color:var(--text-muted);font-size:10px}
+.task-extra-meta b{font-size:11px;font-weight:600;overflow-wrap:anywhere}
+.task-list-table{min-width:1120px}
+.task-list-table td:nth-child(5){min-width:130px}
+.task-list-table td:nth-child(6),.task-list-table td:nth-child(7){white-space:nowrap}
+@media(max-width:900px){.task-extra-meta{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.task-extra-meta{grid-template-columns:1fr 1fr;gap:12px}}
