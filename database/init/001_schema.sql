@@ -25,6 +25,7 @@ CREATE TYPE task_status AS ENUM (
 );
 
 CREATE TYPE task_priority AS ENUM (
+    'undefined',
     'low',
     'normal',
     'high',
