@@ -59,7 +59,7 @@ export interface RecurringOccurrence {
 export interface HistoryReportItem {
  id:string; task_id:string; task_title:string; event_type:string
  old_value?:string; new_value?:string; reason?:string; actor_id:string
- actor_first_name:string; actor_last_name:string; created_at:string
+ actor_first_name:string; actor_last_name:string; created_at:string; status?:string; duration_seconds?:number
 }
 
 export interface GlobalSearchResult {
