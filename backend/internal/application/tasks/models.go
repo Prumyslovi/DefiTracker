@@ -115,6 +115,8 @@ type HistoryReportItem struct {
  ActorFirstName string `json:"actor_first_name"`
  ActorLastName string `json:"actor_last_name"`
  CreatedAt time.Time `json:"created_at"`
+ Status string `json:"status,omitempty"`
+ DurationSeconds *int64 `json:"duration_seconds,omitempty"`
 }
 type HistoryReportPage struct {
  Items []HistoryReportItem `json:"items"`
