@@ -136,15 +136,15 @@ func TestAnalyticsAndDeadlineNotificationsPostgres(t *testing.T) {
 	})
 	if err != nil { t.Fatalf("create completed task: %v", err) }
 	if _, err := taskRepo.AddComment(ctx, creator, false, completedTask.ID, "Упоминание для глобального поиска"); err != nil {
-		t.Fatalf("create searchable comment: %v", err)
+		t.Fatalf("не удалось добавить комментарий для проверки поиска: %v", err)
 	}
 	searchResults, err := NewGlobalSearchRepository(appPool).Search(ctx, creator, false, "глобального поиска", 30)
-	if err != nil { t.Fatalf("search workspace: %v", err) }
+	if err != nil { t.Fatalf("не удалось выполнить поиск по рабочему пространству: %v", err) }
 	foundComment := false
 	for _, item := range searchResults {
 		if item.Type == "comment" && item.TaskID == completedTask.ID { foundComment = true; break }
 	}
-	if !foundComment { t.Fatalf("global search did not return the matching task comment: %+v", searchResults) }
+	if !foundComment { t.Fatalf("глобальный поиск не вернул подходящий комментарий: %+v", searchResults) }
 	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "in_progress", ""); err != nil { t.Fatal(err) }
 	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "testing", ""); err != nil { t.Fatal(err) }
 	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "successful", ""); err != nil { t.Fatal(err) }
