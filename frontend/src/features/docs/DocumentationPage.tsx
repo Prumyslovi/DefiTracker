@@ -31,7 +31,7 @@ const sections = [
   ]},
   { title: 'Настройки и темы', icon: BookOpen, items: [
     ['Цветовая тема', 'Доступны графитовая, светлая, океаническая и лесная темы. Выбор применяется сразу и сохраняется в браузере.'],
-    ['Горячие клавиши', 'По умолчанию сочетания выключены, как в ClickUp. В настройках можно включить их или отключить в любой момент. Если они выключены, кнопки и меню продолжают работать обычным способом.'],
+    ['Горячие клавиши', 'Полный список сочетаний приведён ниже на этой странице. По умолчанию они выключены и включаются в настройках.'],
   ]},
   { title: 'Аналитика и Dashboard', icon: Activity, items: [
     ['Область анализа', 'По умолчанию показывается вся команда. Администратор может выбрать отдельного сотрудника. Обычный пользователь видит только задачи, доступные ему по рабочим правам.'],
@@ -71,6 +71,7 @@ export function DocumentationPage() {
   return <div className="page-stack documentation-page">
     <PageHeading title="Документация" subtitle="Инструкция по работе с ДефиТрекером" />
     <div className="documentation-intro"><BookOpen size={22}/><div><b>Справочник пользователя</b><p>Здесь собраны правила работы с задачами, фильтрами, горячими клавишами, мобильной версией и доступами.</p></div></div>
+    <section className="documentation-section documentation-hotkeys"><h2><Keyboard size={18}/>Горячие клавиши</h2><div className="documentation-hotkey-list"><div><b>T</b><span>Создать задачу</span></div><div><b>Ctrl + K</b><span>Открыть глобальный поиск</span></div><div><b>?</b><span>Открыть справку по клавишам</span></div><div><b>E</b><span>Включить редактирование открытой задачи</span></div><div><b>M</b><span>Перейти к полю комментария</span></div><div><b>Ctrl + Enter</b><span>Сохранить изменения или отправить комментарий</span></div><div><b>Esc</b><span>Закрыть окно или карточку</span></div></div><p className="documentation-footnote">Сочетания работают при включённой настройке и когда фокус не находится в поле ввода. На macOS вместо Ctrl используется Command.</p></section>
     <div className="documentation-sections">
       {sections.map(section => { const Icon = section.icon; return <section className="documentation-section" key={section.title}>
         <h2><Icon size={18}/>{section.title}</h2>
