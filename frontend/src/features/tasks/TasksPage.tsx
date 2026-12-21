@@ -171,7 +171,9 @@ export function TasksPage(p: {
             <td><span className={'list-status status-label-' + task.status}>{STATUS_LABELS[task.status]}</span></td>
             <td><span className={'priority ' + priorityClass[task.priority]}><i />{PRIORITY_LABELS[task.priority]}</span></td>
             <td>{task.assignee_ids.length ? task.assignee_ids.map(userName).join(', ') : 'Не назначено'}</td>
+            <td>{userName(task.created_by)}</td>
             <td>{displayDate(task.created_at)}</td>
+            <td>{displayDate(task.updated_at)}</td>
             <td><span className={isOverdue(task) ? 'due overdue' : 'due'}>{isOverdue(task) && <CircleAlert size={12} />}{displayDate(task.planned_due_date)}</span></td>
           </tr>)}</tbody>
         </table></div>
