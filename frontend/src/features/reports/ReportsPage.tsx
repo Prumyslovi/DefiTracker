@@ -42,9 +42,10 @@ export function ReportsPage(){
  const [kind,setKind]=useState<'tasks'|'history'>('tasks')
  const [reportMode,setReportMode]=useState<'dashboard'|'charts'|'list'>('dashboard')
  const [chartType,setChartType]=useState<'bar'|'donut'>('bar')
- const [showBuilder,setShowBuilder]=useState(false)
- const [period,setPeriod]=useState('30');const [status,setStatus]=useState('planned');const [priority,setPriority]=useState('')
- const [assigned,setAssigned]=useState('');const [overdueOnly,setOverdueOnly]=useState(false);const [eventType,setEventType]=useState('')
+ const [showParameters,setShowParameters]=useState(false)
+ const [status,setStatus]=useState('')
+ const [assigned,setAssigned]=useState('')
+ const [overdueOnly,setOverdueOnly]=useState(false)
  const [from,setFrom]=useState('');const [to,setTo]=useState('');const [submitted,setSubmitted]=useState<URLSearchParams|null>(null);const [submittedKind,setSubmittedKind]=useState<'tasks'|'history'|null>(null)
  const directory=useQuery({queryKey:['directory'],queryFn:api.directory})
  const tasksReport=useQuery({queryKey:['report-tasks',submitted?.toString()],queryFn:()=>fetchAllTasks(submitted!),enabled:!!submitted&&submittedKind==='tasks'})
@@ -53,28 +54,24 @@ export function ReportsPage(){
  const generatedHistory=historyReport.data??[]
  function generate(e:FormEvent){
   e.preventDefault();const p=new URLSearchParams();const endDate=to||toLocalDate(new Date())
-  let startDate=from
-  if(!startDate&&period!=='all')startDate=dateDaysAgo(endDate,Number(period))
   if(kind==='tasks'){
-   p.set('type','standard');if(status)p.set('status',status);if(priority)p.set('priority',priority);if(assigned)p.set('assigned_to',assigned);if(overdueOnly)p.set('overdue_only','true')
-   if(startDate)p.set('created_from',startDate);if(period!=='all'||to)p.set('created_to',endDate)
+   p.set('type','standard');if(status)p.set('status',status);if(assigned)p.set('assigned_to',assigned);if(overdueOnly)p.set('overdue_only','true')
+   if(from)p.set('created_from',from);if(to)p.set('created_to',endDate)
   }else{
-   if(assigned)p.set('actor_id',assigned);if(eventType)p.set('event_type',eventType)
-   if(startDate)p.set('from',startDate);if(period!=='all'||to)p.set('to',endDate)
+   if(assigned)p.set('actor_id',assigned)
+   if(from)p.set('from',from);if(to)p.set('to',endDate)
   }
   setSubmitted(p);setSubmittedKind(kind)
  }
  const loading=submittedKind==='tasks'?tasksReport.isLoading:historyReport.isLoading
  const error=submittedKind==='tasks'?tasksReport.error:historyReport.error
  return <div className="page-stack"><PageHeading title="Отчёты" subtitle="Готовые выборки по задачам и системным событиям"/>
- <div className="template-grid">{[['Все задачи за период','Список задач, созданных за выбранный период'],['Просроченные задачи','Активные задачи с истёкшим сроком'],['Работа сотрудников','Задачи, назначенные выбранному сотруднику'],['История изменений','Кто, когда и какие поля изменил']].map(([t,d])=><button type="button" className="template-card" key={t} onClick={()=>{const history=t.startsWith('История');setKind(history?'history':'tasks');setPeriod('30');setStatus('');setPriority('');setAssigned('');setEventType('');setOverdueOnly(t.startsWith('Просроченные'));setFrom('');setTo('');setSubmitted(null);setSubmittedKind(null);setShowBuilder(true)}}><span className="template-icon"><Activity size={18}/></span><b>{t}</b><small>{d}</small></button>)}</div>
- {showBuilder&&<form className="panel report-builder" onSubmit={generate}><div className="panel-heading"><div><h2>Параметры отчёта</h2><p className="muted">Уточните период и при необходимости выберите сотрудника или статус.</p></div></div>
+ <div className="template-grid">{[['Все задачи за период','Список задач, созданных за выбранный период'],['Просроченные задачи','Активные задачи с истёкшим сроком'],['Работа сотрудников','Задачи, назначенные выбранному сотруднику'],['История изменений','Кто, когда и какие поля изменил']].map(([t,d])=><button type="button" className="template-card" key={t} onClick={()=>{const history=t.startsWith('История');setKind(history?'history':'tasks');setStatus('');setAssigned('');setOverdueOnly(t.startsWith('Просроченные'));setFrom('');setTo('');setSubmitted(null);setSubmittedKind(null);setShowParameters(true)}}><span className="template-icon"><Activity size={18}/></span><b>{t}</b><small>{d}</small></button>)}</div>
+ {showParameters&&<form className="panel report-builder" onSubmit={generate}><div className="panel-heading"><div><h2>Параметры отчёта</h2><p className="muted">Уточните период и при необходимости выберите сотрудника или статус.</p></div></div>
  <div className="builder-grid">
- <label>Период<select value={period} onChange={e=>setPeriod(e.target.value)}><option value="7">7 дней</option><option value="30">30 дней</option><option value="90">90 дней</option><option value="all">Всё время</option></select></label>
  <label>Статус<select disabled={kind==='history'} value={status} onChange={e=>setStatus(e.target.value)}><option value="">Любой статус</option>{STATUSES.map(s=><option key={s} value={s}>{STATUS_LABELS[s]}</option>)}</select></label>
- <label>Приоритет<select disabled={kind==='history'} value={priority} onChange={e=>setPriority(e.target.value)}><option value="">Любой приоритет</option>{Object.entries(PRIORITY_LABELS).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
- <label>{kind==='history'?'Изменил':'Исполнитель'}<select value={assigned} onChange={e=>setAssigned(e.target.value)}><option value="">Все сотрудники</option>{directory.data?.items.map(u=><option key={u.id} value={u.id}>{u.first_name} {u.last_name}</option>)}</select></label>
- {kind==='history'?<label>Событие<select value={eventType} onChange={e=>setEventType(e.target.value)}><option value="">Все события</option><option value="created">Создание</option><option value="updated">Изменение</option><option value="status_changed">Смена статуса</option><option value="archived">Архивация</option><option value="unarchived">Восстановление</option><option value="comment_added">Комментарий</option><option value="comment_edited">Изменение комментария</option></select></label>:<label className="report-overdue"><span><input type="checkbox" checked={overdueOnly} onChange={e=>setOverdueOnly(e.target.checked)}/> Только просроченные</span></label>}
+ <label>{kind==='history'?'Сотрудник':'Исполнитель'}<select value={assigned} onChange={e=>setAssigned(e.target.value)}><option value="">Все сотрудники</option>{directory.data?.items.map(u=><option key={u.id} value={u.id}>{u.first_name} {u.last_name}</option>)}</select></label>
+ {kind==='tasks'&&<label className="report-overdue"><span><input type="checkbox" checked={overdueOnly} onChange={e=>setOverdueOnly(e.target.checked)}/> Только просроченные</span></label>}
  <label>С даты<input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>По дату<input type="date" value={to} onChange={e=>setTo(e.target.value)}/></label></div>
  <button className="button primary" disabled={Boolean(from&&to&&from>to)}>Сформировать отчёт</button></form>}
  {submitted&&submittedKind&&<section className="panel report-results"><div className="report-result-toolbar"><div><h2>Результат отчёта</h2><p className="muted">{loading?'Загрузка…':submittedKind==='tasks'?'Найдено задач: '+generatedTasks.length:'Событий: '+generatedHistory.length}</p></div><div className="report-view-switch" role="group" aria-label="Вид отчёта"><button type="button" className={reportMode==='dashboard'?'button primary':'button secondary'} onClick={()=>setReportMode('dashboard')}>Обзор</button><button type="button" className={reportMode==='charts'?'button primary':'button secondary'} onClick={()=>setReportMode('charts')}>Графики</button><button type="button" className={reportMode==='list'?'button primary':'button secondary'} onClick={()=>setReportMode('list')}>Список</button></div></div>{reportMode==='charts'&&<div className="report-chart-type-row"><label className="report-chart-type">Тип графика<select value={chartType} onChange={e=>setChartType(e.target.value as 'bar'|'donut')}><option value="bar">Столбчатая диаграмма</option><option value="donut">Круговая диаграмма</option></select></label></div>}
