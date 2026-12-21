@@ -663,3 +663,27 @@ input[type=date]:hover::-webkit-calendar-picker-indicator{opacity:1}
 @media(max-width:1250px){.kanban-board{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){.kanban-board{grid-template-columns:repeat(2,minmax(0,1fr))}.report-result-toolbar{align-items:flex-start;flex-direction:column}.report-view-switch{margin-left:0;justify-content:flex-start}.task-calendar{overflow-x:auto}.task-calendar-grid{min-width:700px}.task-calendar-header h2{min-width:0;font-size:15px}}
 @media(max-width:520px){.kanban-board{grid-template-columns:1fr}.task-calendar-header{gap:4px}.task-calendar-header .button{padding:7px}}
+
+
+/* Shared application date picker */
+.app-date-picker{position:relative;min-width:0}
+.app-date-trigger{width:100%;min-height:38px;display:flex;align-items:center;gap:9px;padding:8px 11px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);color:var(--text);text-align:left;transition:border-color .16s,background .16s}
+.app-date-trigger:hover,.app-date-trigger[aria-expanded=true]{border-color:var(--accent);background:var(--surface-3)}
+.app-date-trigger svg{flex:none;color:var(--accent)}
+.app-date-trigger span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.app-date-trigger .placeholder{color:var(--text-muted)}
+.app-date-popover{position:absolute;z-index:110;top:calc(100% + 7px);left:0;width:292px;padding:12px;background:var(--surface);border:1px solid var(--border);border-radius:11px;box-shadow:var(--shadow);animation:date-pop-in .14s ease-out}
+.app-date-popover>header{display:grid;grid-template-columns:34px 1fr 34px;align-items:center;gap:6px;margin-bottom:10px}
+.app-date-popover>header strong{text-align:center;text-transform:capitalize;font-size:13px}
+.app-date-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.app-date-weekday{display:grid;place-items:center;height:28px;color:var(--text-muted);font-size:10px;font-weight:650}
+.app-date-day{height:32px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--text);font-size:11px}
+.app-date-day:hover:not(:disabled){background:var(--surface-3);border-color:var(--border)}
+.app-date-day.outside{color:var(--text-muted);opacity:.55}
+.app-date-day.today{border-color:var(--accent);color:var(--accent);font-weight:700}
+.app-date-day.selected{background:var(--accent);color:#08231f;font-weight:750}
+.app-date-day:disabled{opacity:.22;cursor:not-allowed}
+.app-date-popover>footer{display:flex;justify-content:space-between;border-top:1px solid var(--border);margin-top:10px;padding-top:8px}
+.app-date-popover .text-button{font-size:11px}
+@keyframes date-pop-in{from{opacity:0;transform:translateY(-4px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:520px){.app-date-popover{width:min(292px,calc(100vw - 48px))}}
