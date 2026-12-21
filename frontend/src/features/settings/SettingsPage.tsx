@@ -14,11 +14,11 @@ export function SettingsPage({theme,onThemeChange,shortcutsEnabled,onShortcutsCh
  theme:Theme;onThemeChange:(theme:Theme)=>void
  shortcutsEnabled:boolean;onShortcutsChange:(enabled:boolean)=>void
 }) {
- const [fontSize,setFontSize]=useState(()=>Number(localStorage.getItem('defitracker.font-size')||'14'))
+ const [fontSize,setFontSize]=useState(()=>{const value=Number(localStorage.getItem('defitracker.font-size')||'14');return Number.isFinite(value)&&value>=14&&value<=20?value:14})
  const [headingSizes,setHeadingSizes]=useState(()=>{try{const saved=JSON.parse(localStorage.getItem('defitracker.heading-sizes')||'{}');return {page:Number(saved.page)||20,section:Number(saved.section)||18,card:Number(saved.card)||16}}catch{return {page:20,section:18,card:16}}})
  useEffect(()=>{document.documentElement.style.setProperty('--ui-font-scale',String(fontSize/14));localStorage.setItem('defitracker.font-size',String(fontSize))},[fontSize])
  useEffect(()=>{document.documentElement.style.setProperty('--heading-page-size',headingSizes.page+'px');document.documentElement.style.setProperty('--heading-section-size',headingSizes.section+'px');document.documentElement.style.setProperty('--heading-card-size',headingSizes.card+'px');localStorage.setItem('defitracker.heading-sizes',JSON.stringify(headingSizes))},[headingSizes])
- const updateHeadingSize=(key:'page'|'section'|'card',value:number)=>setHeadingSizes(current=>({...current,[key]:value}))
+ const updateHeadingSize=(key:'page'|'section'|'card',value:number)=>setHeadingSizes(current=>({...current,[key]:Math.max(key==='page'?20: key==='section'?16:14,Math.min(key==='page'?30:key==='section'?24:20,Number.isFinite(value)?value:(key==='page'?20:key==='section'?18:16)))}))
  return <div className="page-stack">
   <PageHeading title="Настройки" subtitle="Внешний вид и поведение рабочего пространства"/>
   <section className="panel settings-panel">
@@ -33,7 +33,7 @@ export function SettingsPage({theme,onThemeChange,shortcutsEnabled,onShortcutsCh
   </section>
   <section className="panel settings-panel">
    <div className="panel-heading"><div><h2><Type size={16}/> Размер текста</h2><p className="muted">Настройка масштаба текста интерфейса. Применяется сразу и сохраняется в браузере.</p></div></div>
-   <label className="settings-font-size"><span><b>Размер основного текста</b><small className="muted">От 14 до 20 пикселей</small></span><strong>{fontSize}px</strong><input type="range" min={14} max={20} step={1} value={fontSize} onChange={event=>setFontSize(Number(event.target.value))}/></label>
+   <label className="settings-font-size settings-number-size"><span><b>Размер основного текста</b><small className="muted">14–20 px</small></span><input aria-label="Размер основного текста" type="number" min={14} max={20} step={1} value={fontSize} onChange={event=>setFontSize(Math.max(14,Math.min(20,Number(event.target.value)||14)))}/></label>
   </section>
   <section className="panel settings-panel">
    <div className="panel-heading"><div><h2><Type size={16}/> Размеры заголовков</h2><p className="muted">Настройте иерархию текста отдельно для основных заголовков, разделов и карточек.</p></div></div>
