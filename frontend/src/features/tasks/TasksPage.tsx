@@ -215,10 +215,19 @@ export function TasksPage(p: {
 export function TaskCard({ task, onClick }: { task: Task; onClick: () => void }) {
   const overdue = isOverdue(task)
   const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!menuOpen) return
+    const closeOnOutsideClick = (event: MouseEvent) => { if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false) }
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenuOpen(false) }
+    document.addEventListener('mousedown', closeOnOutsideClick)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => { document.removeEventListener('mousedown', closeOnOutsideClick); document.removeEventListener('keydown', closeOnEscape) }
+  }, [menuOpen])
   const copyId = async () => {
     try { await navigator.clipboard.writeText(task.id); setMenuOpen(false) } catch { setMenuOpen(false) }
   }
-  return <div className="task-card-shell" onContextMenu={event => { event.preventDefault(); setMenuOpen(true) }}>
+  return <div ref={menuRef} className="task-card-shell" onContextMenu={event => { event.preventDefault(); setMenuOpen(true) }}>
     <button type="button" className="task-card" onClick={onClick}>
       <div className="task-card-top"><span className="task-id">#{task.id.slice(0, 8).toUpperCase()}</span><span className={'priority ' + priorityClass[task.priority]}><i />{PRIORITY_LABELS[task.priority]}</span></div>
       <strong>{task.title}</strong>
@@ -273,6 +282,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (document.querySelector('.global-search-dialog')) return
       if (event.key === 'Escape') { onClose(); return }
       const target = event.target as HTMLElement | null
       const typing = Boolean(target && (target.isContentEditable || ['INPUT','TEXTAREA','SELECT'].includes(target.tagName)))
