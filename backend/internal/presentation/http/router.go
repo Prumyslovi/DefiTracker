@@ -2,6 +2,7 @@ package http
 
 import (
 	"net/http"
+	"fmt"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -21,7 +22,9 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
 		RequestIDMiddleware(),
 		SecurityHeadersMiddleware(),
 		MaxRequestBodySize(1<<20),
-		gin.Logger(),
+		gin.LoggerWithFormatter(func(param gin.LogFormatterParams) string {
+			return fmt.Sprintf("Запрос: метод=%s путь=%s статус=%d длительность=%s IP=%s\n", param.Method, param.Path, param.StatusCode, param.Latency, param.ClientIP)
+		}),
 		gin.Recovery(),
 	)
 
