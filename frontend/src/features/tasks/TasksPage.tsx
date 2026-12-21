@@ -202,7 +202,6 @@ export function TasksPage(p: {
             <div className="shortcut-help-row"><span>Создать задачу</span><kbd>T</kbd></div>
             <div className="shortcut-help-row"><span>Открыть глобальный поиск</span><kbd>Ctrl</kbd><kbd>K</kbd></div>
             <div className="shortcut-help-row"><span>Показать эту справку</span><kbd>?</kbd></div>
-            <div className="shortcut-help-row"><span>Открыть выбранную задачу</span><kbd>Enter</kbd></div>
             <div className="shortcut-help-row"><span>Закрыть карточку или окно</span><kbd>Esc</kbd></div>
             <div className="shortcut-help-note">В карточке задачи: <kbd>E</kbd> — редактировать, <kbd>M</kbd> — перейти к комментарию, <kbd>Ctrl</kbd> + <kbd>Enter</kbd> — сохранить изменения или отправить комментарий.</div>
             <p className="muted">Сочетания не срабатывают, пока курсор находится в поле ввода. На мобильном устройстве используйте кнопки интерфейса.</p>
@@ -240,7 +239,7 @@ export function TaskCard({ task, onClick }: { task: Task; onClick: () => void })
     <button type="button" className="task-card-menu-trigger" aria-label="Действия с задачей" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}><MoreHorizontal size={16}/></button>
     {menuOpen && <div className="task-context-menu" role="menu">
       <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onClick() }}>Открыть карточку</button>
-      <button type="button" role="menuitem" onClick={copyId}>Копировать номер</button><div className="task-context-shortcuts">T — новая задача<br/>Ctrl + K — глобальный поиск<br/>E — редактировать карточку</div>
+      <button type="button" role="menuitem" onClick={copyId}>Копировать номер</button><div className="task-context-shortcuts">T — создать задачу<br/>Ctrl + K — глобальный поиск<br/>E — редактировать карточку при наличии прав</div>
     </div>}
   </div>
 }
