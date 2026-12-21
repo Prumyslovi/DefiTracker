@@ -1,0 +1,37 @@
+import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+
+type DatePickerProps = {
+  value: string
+  onChange: (value: string) => void
+  min?: string
+  max?: string
+  placeholder?: string
+  disabled?: boolean
+  ariaLabel?: string
+}
+
+const pad=(value:number)=>String(value).padStart(2,'0')
+const toKey=(date:Date)=>`${date.getFullYear()}-${pad(date.getMonth()+1)}-${pad(date.getDate())}`
+const parse=(value:string)=>{if(!value)return null;const [year,month,day]=value.slice(0,10).split('-').map(Number);if(!year||!month||!day)return null;return new Date(year,month-1,day)}
+
+export function DatePicker({value,onChange,min,max,placeholder='Выберите дату',disabled=false,ariaLabel='Выбрать дату'}:DatePickerProps){
+  const [open,setOpen]=useState(false)
+  const selected=parse(value)
+  const [month,setMonth]=useState(()=>{const date=selected??new Date();return new Date(date.getFullYear(),date.getMonth(),1)})
+  const root=useRef<HTMLDivElement>(null)
+  useEffect(()=>{if(selected)setMonth(new Date(selected.getFullYear(),selected.getMonth(),1))},[value])
+  useEffect(()=>{if(!open)return;const close=(event:PointerEvent)=>{if(root.current&&!root.current.contains(event.target as Node))setOpen(false)};const key=(event:KeyboardEvent)=>{if(event.key==='Escape')setOpen(false)};document.addEventListener('pointerdown',close);document.addEventListener('keydown',key);return()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',key)}},[open])
+  const days=useMemo(()=>{const offset=(month.getDay()+6)%7;return Array.from({length:42},(_,index)=>new Date(month.getFullYear(),month.getMonth(),index-offset+1))},[month])
+  const label=selected?selected.toLocaleDateString('ru-RU',{day:'2-digit',month:'long',year:'numeric'}):''
+  return <div className="app-date-picker" ref={root}>
+    <button type="button" className="app-date-trigger" aria-label={ariaLabel} aria-expanded={open} disabled={disabled} onClick={()=>setOpen(current=>!current)}>
+      <CalendarDays size={15}/><span className={value?'':'placeholder'}>{label||placeholder}</span>
+    </button>
+    {open&&<div className="app-date-popover" role="dialog" aria-label="Календарь">
+      <header><button type="button" className="icon-btn" onClick={()=>setMonth(current=>new Date(current.getFullYear(),current.getMonth()-1,1))} aria-label="Предыдущий месяц"><ChevronLeft size={17}/></button><strong>{month.toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</strong><button type="button" className="icon-btn" onClick={()=>setMonth(current=>new Date(current.getFullYear(),current.getMonth()+1,1))} aria-label="Следующий месяц"><ChevronRight size={17}/></button></header>
+      <div className="app-date-grid">{['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(day=><span className="app-date-weekday" key={day}>{day}</span>)}{days.map(day=>{const key=toKey(day),outside=day.getMonth()!==month.getMonth(),blocked=Boolean((min&&key<min)||(max&&key>max));return <button type="button" key={key} disabled={blocked} className={'app-date-day'+(outside?' outside':'')+(key===value?' selected':'')+(key===toKey(new Date())?' today':'')} onClick={()=>{onChange(key);setOpen(false)}}>{day.getDate()}</button>})}</div>
+      <footer><button type="button" className="text-button" onClick={()=>{onChange('');setOpen(false)}}>Очистить</button><button type="button" className="text-button" onClick={()=>{onChange(toKey(new Date()));setOpen(false)}}>Сегодня</button></footer>
+    </div>}
+  </div>
+}
