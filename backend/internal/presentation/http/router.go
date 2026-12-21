@@ -22,12 +22,13 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
 	router.Use(
 		RequestIDMiddleware(),
 		SecurityHeadersMiddleware(),
+		ErrorLoggingMiddleware(),
 		MaxRequestBodySize(1<<20),
 		gin.LoggerWithFormatter(func(param gin.LogFormatterParams) string {
 			return fmt.Sprintf("Запрос: метод=%s путь=%s статус=%d длительность=%s IP=%s\n", param.Method, param.Path, param.StatusCode, param.Latency, param.ClientIP)
 		}),
 		gin.CustomRecovery(func(c *gin.Context, recovered any) {
-			log.Printf("Необработанная ошибка при обработке запроса: %v", recovered)
+			log.Printf("Необработанная ошибка: id=%s путь=%s причина=%v", c.GetString(requestIDKey), c.Request.URL.Path, recovered)
 			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "Внутренняя ошибка сервера."})
 		}),
 	)
