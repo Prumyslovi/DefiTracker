@@ -239,7 +239,7 @@ export function TaskCard({ task, onClick }: { task: Task; onClick: () => void })
     <button type="button" className="task-card-menu-trigger" aria-label="Действия с задачей" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}><MoreHorizontal size={16}/></button>
     {menuOpen && <div className="task-context-menu" role="menu">
       <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onClick() }}>Открыть карточку</button>
-      <button type="button" role="menuitem" onClick={copyId}>Копировать номер</button><div className="task-context-shortcuts">T — создать задачу<br/>Ctrl + K — глобальный поиск<br/>E — редактировать карточку при наличии прав</div>
+      <button type="button" role="menuitem" onClick={copyId}>Копировать номер</button><div className="task-context-shortcuts">Если включены:<br/>T — создать задачу<br/>Ctrl + K — глобальный поиск<br/>E — редактировать при наличии прав</div>
     </div>}
   </div>
 }
