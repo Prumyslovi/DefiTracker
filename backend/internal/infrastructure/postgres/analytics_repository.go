@@ -88,7 +88,7 @@ func(r *AnalyticsRepository)Dashboard(ctx context.Context,assignedTo string,from
 							AND v.planned_due_date<(NOW() AT TIME ZONE 'Europe/Moscow')::date) AS overdue_tasks
 					FROM task_assignees a JOIN visible_tasks v ON v.id=a.task_id GROUP BY a.user_id
 				) x ON x.user_id=u.id
-				WHERE u.is_active=TRUE AND ($1::uuid IS NULL OR u.id=$3)
+				WHERE u.is_active=TRUE AND ($1::uuid IS NULL OR u.id=$1)
 			),'[]'::jsonb)
 		FROM visible_tasks
 	`
