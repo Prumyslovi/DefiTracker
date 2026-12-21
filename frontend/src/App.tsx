@@ -35,13 +35,14 @@ function App(){
    const typing=Boolean(target&&(target.isContentEditable||['INPUT','TEXTAREA','SELECT'].includes(target.tagName)))
    if(event.key==='Escape'&&globalSearchOpen){setGlobalSearchOpen(false);return}
    if(typing||event.altKey)return
+   if(event.key==='?'&&!['/','/tasks'].includes(window.location.pathname)){event.preventDefault();navigate('/documentation');return}
    if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){event.preventDefault();setGlobalSearchOpen(true);return}
    if(event.ctrlKey||event.metaKey)return
    if(event.key.toLowerCase()==='t'&&!document.querySelector('.task-dialog,.create-dialog,.global-search-dialog')){event.preventDefault();setCreateOpen(true)}
   }
   window.addEventListener('keydown',onGlobalShortcut)
   return()=>window.removeEventListener('keydown',onGlobalShortcut)
- },[user,shortcutsEnabled,globalSearchOpen])
+ },[user,shortcutsEnabled,globalSearchOpen,navigate])
  useEffect(()=>{if(!user&&sessionStorage.getItem('defitracker.refresh'))restoreRefreshToken().then(ok=>{if(ok)setUser(getStoredUser())})},[])
  const tasksQuery=useQuery({queryKey:['tasks',search,filterStatus,filterPriority,filterAssignee,filterCreator,createdFrom,createdTo,overdueOnly],queryFn:()=>{const p=new URLSearchParams();if(search.trim())p.set('search',search.trim());if(filterStatus)p.set('status',filterStatus);if(filterPriority)p.set('priority',filterPriority);if(filterAssignee)p.set('assigned_to',filterAssignee);if(filterCreator)p.set('created_by',filterCreator);if(createdFrom)p.set('created_from',createdFrom);if(createdTo)p.set('created_to',createdTo);if(overdueOnly)p.set('overdue_only','true');return fetchAllTasks(p)},enabled:!!user})
  const tasks=tasksQuery.data??[]
