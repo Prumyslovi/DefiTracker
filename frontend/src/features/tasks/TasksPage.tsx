@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarDays, CircleAlert, LayoutGrid, List, MoreHorizontal, Pencil, Plus, SlidersHorizontal, Users, X } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, CircleAlert, LayoutGrid, List, MoreHorizontal, Pencil, Plus, SlidersHorizontal, Users, X } from 'lucide-react'
 import { api } from '../../api'
 import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type HistoryItem, type Priority, type Task, type TaskStatus, type User } from '../../types'
 import { PageHeading } from '../../shared/ui/PageHeading'
@@ -91,7 +91,8 @@ export function TasksPage(p: {
     const saved = localStorage.getItem('defitracker.tasks.sort')
     return saved === 'oldest' || saved === 'due' || saved === 'priority' || saved === 'title' || saved === 'updated' ? saved : 'newest'
   })
-  const [view, setView] = useState<'board' | 'list' | 'grid'>(() => { const saved=localStorage.getItem('defitracker.tasks.view'); return saved==='list'||saved==='grid'?saved:'board' })
+  const [view, setView] = useState<'board' | 'list' | 'calendar'>(() => { const saved=localStorage.getItem('defitracker.tasks.view'); return saved==='list'||saved==='calendar'?saved:'board' })
+  const [calendarMonth,setCalendarMonth]=useState(()=>{const now=new Date();return new Date(now.getFullYear(),now.getMonth(),1)})
   const queryClient=useQueryClient()
   const [draggedTask,setDraggedTask]=useState<string|null>(null)
   const moveTask=useMutation({mutationFn:({id,status,reason}:{id:string;status:TaskStatus;reason?:string})=>api.transition(id,status,reason??''),onSuccess:()=>queryClient.invalidateQueries({queryKey:['tasks']}),onError:(error:Error)=>setMoveError(error.message || 'Не удалось изменить статус.')})
@@ -120,7 +121,9 @@ export function TasksPage(p: {
   const overdueCount = visibleTasks.filter(isOverdue).length
   const activeCount = visibleTasks.filter(task => !['successful', 'not_relevant'].includes(task.status)).length
   const activeFilters = [p.status, p.priority, p.assignee, p.creator, p.createdFrom, p.createdTo, dueFrom, dueTo, p.overdueOnly ? 'overdue' : ''].filter(Boolean).length
-  const setViewMode = (next: 'board' | 'list' | 'grid') => { setView(next); localStorage.setItem('defitracker.tasks.view', next) }
+  const setViewMode = (next: 'board' | 'list' | 'calendar') => { setView(next); localStorage.setItem('defitracker.tasks.view', next) }
+  const calendarOffset=(calendarMonth.getDay()+6)%7
+  const calendarDays=Array.from({length:42},(_,index)=>new Date(calendarMonth.getFullYear(),calendarMonth.getMonth(),index-calendarOffset+1))
   const setSortMode = (next: typeof sort) => { setSort(next); localStorage.setItem('defitracker.tasks.sort', next) }
   // Локальные сочетания доски не перехватывают ввод текста и отключаются вместе с общей настройкой.
   useEffect(() => {
@@ -156,7 +159,7 @@ export function TasksPage(p: {
         <div className="view-switch" role="group" aria-label="Представление задач">
           <button type="button" className={view === 'board' ? 'button secondary selected-view' : 'button secondary'} onClick={() => setViewMode('board')} title="Канбан-доска"><LayoutGrid size={15} />Доска</button>
           <button type="button" className={view === 'list' ? 'button secondary selected-view' : 'button secondary'} onClick={() => setViewMode('list')} title="Список"><List size={15} />Список</button>
-          <button type="button" className={view === 'grid' ? 'button secondary selected-view' : 'button secondary'} onClick={() => setViewMode('grid')} title="Карточки"><LayoutGrid size={15} />Карточки</button>
+          <button type="button" className={view === 'calendar' ? 'button secondary selected-view' : 'button secondary'} onClick={() => setViewMode('calendar')} title="Календарь"><CalendarDays size={15} />Календарь</button>
         </div>
       </div>
       <div className="task-shortcut-hint">Быстрые клавиши: <kbd>N</kbd> — новая задача, <kbd>/</kbd> — поиск</div>
@@ -187,8 +190,12 @@ export function TasksPage(p: {
             <div className="kanban-cards">{items.length === 0 ? <div className="column-empty">Перетащите задачу сюда</div> : items.map(task => <TaskCard key={task.id} task={task} onClick={() => p.onOpen(task)} onDragStart={id=>{setDraggedTask(id)}} />)}</div>
           </section>
         })}</div>
-      ) : view === 'grid' ? (
-        <div className="task-card-grid">{visibleTasks.map(task=><TaskCard key={task.id} task={task} onClick={()=>p.onOpen(task)}/>)}</div>
+      ) : view === 'calendar' ? (
+        <section className="task-calendar">
+          <header className="task-calendar-header"><button type="button" className="icon-btn" onClick={()=>setCalendarMonth(value=>new Date(value.getFullYear(),value.getMonth()-1,1))} aria-label="Предыдущий месяц"><ChevronLeft size={18}/></button><h2>{calendarMonth.toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</h2><button type="button" className="icon-btn" onClick={()=>setCalendarMonth(value=>new Date(value.getFullYear(),value.getMonth()+1,1))} aria-label="Следующий месяц"><ChevronRight size={18}/></button><button type="button" className="button secondary" onClick={()=>setCalendarMonth(new Date(new Date().getFullYear(),new Date().getMonth(),1))}>Сегодня</button></header>
+          <div className="task-calendar-grid">{['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(day=><div className="task-calendar-weekday" key={day}>{day}</div>)}{calendarDays.map(day=>{const key=[day.getFullYear(),String(day.getMonth()+1).padStart(2,'0'),String(day.getDate()).padStart(2,'0')].join('-');const dayTasks=visibleTasks.filter(task=>dateValue(task.planned_due_date)===key||(!task.planned_due_date&&dateValue(task.planned_start_date)===key));return <div className={'task-calendar-day'+(day.getMonth()!==calendarMonth.getMonth()?' outside':'')+(key===dateValue(new Date().toISOString())?' today':'')} key={key}><span className="task-calendar-date">{day.getDate()}</span><div className="task-calendar-items">{dayTasks.map(task=><button type="button" key={task.id} className={'task-calendar-item status-label-'+task.status} title={task.title} onClick={()=>p.onOpen(task)}>{task.title}</button>)}</div></div>})}</div>
+          <p className="task-calendar-hint">Задачи отображаются по сроку выполнения. Если срок не задан — по плановой дате начала.</p>
+        </section>
       ) : (
         <div className="task-list-wrap"><table className="task-list-table">
           <thead><tr><th>Задача</th><th>Статус</th><th>Приоритет</th><th>Исполнители</th><th>Создатель</th><th>Создана</th><th>Изменена</th><th>Срок</th></tr></thead>
