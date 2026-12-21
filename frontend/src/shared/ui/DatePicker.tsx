@@ -20,7 +20,7 @@ export function DatePicker({value,onChange,min,max,placeholder='Выберите
   const selected=parse(value)
   const [month,setMonth]=useState(()=>{const date=selected??new Date();return new Date(date.getFullYear(),date.getMonth(),1)})
   const root=useRef<HTMLDivElement>(null)
-  useEffect(()=>{if(selected)setMonth(new Date(selected.getFullYear(),selected.getMonth(),1))},[value])
+  useEffect(()=>{const date=parse(value);if(date)setMonth(new Date(date.getFullYear(),date.getMonth(),1))},[value])
   useEffect(()=>{if(!open)return;const close=(event:PointerEvent)=>{if(root.current&&!root.current.contains(event.target as Node))setOpen(false)};const key=(event:KeyboardEvent)=>{if(event.key==='Escape')setOpen(false)};document.addEventListener('pointerdown',close);document.addEventListener('keydown',key);return()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',key)}},[open])
   const days=useMemo(()=>{const offset=(month.getDay()+6)%7;return Array.from({length:42},(_,index)=>new Date(month.getFullYear(),month.getMonth(),index-offset+1))},[month])
   const label=selected?selected.toLocaleDateString('ru-RU',{day:'2-digit',month:'long',year:'numeric'}):''
