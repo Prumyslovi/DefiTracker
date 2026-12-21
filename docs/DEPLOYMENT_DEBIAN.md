@@ -115,6 +115,29 @@ sudo ufw status
 
 Не выполняйте docker compose down -v: ключ -v удаляет именованные тома и может привести к потере базы данных.
 
+Если обновляется уже существующая база со старой версии, сначала сделайте резервную копию и остановите backend. Миграцию 003 можно безопасно повторить; миграцию 004 запускайте только если колонка `reminder_days_before` ещё не существует.
+
+```bash
+docker compose stop backend
+docker compose cp database/migrations/003_task_priority_unspecified.sql postgres:/tmp/003.sql
+docker compose exec postgres psql -U defitracker_admin -d defitracker -f /tmp/003.sql
+docker compose exec postgres psql -U defitracker_admin -d defitracker -c "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='regular_series' AND column_name='reminder_days_before') AS migration_004_applied;"
+```
+
+Если результат `false`, выполните:
+
+```bash
+docker compose cp database/migrations/004_recurring_series_management.sql postgres:/tmp/004.sql
+docker compose exec postgres psql -U defitracker_admin -d defitracker -f /tmp/004.sql
+```
+
+Затем пересоберите сервисы:
+
+```bash
+docker compose up -d --build
+docker compose ps
+```
+
 ## Резервное копирование
 
 Пример создания SQL-дампа:
