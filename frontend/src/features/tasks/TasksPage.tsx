@@ -309,8 +309,6 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
   const [editingCommentText, setEditingCommentText] = useState('')
   const [archiveConfirm,setArchiveConfirm]=useState(false)
   const [archiveReady,setArchiveReady]=useState(false)
-  const [dialogToast,setDialogToast]=useState('')
-  useEffect(()=>{if(!dialogToast)return;const timer=window.setTimeout(()=>setDialogToast(''),4200);return()=>window.clearTimeout(timer)},[dialogToast])
 
   useEffect(()=>{if(!archiveConfirm){setArchiveReady(false);return}const timer=window.setTimeout(()=>setArchiveReady(true),3000);return()=>window.clearTimeout(timer)},[archiveConfirm])
 
@@ -348,7 +346,6 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
       setCurrentTask(updated); setPendingStatus(null); setReason('')
       queryClient.invalidateQueries({ queryKey: ['history', currentTask.id] }); onChanged()
     },
-    onError:(error:Error)=>setDialogToast(error.message || 'Не удалось изменить статус.'),
   })
   const update = useMutation({
     mutationFn: () => api.updateTask(currentTask.id, {
@@ -358,7 +355,6 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
       remove_assignee_ids: currentTask.assignee_ids.filter(id => !draftAssignees.includes(id)),
     }),
     onSuccess: updated => { setCurrentTask(updated); setEditing(false); setFormError(''); onChanged() },
-    onError:(error:Error)=>setDialogToast(error.message || 'Не удалось сохранить изменения.'),
   })
   const addComment = useMutation({
     mutationFn: () => api.addComment(currentTask.id, comment.trim()),
@@ -371,9 +367,9 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
       queryClient.invalidateQueries({ queryKey: ['comments', currentTask.id] })
     },
   })
-  const archive = useMutation({ mutationFn: () => api.archive(currentTask.id, true), onSuccess: () => { onChanged(); onClose() }, onError:(error:Error)=>setDialogToast(error.message || 'Не удалось архивировать задачу.') })
-  const unarchive = useMutation({ mutationFn: () => api.archive(currentTask.id, false), onSuccess: () => { onChanged(); onClose() }, onError:(error:Error)=>setDialogToast(error.message || 'Не удалось восстановить задачу.') })
-  const priorityUpdate=useMutation({mutationFn:(priority:Priority)=>api.updateTask(currentTask.id,{priority}),onSuccess:updated=>{setCurrentTask(updated);onChanged()},onError:(error:Error)=>setDialogToast(error.message || 'Не удалось изменить приоритет.')})
+  const archive = useMutation({ mutationFn: () => api.archive(currentTask.id, true), onSuccess: () => { onChanged(); onClose() } })
+  const unarchive = useMutation({ mutationFn: () => api.archive(currentTask.id, false), onSuccess: () => { onChanged(); onClose() } })
+  const priorityUpdate=useMutation({mutationFn:(priority:Priority)=>api.updateTask(currentTask.id,{priority}),onSuccess:updated=>{setCurrentTask(updated);onChanged()}})
 
   function beginEditing() {
     setDraftTitle(currentTask.title); setDraftDescription(currentTask.description); setDraftPriority(currentTask.priority)
@@ -399,7 +395,6 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
         <div className="dialog-title"><div className="eyebrow">ЗАДАЧА / {currentTask.id.slice(0, 8).toUpperCase()}</div><h2>{currentTask.title}</h2></div>
         <div className="dialog-header-actions">{canEdit && !editing && <button type="button" className="button secondary" onClick={beginEditing}>Изменить</button>}{canEdit && !editing && !currentTask.archived_at && (archiveConfirm ? <><button type="button" className="button secondary" onClick={()=>setArchiveConfirm(false)}>Отмена</button><button type="button" className="button danger-ghost" disabled={!archiveReady||archive.isPending} onClick={()=>archive.mutate()}>{archiveReady?'Подтвердить':'Подтвердите через 3 с'}</button></> : <button type="button" className="button danger-ghost" disabled={archive.isPending} onClick={()=>setArchiveConfirm(true)}>Архивировать</button>)}{currentTask.archived_at && canEdit && <button type="button" className="button secondary" disabled={unarchive.isPending} onClick={()=>unarchive.mutate()}>Восстановить</button>}<button type="button" className="icon-btn" onClick={onClose} aria-label="Закрыть"><X /></button></div>
       </header>
-      {dialogToast && <div className="action-toast action-toast-error" role="alert"><CircleAlert size={16}/><span>{dialogToast}</span><button type="button" aria-label="Закрыть" onClick={()=>setDialogToast('')}><X size={14}/></button></div>}
       <div className="dialog-layout">
         <div className="dialog-main">
           {editing ? <section className="dialog-section edit-task-form">
