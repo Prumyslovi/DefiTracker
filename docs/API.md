@@ -91,6 +91,38 @@ docker compose run --rm --no-deps backend bootstrap-admin
 
 Период включительный, по умолчанию — последние 30 календарных дней. Максимальный диапазон — 367 календарных дней. Возвращаются открытые и просроченные задачи, созданные задачи и завершённые циклы за период, средняя длительность завершённых циклов, распределения по статусам и приоритетам. Пользователь получает аналитику только по доступным ему задачам; администратор — по всем. Архивные задачи исключены.
 
+### Применение миграций на существующей базе
+
+Новая база получает актуальную структуру из `database/init/001_schema.sql`. Для уже существующего Docker volume миграции выполняются вручную и только один раз. Перед изменением схемы сделайте резервную копию.
+
+В PowerShell из корня репозитория:
+
+```powershell
+docker compose stop backend
+
+docker compose cp .\database\migrations\003_task_priority_unspecified.sql postgres:/tmp/003_task_priority_unspecified.sql
+docker compose exec postgres psql -U defitracker_admin -d defitracker -f /tmp/003_task_priority_unspecified.sql
+
+docker compose exec postgres psql -U defitracker_admin -d defitracker -c "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='regular_series' AND column_name='reminder_days_before') AS migration_004_applied;"
+```
+
+Если запрос вернул `false`, примените миграцию 004:
+
+```powershell
+docker compose cp .\database\migrations\004_recurring_series_management.sql postgres:/tmp/004_recurring_series_management.sql
+docker compose exec postgres psql -U defitracker_admin -d defitracker -f /tmp/004_recurring_series_management.sql
+```
+
+После успешного применения:
+
+```powershell
+docker compose up -d --build
+docker compose ps
+docker compose logs --since=10m backend
+```
+
+Миграция 003 допускает повторный запуск. Миграцию 004 повторно не запускайте: она создаёт колонку и таблицу без `IF NOT EXISTS`. Для новой БД обе миграции уже учтены в init-схеме и вручную не нужны.
+
 ## Производительность
 
 Списки и история отдаются ограниченными страницами с курсорами. Полнотекстовый поиск выполняется PostgreSQL по русскому текстовому индексу. Основные записи, версии и события сохраняются транзакционно. Фоновая генерация использует \`SKIP LOCKED\` и advisory locks, чтобы несколько экземпляров backend не создавали одну задачу дважды.
