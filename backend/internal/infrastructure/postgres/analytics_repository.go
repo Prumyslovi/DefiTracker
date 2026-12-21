@@ -16,6 +16,7 @@ func NewAnalyticsRepository(pool *pgxpool.Pool)*AnalyticsRepository{return &Anal
 
 func(r *AnalyticsRepository)Dashboard(ctx context.Context,actorID string,isAdmin bool,assignedTo string,from,to time.Time)(*analyticsapp.Dashboard,error){
 	// Даты в фильтре трактуются как московские календарные дни, а не как UTC.
+	// Обычный пользователь видит только созданные им или назначенные ему задачи.
 	const query=`
 		WITH visible_tasks AS (
 			SELECT t.id,t.status::text AS status,t.priority::text AS priority,t.created_at,
