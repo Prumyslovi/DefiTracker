@@ -9,7 +9,7 @@ export const priorityClass: Record<Priority, string> = {
   low: 'priority-low', normal: 'priority-normal', high: 'priority-high', critical: 'priority-critical',
 }
 
-const BOARD_STATUSES = STATUSES.filter(status => status !== 'not_relevant')
+const BOARD_STATUSES = STATUSES
 const ALLOWED_TRANSITIONS: Record<TaskStatus, TaskStatus[]> = {
   planned: ['in_progress', 'not_relevant'],
   in_progress: ['reassessment', 'testing', 'not_relevant'],
@@ -22,6 +22,10 @@ const ALLOWED_TRANSITIONS: Record<TaskStatus, TaskStatus[]> = {
 function dateValue(value?: string | null) { return value ? value.slice(0, 10) : '' }
 function isOverdue(task: Task) {
   return Boolean(task.planned_due_date && dateValue(task.planned_due_date) < new Date().toISOString().slice(0, 10) && !['successful', 'not_relevant'].includes(task.status))
+}
+function historyEventLabel(value: string) {
+  const labels: Record<string, string> = { created: 'Задача создана', updated: 'Изменены данные задачи', status_changed: 'Изменён статус', archived: 'Задача отправлена в архив', unarchived: 'Задача восстановлена из архива', comment_added: 'Добавлен комментарий', comment_edited: 'Изменён комментарий' }
+  return labels[value] ?? 'Изменение задачи'
 }
 function displayDate(value?: string | null) {
   if (!value) return 'Без срока'
@@ -249,7 +253,7 @@ export function TaskDialog({ task, user, onClose, onChanged }: { task: Task; use
         </div>
         <aside className="dialog-history"><div className="section-heading"><h3>История изменений</h3></div>
           {history.isLoading ? <p className="muted">Загружаем историю…</p> : history.error ? <p className="form-error">Не удалось загрузить историю.</p> : history.data?.items.length ? history.data.items.map(item => (
-            <div className="history-item" key={item.id}><i /><div><b>{item.type.replaceAll('_', ' ')}</b><p>{item.old_value || '—'} → {item.new_value || '—'}{item.reason ? ' · ' + item.reason : ''}</p><time>{new Date(item.created_at).toLocaleString('ru-RU')}</time></div></div>
+            <div className="history-item" key={item.id}><i /><div><b>{historyEventLabel(item.type)}</b><p>{item.old_value || '—'} → {item.new_value || '—'}{item.reason ? ' · ' + item.reason : ''}</p><time>{new Date(item.created_at).toLocaleString('ru-RU')}</time></div></div>
           )) : <p className="muted">Изменений пока нет.</p>}
         </aside>
       </div>
