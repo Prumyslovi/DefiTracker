@@ -8,7 +8,7 @@ import { PageHeading } from '../../shared/ui/PageHeading'
 
 function localToday(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
 
-export function RecurringPage({user}:{user:User}) {
+export function RecurringPage({user,onOpenTask}:{user:User;onOpenTask:(id:string)=>void}) {
  const qc=useQueryClient()
  const [searchParams,setSearchParams]=useSearchParams()
  const globalQuery=searchParams.get('search')??''
@@ -49,7 +49,7 @@ export function RecurringPage({user}:{user:User}) {
   <section className="recurring-list">{filteredSeries.map(s=><article className="panel recurring-card" key={s.id}>
    <div className="recurring-card-main"><span className="template-icon"><CalendarClock size={18}/></span><div><h2>{s.title}</h2><p>{s.description||'Без описания'}</p><small className={s.next_due_date.slice(0,10)<localToday()?'recurring-overdue':''}>Следующее выполнение: {new Date(s.next_due_date).toLocaleDateString('ru-RU')} · Повторять каждые {s.interval_value} {unitLabels[s.interval_unit]}</small></div></div>
    <div className="recurring-actions"><span className={'role-pill status-'+s.status}>{s.status==='active'?'Активна':s.status==='paused'?'Приостановлена':'Остановлена'}</span><button className="button secondary" onClick={()=>setSelected(selected===s.id?null:s.id)}><RotateCcw size={15}/>Периоды</button>{s.status==='active'?<button className="icon-btn" title="Приостановить" onClick={()=>changeStatus.mutate({id:s.id,status:'paused'})}><Pause size={17}/></button>:s.status==='paused'?<button className="icon-btn" title="Возобновить" onClick={()=>changeStatus.mutate({id:s.id,status:'active'})}><Play size={17}/></button>:null}{s.status!=='stopped'&&<button className="icon-btn danger-ghost" title="Остановить" onClick={()=>changeStatus.mutate({id:s.id,status:'stopped'})}><StopCircle size={17}/></button>}</div>
-   {selected===s.id&&<div className="occurrence-list">{occurrences.data?.items.map(o=><div className="occurrence-row" key={o.id}><div><b>Период {o.period_number}</b><small>{new Date(o.period_start).toLocaleDateString('ru-RU')} — {new Date(o.period_due).toLocaleDateString('ru-RU')}</small></div><span className="muted">{o.continuation==='pending'?'Ожидает решения':o.continuation==='continued'?'Продолжен':'Пропущен'}</span>{o.continuation==='pending'&&<><button className="text-button" onClick={()=>decide.mutate({id:o.id,decision:'continued'})}>Продолжить</button><button className="text-button" onClick={()=>decide.mutate({id:o.id,decision:'skipped'})}>Пропустить</button></>}</div>)}</div>}
+   {selected===s.id&&<div className="occurrence-list">{occurrences.data?.items.map(o=><div className="occurrence-row" key={o.id}><div><b>Период {o.period_number}</b><small>{new Date(o.period_start).toLocaleDateString('ru-RU')} — {new Date(o.period_due).toLocaleDateString('ru-RU')}</small></div><button type="button" className="text-button" onClick={()=>onOpenTask(o.task_id)}>Открыть задачу и комментарии</button><span className="muted">{o.continuation==='pending'?'Ожидает решения':o.continuation==='continued'?'Продолжен':'Пропущен'}</span>{o.continuation==='pending'&&<><button className="text-button" onClick={()=>decide.mutate({id:o.id,decision:'continued'})}>Продолжить</button><button className="text-button" onClick={()=>decide.mutate({id:o.id,decision:'skipped'})}>Пропустить</button></>}</div>)}</div>}
   </article>)}{!series.isLoading&&filteredSeries.length===0&&<div className="empty-state">Повторяющиеся задачи не найдены.</div>}</section>
  </div>
 }
