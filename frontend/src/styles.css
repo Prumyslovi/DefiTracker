@@ -622,3 +622,44 @@ input[type=date]{min-height:40px;border-radius:8px;background:var(--surface-2);c
 input[type=date]::-webkit-calendar-picker-indicator{opacity:.78;cursor:pointer;filter:invert(.72);padding:3px;border-radius:4px}
 :root[data-theme=light] input[type=date]::-webkit-calendar-picker-indicator{filter:none;opacity:.72}
 input[type=date]:hover::-webkit-calendar-picker-indicator{opacity:1}
+
+
+/* UX refinement: compact six-stage board, consistent dialog, numeric typography controls. */
+.kanban-board{grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;overflow-x:hidden;padding-bottom:0}
+.kanban-column{min-width:0;padding:9px;min-height:240px}
+.kanban-column>header{gap:6px}
+.kanban-column h2{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.task-card{padding:9px;gap:7px}
+.task-card>p{-webkit-line-clamp:2}
+.task-dialog{width:min(1320px,97vw);max-height:96vh;min-height:min(820px,94vh)}
+.task-dialog .dialog-layout{max-height:calc(96vh - 72px)}
+.task-dialog .dialog-history{max-height:none}
+.settings-font-size{grid-template-columns:minmax(0,1fr) 92px}
+.settings-font-size input[type=number]{grid-column:2;width:92px;height:38px;padding:0 10px;text-align:center;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);color:var(--text);font-variant-numeric:tabular-nums}
+.settings-number-size strong{display:none}
+.report-result-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;min-width:0}
+.report-result-toolbar>div:first-child{min-width:0}
+.report-view-switch{margin-left:auto;justify-content:flex-end;flex-wrap:nowrap;white-space:nowrap}
+.report-chart-type-row{display:flex;justify-content:flex-end;margin:12px 0 18px}
+.report-chart-type{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--text-muted)}
+.report-chart-type select{min-width:210px}
+.profile-shortcut{background:var(--surface-2);color:var(--accent);border-color:var(--border)}
+.profile-shortcut:hover{background:color-mix(in srgb,var(--accent) 12%,var(--surface-2));color:var(--accent)}
+.task-calendar{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;min-width:0}
+.task-calendar-header{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.task-calendar-header h2{font-size:17px;text-transform:capitalize;margin:0 8px;min-width:190px}
+.task-calendar-header .button{margin-left:auto}
+.task-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--border);border-left:1px solid var(--border)}
+.task-calendar-weekday{padding:9px;text-align:center;color:var(--text-muted);font-size:11px;font-weight:650;border-right:1px solid var(--border);border-bottom:1px solid var(--border)}
+.task-calendar-day{min-height:112px;padding:7px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);min-width:0}
+.task-calendar-day.outside{background:var(--surface-2);color:var(--text-muted)}
+.task-calendar-day.today{background:color-mix(in srgb,var(--accent) 7%,var(--surface))}
+.task-calendar-date{font-size:12px;font-weight:650}
+.task-calendar-day.today .task-calendar-date{color:var(--accent)}
+.task-calendar-items{display:grid;gap:4px;margin-top:6px}
+.task-calendar-item{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;border:0;border-left:3px solid var(--accent);border-radius:4px;padding:4px 6px;background:var(--surface-3);color:var(--text);font-size:10px}
+.task-calendar-item:hover{background:color-mix(in srgb,var(--accent) 16%,var(--surface-3))}
+.task-calendar-hint{margin:12px 0 0;color:var(--text-muted);font-size:11px}
+@media(max-width:1250px){.kanban-board{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.kanban-board{grid-template-columns:repeat(2,minmax(0,1fr))}.report-result-toolbar{align-items:flex-start;flex-direction:column}.report-view-switch{margin-left:0;justify-content:flex-start}.task-calendar{overflow-x:auto}.task-calendar-grid{min-width:700px}.task-calendar-header h2{min-width:0;font-size:15px}}
+@media(max-width:520px){.kanban-board{grid-template-columns:1fr}.task-calendar-header{gap:4px}.task-calendar-header .button{padding:7px}}
