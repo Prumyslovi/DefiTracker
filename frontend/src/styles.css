@@ -617,3 +617,8 @@ input[type=date]{min-height:40px;border-radius:8px;background:var(--surface-2);c
 .report-chart-legend i{width:8px;height:8px;border-radius:2px}
 .report-chart-legend b{color:var(--text);font-size:11px}
 @media(max-width:700px){.report-chart-layout{grid-template-columns:1fr}.report-donut{width:138px;height:138px}.report-columns{height:150px}}
+
+/* Native date inputs: align the picker affordance with the application palette. */
+input[type=date]::-webkit-calendar-picker-indicator{opacity:.78;cursor:pointer;filter:invert(.72);padding:3px;border-radius:4px}
+:root[data-theme=light] input[type=date]::-webkit-calendar-picker-indicator{filter:none;opacity:.72}
+input[type=date]:hover::-webkit-calendar-picker-indicator{opacity:1}
