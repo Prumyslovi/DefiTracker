@@ -28,7 +28,7 @@ function App(){
  const queryClient=useQueryClient(); const navigate=useNavigate(); const notificationsQuery=useQuery({queryKey:['notifications'],queryFn:()=>api.notifications(),enabled:!!user,refetchInterval:30000,refetchOnWindowFocus:true}); const unreadCount=notificationsQuery.data?.unread_count??0; const recurringCountQuery=useQuery({queryKey:['recurring'],queryFn:api.recurring,enabled:!!user,refetchInterval:60000}); const recurringCount=recurringCountQuery.data?.items.length??0
  useEffect(()=>{document.documentElement.dataset.theme=theme;localStorage.setItem('defitracker.theme',theme)},[theme])
  useEffect(()=>{localStorage.setItem('defitracker.sidebar.collapsed',String(sidebarCollapsed))},[sidebarCollapsed])
- useEffect(()=>{if(previousUnread.current!==null&&unreadCount>previousUnread.current){setNotificationToast(true);const timer=window.setTimeout(()=>setNotificationToast(false),5000);return()=>window.clearTimeout(timer)}previousUnread.current=unreadCount},[unreadCount])
+ useEffect(()=>{const previous=previousUnread.current;previousUnread.current=unreadCount;if(previous!==null&&unreadCount>previous){setNotificationToast(true);const timer=window.setTimeout(()=>setNotificationToast(false),5000);return()=>window.clearTimeout(timer)}},[unreadCount])
  useEffect(()=>{localStorage.setItem('defitracker.shortcuts.enabled',String(shortcutsEnabled))},[shortcutsEnabled])
  // Глобальные сочетания работают только после включения в настройках и вне полей ввода.
  useEffect(()=>{
