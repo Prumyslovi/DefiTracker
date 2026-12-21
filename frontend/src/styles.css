@@ -497,3 +497,9 @@ input[type=date]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.85;f
  .dialog-comments{order:2;border-left:0;border-top:1px solid var(--border);max-height:none;overflow:visible;padding:16px}
  .dialog-history{order:3;border-left:0;border-top:1px solid var(--border);max-height:none;overflow:visible;padding:16px}
 }
+
+.series-menu-wrap{position:relative;display:flex;align-items:center}
+.series-context-menu{position:absolute;z-index:15;top:calc(100% + 5px);right:0;min-width:190px;padding:5px;border:1px solid var(--border);border-radius:9px;background:var(--surface);box-shadow:var(--shadow)}
+.series-context-menu button{display:block;width:100%;padding:9px 10px;border:0;border-radius:6px;background:transparent;color:var(--text);font-size:11px;text-align:left}
+.series-context-menu button:hover,.series-context-menu button:focus-visible{background:var(--surface-3);outline:none}
+.series-context-menu button.danger{color:var(--danger)}
