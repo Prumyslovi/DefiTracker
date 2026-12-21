@@ -35,6 +35,7 @@ func TestTaskLifecyclePostgres(t *testing.T) {
 	}
 	creator := createUser()
 	assignee := createUser()
+	teammate := createUser()
 	repo := NewTaskRepository(appPool)
 
 	startDate, _ := time.Parse("2006-01-02", "2026-12-11")
@@ -48,6 +49,19 @@ func TestTaskLifecyclePostgres(t *testing.T) {
 		AssigneeIDs: []string{assignee},
 	})
 	if err != nil { t.Fatalf("create task: %v", err) }
+
+	// Любой активный участник команды видит задачу и её детали.
+	visible, err := repo.Get(ctx, teammate, false, task.ID)
+	if err != nil || visible.ID != task.ID {
+		t.Fatalf("unassigned teammate must see task: task=%v err=%v", visible, err)
+	}
+	page, err := repo.List(ctx, teammate, false, taskapp.Filter{Limit: 25})
+	if err != nil || len(page.Items) == 0 {
+		t.Fatalf("unassigned teammate must see task in list: page=%v err=%v", page, err)
+	}
+	if _, err := repo.AddComment(ctx, teammate, false, task.ID, "Комментарий другого участника"); err != nil {
+		t.Fatalf("unassigned teammate must be able to comment: %v", err)
+	}
 	if task.StartedAt != nil || task.WorkingStartedDate != nil {
 		t.Fatal("planned task must not have an actual work start date")
 	}
@@ -97,11 +111,11 @@ func TestTaskLifecyclePostgres(t *testing.T) {
 	if _, err := repo.Update(ctx, creator, false, task.ID, taskapp.UpdateInput{
 		RemoveAssigneeIDs: []string{assignee},
 	}); err != nil { t.Fatalf("remove assignee: %v", err) }
-	if _, err := repo.Get(ctx, assignee, false, task.ID); err != taskapp.ErrNotFound {
-		t.Fatalf("removed assignee must lose task access, got %v", err)
+	if _, err := repo.Get(ctx, assignee, false, task.ID); err != nil {
+		t.Fatalf("removed assignee must retain team-wide task visibility, got %v", err)
 	}
-	if _, err := repo.EditComment(ctx, assignee, false, comment.ID, "Попытка после снятия"); err != taskapp.ErrNotFound {
-		t.Fatalf("removed assignee must lose comment access, got %v", err)
+	if _, err := repo.EditComment(ctx, assignee, false, comment.ID, "Изменение собственного комментария"); err != nil {
+		t.Fatalf("team member must retain access to own comment: %v", err)
 	}
 
 	if err := repo.Archive(ctx, creator, false, task.ID, true); err != nil { t.Fatalf("archive task: %v", err) }

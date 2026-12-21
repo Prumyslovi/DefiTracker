@@ -161,9 +161,7 @@ func (r *TaskRepository) List(ctx context.Context, actor string, admin bool, f t
 		cursorAt, cursorID = &parsed, parts[1]
 	}
 	rows, err := r.pool.Query(ctx, taskSelect+`
-		WHERE ($2::boolean OR t.created_by = $1 OR EXISTS (
-			SELECT 1 FROM task_assignees ax WHERE ax.task_id = t.id AND ax.user_id = $1
-		))
+		WHERE ($1::uuid IS NOT NULL AND $2::boolean IS NOT NULL)
 		AND ($3 = '' OR t.status::text = $3)
 		AND ($4 = '' OR t.priority::text = $4)
 		AND ($5 = '' OR t.type::text = $5)
@@ -203,8 +201,7 @@ func nullableUUID(v string) any { if v == "" { return nil }; return v }
 
 func (r *TaskRepository) Get(ctx context.Context, actor string, admin bool, id string) (*taskapp.Task, error) {
 	t, err := scanTask(r.pool.QueryRow(ctx, taskSelect+`
-		WHERE t.id = $1 AND ($3::boolean OR t.created_by = $2 OR
-			EXISTS (SELECT 1 FROM task_assignees a WHERE a.task_id = t.id AND a.user_id = $2))
+		WHERE t.id = $1 AND ($2::uuid IS NOT NULL AND $3::boolean IS NOT NULL)
 	`, id, actor, admin))
 	if errors.Is(err, pgx.ErrNoRows) { return nil, taskapp.ErrNotFound }
 	if err != nil { return nil, fmt.Errorf("get task: %w", err) }
@@ -391,8 +388,7 @@ func (r *TaskRepository) History(ctx context.Context, actor string, admin bool, 
 			COALESCE(e.reason,''),e.actor_id::text,e.created_at
 		FROM task_events e
 		WHERE e.task_id=$1
-			AND EXISTS (SELECT 1 FROM tasks t WHERE t.id=$1 AND ($3::boolean OR t.created_by=$2 OR
-				EXISTS (SELECT 1 FROM task_assignees a WHERE a.task_id=t.id AND a.user_id=$2)))
+			AND EXISTS (SELECT 1 FROM tasks t WHERE t.id=$1 AND ($2::uuid IS NOT NULL AND $3::boolean IS NOT NULL))
 			AND ($4::timestamptz IS NULL OR (e.created_at,e.id)<($4,$5::uuid))
 		ORDER BY e.created_at DESC,e.id DESC LIMIT $6
 	`, id, actor, admin, cursorAt, cursorID, limit+1)
@@ -431,8 +427,7 @@ func (r *TaskRepository) ListComments(ctx context.Context, actor string, admin b
 		SELECT c.id::text,c.task_id::text,c.author_id::text,c.content,c.created_at,c.updated_at
 		FROM task_comments c
 		WHERE c.task_id=$1 AND EXISTS (
-			SELECT 1 FROM tasks t WHERE t.id=$1 AND ($3::boolean OR t.created_by=$2 OR
-				EXISTS(SELECT 1 FROM task_assignees a WHERE a.task_id=t.id AND a.user_id=$2)))
+			SELECT 1 FROM tasks t WHERE t.id=$1 AND ($2::uuid IS NOT NULL AND $3::boolean IS NOT NULL))
 			AND ($4::timestamptz IS NULL OR (c.created_at,c.id)<($4,$5::uuid))
 		ORDER BY c.created_at DESC,c.id DESC LIMIT $6
 	`,id,actor,admin,cursorAt,cursorID,limit+1)
@@ -545,8 +540,7 @@ func saveTaskVersion(ctx context.Context, tx pgx.Tx, t *taskapp.Task, actor stri
 func canAccessTask(ctx context.Context, tx pgx.Tx, actor string, admin bool, id string) bool {
 	var allowed bool
 	err:=tx.QueryRow(ctx,`
-		SELECT EXISTS(SELECT 1 FROM tasks t WHERE t.id=$1 AND ($3::boolean OR t.created_by=$2 OR
-			EXISTS(SELECT 1 FROM task_assignees a WHERE a.task_id=t.id AND a.user_id=$2)))
+		SELECT EXISTS(SELECT 1 FROM tasks t WHERE t.id=$1 AND ($2::uuid IS NOT NULL AND $3::boolean IS NOT NULL))
 	`,id,actor,admin).Scan(&allowed)
 	return err==nil && allowed
 }
