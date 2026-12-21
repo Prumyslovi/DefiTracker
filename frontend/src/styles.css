@@ -597,3 +597,23 @@ input[type=date]{min-height:40px;border-radius:8px;background:var(--surface-2);c
 @media(max-width:900px){.kanban-board{grid-template-columns:repeat(2,minmax(0,1fr))}.topbar-search{position:static;transform:none;width:min(48vw,420px);margin-left:auto}.topbar-actions{flex:1}.profile-shortcut::after{content:none}}
 @media(max-width:700px){.kanban-board{grid-template-columns:1fr}.dialog-layout{display:flex;flex-direction:column;overflow:auto}.dialog-history{order:2;max-height:220px;border-top:1px solid var(--border);border-right:0}.dialog-comments{order:3;min-height:280px;border-left:0;border-top:1px solid var(--border)}.dialog-main>.comments-section{order:3}.dialog-main>.task-properties,.dialog-main>.task-extra-meta,.dialog-main>.dialog-section:not(.comments-section),.dialog-main>.edit-task-form{padding-left:16px;padding-right:16px}.topbar-search{width:min(56vw,360px)}.topbar-actions{gap:4px}.task-dialog{width:100%;max-height:96dvh;border-radius:14px 14px 0 0}}
 @media(prefers-reduced-motion:reduce){.modal-backdrop,.task-dialog,.create-dialog,.filter-modal,.shortcut-help-dialog,.action-toast{animation:none!important}}
+
+
+/* Reports: chart-first visualizations and a discreet builder entry point. */
+.report-builder-launch{min-height:132px}
+.report-chart-type{display:flex;align-items:center;gap:8px;color:var(--text-muted);font-size:11px}
+.report-chart-type select{width:auto;min-width:145px}
+.report-chart-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,.8fr);gap:18px;align-items:center;min-height:180px}
+.report-columns{height:180px;display:flex;align-items:flex-end;justify-content:space-around;gap:10px;padding:12px 8px 0;border-bottom:1px solid var(--border)}
+.report-column{height:100%;min-width:0;flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px}
+.report-column b{font-size:11px}
+.report-column i{width:min(42px,75%);min-height:3px;border-radius:5px 5px 0 0;transition:height .25s ease}
+.report-column small{font-size:9px;color:var(--text-muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.report-donut{width:156px;height:156px;border-radius:50%;display:grid;place-items:center;position:relative;margin:auto}
+.report-donut:after{content:"";position:absolute;inset:27px;border-radius:50%;background:var(--surface)}
+.report-donut span{position:relative;z-index:1;font-size:23px;font-weight:750}
+.report-chart-legend{display:grid;gap:8px}
+.report-chart-legend>div{display:grid;grid-template-columns:9px minmax(0,1fr) auto;align-items:center;gap:7px;font-size:10px;color:var(--text-muted)}
+.report-chart-legend i{width:8px;height:8px;border-radius:2px}
+.report-chart-legend b{color:var(--text);font-size:11px}
+@media(max-width:700px){.report-chart-layout{grid-template-columns:1fr}.report-donut{width:138px;height:138px}.report-columns{height:150px}}
