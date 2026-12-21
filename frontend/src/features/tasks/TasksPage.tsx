@@ -83,6 +83,7 @@ export function TasksPage(p: {
   userId: string
 }) {
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false)
   const searchInputRef = useRef<HTMLInputElement>(null)
   const [dueFrom, setDueFrom] = useState('')
   const [dueTo, setDueTo] = useState('')
@@ -121,7 +122,8 @@ export function TasksPage(p: {
       if (event.altKey || event.ctrlKey || event.metaKey) return
       const target = event.target as HTMLElement | null
       if (target && (target.isContentEditable || ['INPUT','TEXTAREA','SELECT'].includes(target.tagName))) return
-      if (event.key.toLowerCase() === 'n') { event.preventDefault(); p.onCreate() }
+      if (event.key === '?' ) { event.preventDefault(); setShortcutHelpOpen(true); return }
+      if (event.key.toLowerCase() === 'c') { event.preventDefault(); p.onCreate(); return }
       if (event.key === '/') { event.preventDefault(); searchInputRef.current?.focus() }
     }
     window.addEventListener('keydown', onShortcut)
@@ -190,6 +192,20 @@ export function TasksPage(p: {
           </tr>)}</tbody>
         </table></div>
       )}
+      {shortcutHelpOpen && <div className="modal-backdrop shortcut-help-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setShortcutHelpOpen(false) }}>
+        <section className="shortcut-help-dialog" role="dialog" aria-modal="true" aria-labelledby="shortcut-help-title">
+          <header className="dialog-header"><div><div className="eyebrow">БЫСТРЫЕ ДЕЙСТВИЯ</div><h2 id="shortcut-help-title">Горячие клавиши</h2></div><button type="button" className="icon-btn" onClick={() => setShortcutHelpOpen(false)} aria-label="Закрыть"><X/></button></header>
+          <div className="shortcut-help-list">
+            <div className="shortcut-help-row"><span>Создать задачу</span><kbd>C</kbd></div>
+            <div className="shortcut-help-row"><span>Перейти к поиску</span><kbd>/</kbd></div>
+            <div className="shortcut-help-row"><span>Показать эту справку</span><kbd>?</kbd></div>
+            <div className="shortcut-help-row"><span>Открыть выбранную задачу</span><kbd>Enter</kbd></div>
+            <div className="shortcut-help-row"><span>Закрыть карточку или окно</span><kbd>Esc</kbd></div>
+            <div className="shortcut-help-note">В карточке задачи: <kbd>E</kbd> — редактировать, <kbd>M</kbd> — перейти к комментарию, <kbd>Ctrl</kbd> + <kbd>Enter</kbd> — сохранить изменения или отправить комментарий.</div>
+            <p className="muted">Сочетания не срабатывают, пока курсор находится в поле ввода. На мобильном устройстве используйте кнопки интерфейса.</p>
+          </div>
+        </section>
+      </div>}
     </div>
   )
 }
@@ -255,8 +271,15 @@ export function TaskDialog({ task, user, onClose, onChanged }: { task: Task; use
     const previousOverflow = document.body.style.overflow
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') { onClose(); return }
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'e' && (user.role === 'admin' || currentTask.created_by === user.id)) { event.preventDefault(); setEditing(value => !value) }
-      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && editing) { event.preventDefault(); document.querySelector<HTMLButtonElement>('.edit-task-form .button.primary')?.click() }
+      const target = event.target as HTMLElement | null
+      const typing = Boolean(target && (target.isContentEditable || ['INPUT','TEXTAREA','SELECT'].includes(target.tagName)))
+      if (!typing && !event.ctrlKey && !event.metaKey && !event.altKey && event.key.toLowerCase() === 'e' && (user.role === 'admin' || currentTask.created_by === user.id)) { event.preventDefault(); setEditing(value => !value); return }
+      if (!typing && !event.ctrlKey && !event.metaKey && !event.altKey && event.key.toLowerCase() === 'm') { event.preventDefault(); document.querySelector<HTMLTextAreaElement>('.comment-composer textarea')?.focus(); return }
+      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+        event.preventDefault()
+        if (editing) document.querySelector<HTMLButtonElement>('.edit-task-form .button.primary')?.click()
+        else if (comment.trim()) document.querySelector<HTMLButtonElement>('.comment-composer .button.primary')?.click()
+      }
     }
     document.body.style.overflow = 'hidden'
     document.addEventListener('keydown', handleKeyDown)
@@ -415,6 +438,7 @@ export function CreateTask({ onClose, onCreated }: { onClose: () => void; onCrea
     <form className="create-dialog task-form-dialog" role="dialog" aria-modal="true" onSubmit={event => { event.preventDefault(); submit() }}>
       <header className="dialog-header"><div><div className="eyebrow">НОВАЯ ЗАДАЧА</div><h2>Создать задачу</h2></div><button type="button" className="icon-btn" onClick={onClose} aria-label="Закрыть"><X /></button></header>
       <div className="create-dialog-body">
+        <p className="task-skeleton-hint">Можно начать с одной строки — название обязательно, остальные сведения добавите позже.</p>
         <label>Название<input autoFocus required maxLength={255} placeholder="Например, подготовить отчёт" value={title} onChange={event => setTitle(event.target.value)} /></label>
         <label>Описание<textarea rows={5} maxLength={50000} placeholder="Добавьте подробности и ожидаемый результат…" value={description} onChange={event => setDescription(event.target.value)} /><small className="field-hint">{description.length.toLocaleString('ru-RU')} / 50 000</small></label>
         <div className="form-row">
