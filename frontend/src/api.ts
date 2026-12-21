@@ -17,6 +17,7 @@ export function clearSession() {
   sessionStorage.removeItem('defitracker.refresh')
   sessionStorage.removeItem('defitracker.user')
 }
+export function updateStoredUser(user:User) { sessionStorage.setItem('defitracker.user',JSON.stringify(user)) }
 export function getStoredUser(): User | null {
   try { const raw=sessionStorage.getItem('defitracker.user'); return raw ? JSON.parse(raw) as User : null }
   catch { return null }
