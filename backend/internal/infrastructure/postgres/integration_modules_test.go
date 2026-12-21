@@ -130,6 +130,7 @@ func TestAnalyticsAndDeadlineNotificationsPostgres(t *testing.T) {
 	completedTask, err := taskRepo.Create(ctx, creator, taskapp.CreateInput{
 		Title: "Задача для аналитики",
 		Priority: "high",
+		AssigneeIDs: []string{creator},
 		PlannedStartDate: &today,
 		PlannedDueDate: &today,
 	})
