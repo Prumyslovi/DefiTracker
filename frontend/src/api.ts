@@ -1,0 +1,132 @@
+import type { Comment, Dashboard, HistoryItem, HistoryReportItem, Notification, Page, RecurringOccurrence, RecurringSeries, Task, User } from './types'
+
+const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
+import type { GlobalSearchResult } from './types'
+
+type Tokens = { access_token: string; refresh_token: string; expires_in: number; user: User }
+let accessToken: string | null = null
+let refreshToken: string | null = sessionStorage.getItem('defitracker.refresh')
+let refreshPromise: Promise<boolean> | null = null
+
+export function setSession(tokens: Tokens) {
+  accessToken = tokens.access_token
+  refreshToken = tokens.refresh_token
+  sessionStorage.setItem('defitracker.refresh', tokens.refresh_token)
+  sessionStorage.setItem('defitracker.user', JSON.stringify(tokens.user))
+}
+export function clearSession() {
+  accessToken = null; refreshToken = null
+  sessionStorage.removeItem('defitracker.refresh')
+  sessionStorage.removeItem('defitracker.user')
+}
+export function updateStoredUser(user:User) { sessionStorage.setItem('defitracker.user',JSON.stringify(user)) }
+export function getStoredUser(): User | null {
+  try { const raw=sessionStorage.getItem('defitracker.user'); return raw ? JSON.parse(raw) as User : null }
+  catch { return null }
+}
+async function refreshSession(): Promise<boolean> {
+  if (!refreshToken) return false
+  if (refreshPromise) return refreshPromise
+  refreshPromise = (async () => {
+    try {
+      const response = await fetch(`${API_BASE}/auth/refresh`, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({refresh_token:refreshToken}),
+      })
+      if (!response.ok) { clearSession(); return false }
+      const data = await response.json() as Tokens
+      setSession(data); return true
+    } catch { clearSession(); return false }
+    finally { refreshPromise = null }
+  })()
+  return refreshPromise
+}
+const ERROR_TRANSLATIONS: Record<string, string> = {
+  'invalid request': 'Проверьте правильность заполнения полей.',
+  'invalid input': 'Переданы некорректные данные.',
+  'task not found': 'Задача не найдена.',
+  'forbidden': 'Недостаточно прав для выполнения операции.',
+  'invalid status transition': 'Такой переход между статусами недопустим.',
+  'reason is required': 'Укажите причину изменения статуса.',
+  'task operation failed': 'Не удалось выполнить операцию с задачей.',
+  'too many login attempts': 'Слишком много попыток входа. Попробуйте позже.',
+  'authentication temporarily unavailable': 'Служба авторизации временно недоступна.',
+}
+async function request<T>(path:string, init:RequestInit = {}, retry=true):Promise<T> {
+  const headers = new Headers(init.headers)
+  if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type','application/json')
+  if (accessToken) headers.set('Authorization',`Bearer ${accessToken}`)
+  let response = await fetch(`${API_BASE}${path}`, {...init,headers})
+  if (response.status===401 && retry && refreshToken && await refreshSession()) {
+    return request<T>(path,init,false)
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(()=>({}))
+    const message = typeof body.error === 'string' ? (ERROR_TRANSLATIONS[body.error] ?? 'Не удалось выполнить запрос. Проверьте данные и повторите попытку.') : 'Не удалось выполнить запрос. Проверьте подключение и повторите попытку.'
+    const error = new Error(message) as Error & {status:number}
+    error.status=response.status; throw error
+  }
+  if (response.status===204) return undefined as T
+  return response.json() as Promise<T>
+}
+export const api = {
+  search:(query:string)=>request<{items:GlobalSearchResult[]}>(`/search?q=${encodeURIComponent(query)}`),
+  createLoginSession:(email:string)=>request<{session_id:string;expires_in:number}>('/auth/login/session',{method:'POST',body:JSON.stringify({email})},false),
+  login:(session_id:string,password:string)=>request<Tokens>('/auth/login',{method:'POST',body:JSON.stringify({session_id,password})},false),
+  logout:async()=>{try{if(refreshToken)await request<void>('/auth/logout',{method:'POST',body:JSON.stringify({refresh_token:refreshToken})},false)}finally{clearSession()}},
+  me:()=>request<{id:string;role:string}>('/auth/me'),
+  updateOwnProfile:(input:unknown)=>request<User>('/users/me/profile',{method:'PATCH',body:JSON.stringify(input)}),
+  changeOwnPassword:(current_password:string,new_password:string)=>request<void>('/users/me/password',{method:'PATCH',body:JSON.stringify({current_password,new_password})}),
+  tasks:(params:URLSearchParams)=>request<Page<Task>>(`/tasks?${params}`),
+  task:(id:string)=>request<Task>(`/tasks/${encodeURIComponent(id)}`),
+  createTask:(input:unknown)=>request<Task>('/tasks',{method:'POST',body:JSON.stringify(input)}),
+  updateTask:(id:string,input:unknown)=>request<Task>(`/tasks/${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify(input)}),
+  transition:(id:string,status:string,reason='')=>request<Task>(`/tasks/${encodeURIComponent(id)}/status`,{method:'POST',body:JSON.stringify({status,reason})}),
+  archive:(id:string,archived:boolean)=>request<void>(`/tasks/${encodeURIComponent(id)}/${archived?'archive':'unarchive'}`,{method:'POST'}),
+  history:(id:string,cursor='')=>request<Page<HistoryItem>>(`/tasks/${encodeURIComponent(id)}/history?limit=50&cursor=${encodeURIComponent(cursor)}`),
+  historyReport:(params:URLSearchParams)=>request<Page<HistoryReportItem>>(`/reports/history?${params.toString()}`),
+  comments:(id:string,cursor='')=>request<Page<Comment>>(`/tasks/${encodeURIComponent(id)}/comments?limit=50&cursor=${encodeURIComponent(cursor)}`),
+  addComment:(id:string,content:string)=>request<Comment>(`/tasks/${encodeURIComponent(id)}/comments`,{method:'POST',body:JSON.stringify({content})}),
+  editComment:(id:string,content:string)=>request<Comment>(`/tasks/comments/${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify({content})}),
+  dashboard:(from:string,to:string,assignedTo="")=>request<Dashboard>(`/analytics/dashboard?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&assigned_to=${encodeURIComponent(assignedTo)}`),
+  directory:()=>request<{items:Array<Pick<User,"id"|"first_name"|"last_name"|"avatar_path"|"role">>}>("/users/directory"),
+  notifications:(cursor='')=>request<Page<Notification>&{unread_count:number}>(`/notifications?limit=50&cursor=${encodeURIComponent(cursor)}`),
+  markRead:(id:string)=>request<void>(`/notifications/${encodeURIComponent(id)}/read`,{method:'PATCH'}),
+  markAllRead:()=>request<{updated:number}>('/notifications/read-all',{method:'PATCH'}),
+  users:()=>request<{items:User[];page:number;limit:number}>('/users?limit=100&page=1'),
+  createUser:(input:unknown)=>request<User>('/users',{method:'POST',body:JSON.stringify(input)}),
+  updateAccess:(id:string,input:unknown)=>request<User>(`/users/${encodeURIComponent(id)}/access`,{method:'PATCH',body:JSON.stringify(input)}),
+  resetPassword:(id:string,password:string)=>request<void>(`/users/${encodeURIComponent(id)}/password`,{method:'PATCH',body:JSON.stringify({password})}),
+  recurring:()=>request<{items:RecurringSeries[]}>('/recurring'),
+  createRecurring:(input:unknown)=>request<RecurringSeries>('/recurring',{method:'POST',body:JSON.stringify(input)}),
+  updateRecurringStatus:(id:string,status:string)=>request<RecurringSeries>(`/recurring/${encodeURIComponent(id)}/status`,{method:'PATCH',body:JSON.stringify({status})}),
+  recurringOccurrences:(id:string)=>request<{items:RecurringOccurrence[]}>(`/recurring/${encodeURIComponent(id)}/occurrences`),
+  decideContinuation:(id:string,decision:string)=>request<void>(`/recurring/occurrences/${encodeURIComponent(id)}/continuation`,{method:'PATCH',body:JSON.stringify({decision})}),
+}
+export function restoreRefreshToken() { return refreshSession() }
+export async function fetchAllTasks(filters:URLSearchParams):Promise<Task[]> {
+  const params = new URLSearchParams(filters)
+  params.set('limit','100')
+  const result:Task[]=[]
+  let cursor=''
+  for(let page=0;page<100;page++){
+    if(cursor) params.set('cursor',cursor); else params.delete('cursor')
+    const data=await request<Page<Task>>(`/tasks?${params.toString()}`)
+    result.push(...data.items)
+    if(!data.has_more||!data.next_cursor) return result
+    cursor=data.next_cursor
+  }
+  throw new Error('Слишком большой отчёт: сузьте период или фильтры')
+}
+
+export async function fetchAllHistoryReport(filters:URLSearchParams):Promise<HistoryReportItem[]> {
+ const params=new URLSearchParams(filters);params.set('limit','100')
+ const result:HistoryReportItem[]=[];let cursor=''
+ for(let page=0;page<100;page++){
+  if(cursor)params.set('cursor',cursor);else params.delete('cursor')
+  const data=await api.historyReport(params);result.push(...data.items)
+  if(!data.has_more||!data.next_cursor)return result
+  cursor=data.next_cursor
+ }
+ throw new Error('Слишком много событий для одного отчёта. Уточните период или фильтры')
+}

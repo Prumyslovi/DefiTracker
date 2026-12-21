@@ -2,6 +2,8 @@ package http
 
 import (
 	"net/http"
+	"fmt"
+	"log"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -11,7 +13,7 @@ import (
 
 func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHandler *AuthHandler,
 	taskHandler *TaskHandler, userHandler *UserHandler, recurrenceHandler *RecurrenceHandler,
-	notificationHandler *NotificationHandler, analyticsHandler *AnalyticsHandler) *gin.Engine {
+	notificationHandler *NotificationHandler, analyticsHandler *AnalyticsHandler, searchHandler *SearchHandler) *gin.Engine {
 	router := gin.New()
 
 	if err := router.SetTrustedProxies(nil); err != nil {
@@ -20,9 +22,15 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
 	router.Use(
 		RequestIDMiddleware(),
 		SecurityHeadersMiddleware(),
+		ErrorLoggingMiddleware(),
 		MaxRequestBodySize(1<<20),
-		gin.Logger(),
-		gin.Recovery(),
+		gin.LoggerWithFormatter(func(param gin.LogFormatterParams) string {
+			return fmt.Sprintf("Запрос: метод=%s путь=%s статус=%d длительность=%s IP=%s\n", param.Method, param.Path, param.StatusCode, param.Latency, param.ClientIP)
+		}),
+		gin.CustomRecovery(func(c *gin.Context, recovered any) {
+			log.Printf("Необработанная ошибка: id=%s путь=%s причина=%v", c.GetString(requestIDKey), c.Request.URL.Path, recovered)
+			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "Внутренняя ошибка сервера."})
+		}),
 	)
 
 	router.GET("/health/live", func(c *gin.Context) {
@@ -37,6 +45,7 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
 	})
 
 	api := router.Group("/api/v1")
+	api.GET("/search", AuthMiddleware(tokenManager, pool), searchHandler.Search)
 	auth := api.Group("/auth")
 	auth.POST("/login/session", authHandler.CreateLoginSession)
 	auth.POST("/login", authHandler.Login)
@@ -57,10 +66,14 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
 	tasks.GET("/:id/history", taskHandler.History)
 	tasks.GET("/:id/comments", taskHandler.Comments)
 	tasks.POST("/:id/comments", taskHandler.AddComment)
+	reports := api.Group("/reports", AuthMiddleware(tokenManager, pool))
+	reports.GET("/history", taskHandler.HistoryReport)
+
 	users := api.Group("/users", AuthMiddleware(tokenManager, pool))
 	users.GET("/me", userHandler.Get)
 	users.PATCH("/me/profile", userHandler.UpdateProfile)
 	users.PATCH("/me/password", userHandler.ChangeOwnPassword)
+	users.GET("/directory", userHandler.Directory)
 	users.GET("", RequireRoles("admin"), userHandler.List)
 	users.POST("", RequireRoles("admin"), userHandler.Create)
 	users.GET("/:id", userHandler.Get)

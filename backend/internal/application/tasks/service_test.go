@@ -66,3 +66,15 @@ func TestUpdateRejectsAddRemoveOverlap(t *testing.T) {
 	})
 	if err != ErrInvalidInput { t.Fatalf("expected ErrInvalidInput, got %v", err) }
 }
+
+func TestListRejectsInvalidReportFilters(t *testing.T) {
+	s := NewService(nil)
+	if _, err := s.List(context.Background(), "actor", "user", Filter{CreatedBy: "not-a-uuid"}); err != ErrInvalidInput {
+		t.Fatalf("invalid created_by must be rejected, got %v", err)
+	}
+	if _, err := s.List(context.Background(), "actor", "user", Filter{
+		CreatedFrom: ptrDate("2026-12-20"), CreatedTo: ptrDate("2026-12-10"),
+	}); err != ErrInvalidInput {
+		t.Fatalf("reversed created date range must be rejected, got %v", err)
+	}
+}

@@ -15,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -172,10 +173,18 @@ func (r *TaskRepository) List(ctx context.Context, actor string, admin bool, f t
 		))
 		AND ($8::boolean OR t.archived_at IS NULL)
 		AND ($9::timestamptz IS NULL OR (t.created_at, t.id) < ($9, $10::uuid))
+		AND ($12::date IS NULL OR t.created_at >= ($12::date::timestamp AT TIME ZONE 'Europe/Moscow'))
+		AND ($13::date IS NULL OR t.created_at < (($13::date + 1)::timestamp AT TIME ZONE 'Europe/Moscow'))
+		AND ($14::uuid IS NULL OR t.created_by = $14)
+		AND (NOT $15::boolean OR (
+			c.planned_due_date < (NOW() AT TIME ZONE 'Europe/Moscow')::date
+			AND t.status NOT IN ('successful','not_relevant')
+		))
 		ORDER BY t.created_at DESC, t.id DESC
 		LIMIT $11
 	`, actor, admin, f.Status, f.Priority, f.Type, f.Search, nullableUUID(f.AssignedTo),
-		f.IncludeArchived, cursorAt, cursorID, f.Limit+1)
+		f.IncludeArchived, cursorAt, cursorID, f.Limit+1,
+		f.CreatedFrom, f.CreatedTo, nullableUUID(f.CreatedBy), f.OverdueOnly)
 	if err != nil { return nil, fmt.Errorf("list tasks: %w", err) }
 	defer rows.Close()
 
@@ -284,7 +293,7 @@ func (r *TaskRepository) Transition(ctx context.Context, actor string, admin boo
 	if err != nil { return nil, fmt.Errorf("begin status transition: %w", err) }
 	defer tx.Rollback(ctx)
 	t, err := scanTask(tx.QueryRow(ctx, taskSelect+`
-		WHERE t.id=$1 AND ($3::boolean OR t.created_by=$2 OR
+		WHERE t.id=$1 AND ($3::boolean OR
 			EXISTS (SELECT 1 FROM task_assignees a WHERE a.task_id=t.id AND a.user_id=$2))
 		FOR UPDATE OF t
 	`, id, actor, admin))
@@ -467,6 +476,68 @@ func decodeTaskCursor(cursor string)(*time.Time,any,error){
 
 func encodeTaskCursor(at time.Time,id string)string{
 	return base64.RawURLEncoding.EncodeToString([]byte(at.Format(time.RFC3339Nano)+"|"+id))
+}
+
+func (r *TaskRepository) HistoryReport(ctx context.Context, actor string, admin bool, f taskapp.HistoryReportFilter) (*taskapp.HistoryReportPage, error) {
+ cursorAt,cursorID,err:=decodeTaskCursor(f.Cursor)
+ if err!=nil{return nil,taskapp.ErrInvalidInput}
+ rows,err:=r.pool.Query(ctx,`
+  SELECT e.id::text,e.task_id::text,t.title,e.event_type,
+   COALESCE(e.old_value::text,''),COALESCE(e.new_value::text,''),COALESCE(e.reason,''),
+   e.actor_id::text,COALESCE(u.first_name,''),COALESCE(u.last_name,''),e.created_at,
+   COALESCE(duration.status,''),duration.duration_seconds
+  FROM task_events e
+  JOIN tasks t ON t.id=e.task_id
+  LEFT JOIN users u ON u.id=e.actor_id
+  LEFT JOIN LATERAL (
+   SELECT timeline.new_status::text AS status,timeline.duration_seconds
+   FROM (
+    SELECT h.task_id,h.cycle_id,h.created_at,h.previous_status,h.new_status,
+     EXTRACT(EPOCH FROM (COALESCE(
+      LEAD(h.created_at) OVER (PARTITION BY h.task_id ORDER BY h.created_at,h.id),
+      NOW()
+     )-h.created_at))::bigint AS duration_seconds
+    FROM task_status_history h
+    WHERE h.task_id=e.task_id
+   ) timeline
+   WHERE timeline.created_at=e.created_at
+    AND ((e.event_type='created' AND timeline.previous_status IS NULL)
+     OR (e.event_type='status_changed' AND timeline.cycle_id=e.cycle_id))
+   LIMIT 1
+  ) duration ON TRUE
+  WHERE ($1::uuid IS NOT NULL AND $2::boolean IS NOT NULL)
+   -- Участники команды видят историю всех активных задач; архив целиком доступен администратору.
+   AND ($2::boolean OR t.archived_at IS NULL)
+   AND ($3::date IS NULL OR e.created_at >= ($3::date::timestamp AT TIME ZONE 'Europe/Moscow'))
+   AND ($4::date IS NULL OR e.created_at < (($4::date + 1)::timestamp AT TIME ZONE 'Europe/Moscow'))
+   AND ($5::uuid IS NULL OR e.actor_id=$5)
+   AND ($6::uuid IS NULL OR e.task_id=$6)
+   AND ($7='' OR e.event_type=$7)
+   AND ($8::timestamptz IS NULL OR (e.created_at,e.id)<($8,$9::uuid))
+  ORDER BY e.created_at DESC,e.id DESC LIMIT $10
+ `,actor,admin,f.From,f.To,nullableUUID(f.ActorID),nullableUUID(f.TaskID),f.EventType,cursorAt,cursorID,f.Limit+1)
+ if err!=nil{return nil,fmt.Errorf("list report history: %w",err)}
+ defer rows.Close()
+ items:=make([]taskapp.HistoryReportItem,0,f.Limit+1)
+ for rows.Next(){
+  var item taskapp.HistoryReportItem
+  var duration pgtype.Int8
+  if err:=rows.Scan(&item.ID,&item.TaskID,&item.TaskTitle,&item.EventType,&item.OldValue,&item.NewValue,&item.Reason,&item.ActorID,&item.ActorFirstName,&item.ActorLastName,&item.CreatedAt,&item.Status,&duration);err!=nil{
+   return nil,fmt.Errorf("scan report history: %w",err)
+  }
+  if duration.Valid { value:=duration.Int64; item.DurationSeconds=&value }
+  items=append(items,item)
+ }
+ if err:=rows.Err();err!=nil{return nil,fmt.Errorf("iterate report history: %w",err)}
+ page:=&taskapp.HistoryReportPage{Items:items}
+ if len(items)>f.Limit{
+  page.HasMore=true
+  page.Items=items[:f.Limit]
+  last:=page.Items[len(page.Items)-1]
+  page.NextCursor=encodeTaskCursor(last.CreatedAt,last.ID)
+ }
+ if page.Items==nil{page.Items=[]taskapp.HistoryReportItem{}}
+ return page,nil
 }
 
 func (r *TaskRepository) AddComment(ctx context.Context, actor string, admin bool, id, content string) (*taskapp.Comment,error) {

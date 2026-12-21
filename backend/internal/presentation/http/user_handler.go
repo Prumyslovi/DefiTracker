@@ -126,3 +126,22 @@ func userError(c *gin.Context,err error) {
 	default: c.JSON(http.StatusInternalServerError,gin.H{"error":"user operation failed"})
 	}
 }
+
+type directoryUserResponse struct {
+	ID string `json:"id"`
+	FirstName string `json:"first_name"`
+	LastName string `json:"last_name"`
+	AvatarPath *string `json:"avatar_path,omitempty"`
+	Role string `json:"role"`
+}
+
+func (h *UserHandler) Directory(c *gin.Context) {
+	items, err := h.service.List(c.Request.Context(), c.Query("search"), 100, 1)
+	if err != nil { userError(c, err); return }
+	result := make([]directoryUserResponse, 0, len(items))
+	for _, u := range items {
+		if !u.IsActive { continue }
+		result = append(result, directoryUserResponse{ID:u.ID,FirstName:u.FirstName,LastName:u.LastName,AvatarPath:u.AvatarPath,Role:u.Role})
+	}
+	c.JSON(http.StatusOK, gin.H{"items":result})
+}

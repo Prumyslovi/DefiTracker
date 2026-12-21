@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"net/http"
+	"log"
 
 	"github.com/gin-gonic/gin"
 )
@@ -72,4 +73,27 @@ func RequireRoles(allowedRoles ...string) gin.HandlerFunc {
 		}
 		c.Next()
 	}
+}
+
+
+// ErrorLoggingMiddleware записывает серверные ошибки вместе с идентификатором запроса.
+func ErrorLoggingMiddleware() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Next()
+		if c.Writer.Status() >= http.StatusInternalServerError {
+			log.Printf("Ошибка обработки запроса: id=%s метод=%s путь=%s статус=%d",
+				c.GetString(requestIDKey), c.Request.Method, c.Request.URL.Path, c.Writer.Status())
+		}
+	}
+}
+
+// RequestIDForLog форматирует идентификатор запроса для стандартного журнала Gin.
+func RequestIDForLog(param gin.LogFormatterParams) string {
+	if param.Keys == nil {
+		return "неизвестен"
+	}
+	if value, ok := param.Keys[requestIDKey].(string); ok && value != "" {
+		return value
+	}
+	return "неизвестен"
 }

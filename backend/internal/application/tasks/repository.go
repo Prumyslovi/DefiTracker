@@ -14,6 +14,7 @@ type Repository interface {
 	Archive(ctx context.Context, actorID string, isAdmin bool, taskID string, archived bool) error
 	History(ctx context.Context, actorID string, isAdmin bool, taskID string, limit int, cursor string) (*HistoryPage, error)
 	ListComments(ctx context.Context, actorID string, isAdmin bool, taskID string, limit int, cursor string) (*CommentPage, error)
+	HistoryReport(ctx context.Context, actorID string, isAdmin bool, filter HistoryReportFilter) (*HistoryReportPage, error)
 	AddComment(ctx context.Context, actorID string, isAdmin bool, taskID, content string) (*Comment, error)
 	EditComment(ctx context.Context, actorID string, isAdmin bool, commentID, content string) (*Comment, error)
 }

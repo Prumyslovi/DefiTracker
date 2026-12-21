@@ -66,6 +66,10 @@ func TestTaskLifecyclePostgres(t *testing.T) {
 		t.Fatal("planned task must not have an actual work start date")
 	}
 
+	// Создатель не получает право менять статус автоматически: для обычного пользователя требуется назначение.
+	if _, err := repo.Transition(ctx, creator, false, task.ID, "in_progress", ""); err == nil {
+		t.Fatal("unassigned creator must not be allowed to change task status")
+	}
 	// Дата создания намеренно отличается от фактического начала работ.
 	if _, err := pool.Exec(ctx, `UPDATE tasks SET created_at='2026-12-11 09:00:00+03' WHERE id=$1`, task.ID); err != nil {
 		t.Fatalf("set task creation date: %v", err)

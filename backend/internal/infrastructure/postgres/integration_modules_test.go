@@ -130,13 +130,42 @@ func TestAnalyticsAndDeadlineNotificationsPostgres(t *testing.T) {
 	completedTask, err := taskRepo.Create(ctx, creator, taskapp.CreateInput{
 		Title: "Задача для аналитики",
 		Priority: "high",
+		AssigneeIDs: []string{creator},
 		PlannedStartDate: &today,
 		PlannedDueDate: &today,
 	})
 	if err != nil { t.Fatalf("create completed task: %v", err) }
+	if _, err := taskRepo.AddComment(ctx, creator, false, completedTask.ID, "Упоминание для глобального поиска"); err != nil {
+		t.Fatalf("не удалось добавить комментарий для проверки поиска: %v", err)
+	}
+	searchResults, err := NewGlobalSearchRepository(appPool).Search(ctx, creator, false, "глобального поиска", 30)
+	if err != nil { t.Fatalf("не удалось выполнить поиск по рабочему пространству: %v", err) }
+	foundComment := false
+	for _, item := range searchResults {
+		if item.Type == "comment" && item.TaskID == completedTask.ID { foundComment = true; break }
+	}
+	if !foundComment { t.Fatalf("глобальный поиск не вернул подходящий комментарий: %+v", searchResults) }
 	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "in_progress", ""); err != nil { t.Fatal(err) }
 	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "testing", ""); err != nil { t.Fatal(err) }
 	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "successful", ""); err != nil { t.Fatal(err) }
+	// Повторный запуск должен учитываться как отдельный завершённый цикл.
+	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "in_progress", "Повторный цикл"); err != nil { t.Fatal(err) }
+	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "testing", ""); err != nil { t.Fatal(err) }
+	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "successful", ""); err != nil { t.Fatal(err) }
+
+	// Отчёт истории не должен раскрывать события чужих задач.
+	teamHistory, err := taskRepo.HistoryReport(ctx, outsideUser, false, taskapp.HistoryReportFilter{Limit: 100})
+	if err != nil { t.Fatalf("load team history report: %v", err) }
+	foundTeamEvent := false
+	for _, event := range teamHistory.Items {
+		if event.TaskID == completedTask.ID { foundTeamEvent = true; break }
+	}
+	if !foundTeamEvent { t.Fatal("team member must see history of another member's active task") }
+	for _, event := range teamHistory.Items {
+		if event.TaskID == completedTask.ID && event.EventType == "status_changed" && event.DurationSeconds == nil {
+			t.Fatal("status history report must include the duration of a status")
+		}
+	}
 
 	overdueTask, err := taskRepo.Create(ctx, creator, taskapp.CreateInput{
 		Title: "Просроченная задача",
@@ -163,14 +192,19 @@ func TestAnalyticsAndDeadlineNotificationsPostgres(t *testing.T) {
 	if err := notificationRepo.MarkRead(ctx, creator, page.Items[0].ID); err != nil { t.Fatalf("mark notification read: %v", err) }
 
 	analyticsRepo := NewAnalyticsRepository(appPool)
-	dashboard, err := analyticsRepo.Dashboard(ctx, creator, false, today, today)
+	dashboard, err := analyticsRepo.Dashboard(ctx, "", today, today)
 	if err != nil { t.Fatalf("load analytics dashboard: %v", err) }
-	if dashboard.CreatedInPeriod < 2 || dashboard.CompletedInPeriod < 1 || dashboard.OverdueTasks < 1 {
+	if dashboard.CreatedInPeriod < 2 || dashboard.CompletedInPeriod < 2 || dashboard.OverdueTasks < 1 {
 		t.Fatalf("analytics counters are incorrect: %+v", dashboard)
 	}
-	hidden, err := analyticsRepo.Dashboard(ctx, outsideUser, false, today, today)
-	if err != nil { t.Fatalf("load isolated analytics: %v", err) }
-	if hidden.OpenTasks != 0 || hidden.CreatedInPeriod != 0 || hidden.CompletedInPeriod != 0 {
-		t.Fatalf("analytics leaked another user's tasks: %+v", hidden)
+	teamView, err := analyticsRepo.Dashboard(ctx, "", today, today)
+	if err != nil { t.Fatalf("load team analytics: %v", err) }
+	if teamView.OpenTasks < 1 || teamView.CreatedInPeriod < 2 || teamView.CompletedInPeriod < 2 {
+		t.Fatalf("team member must see analytics for all active team tasks and repeated cycles: %+v", teamView)
+	}
+	selectedView, err := analyticsRepo.Dashboard(ctx, creator, today, today)
+	if err != nil { t.Fatalf("load analytics for selected employee: %v", err) }
+	if selectedView.CreatedInPeriod != 1 || selectedView.CompletedInPeriod < 2 {
+		t.Fatalf("employee filter must include only tasks assigned to that employee: %+v", selectedView)
 	}
 }

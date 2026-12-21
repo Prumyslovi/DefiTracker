@@ -71,3 +71,11 @@ jobs:
       - name: Build API
         working-directory: backend
         run: go build ./cmd/api
+
+      - name: Validate Docker Compose configuration
+        working-directory: .
+        env:
+          POSTGRES_ADMIN_PASSWORD: test-admin-password
+          APP_DB_PASSWORD: test-app-password
+          JWT_SECRET: test-jwt-secret-with-at-least-64-characters-for-ci-validation
+        run: docker compose config --quiet

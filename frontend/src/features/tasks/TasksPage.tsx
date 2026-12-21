@@ -1,0 +1,498 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { CalendarDays, CircleAlert, LayoutGrid, List, MoreHorizontal, Pencil, Plus, Search, SlidersHorizontal, Users, X } from 'lucide-react'
+import { api } from '../../api'
+import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type HistoryItem, type Priority, type Task, type TaskStatus, type User } from '../../types'
+import { PageHeading } from '../../shared/ui/PageHeading'
+
+export const priorityClass: Record<Priority, string> = {
+  low: 'priority-low', normal: 'priority-normal', high: 'priority-high', critical: 'priority-critical',
+}
+
+const BOARD_STATUSES = STATUSES
+const ALLOWED_TRANSITIONS: Record<TaskStatus, TaskStatus[]> = {
+  planned: ['in_progress', 'not_relevant'],
+  in_progress: ['reassessment', 'testing', 'not_relevant'],
+  reassessment: ['in_progress', 'testing', 'not_relevant'],
+  testing: ['in_progress', 'reassessment', 'successful', 'not_relevant'],
+  successful: ['in_progress'],
+  not_relevant: [],
+}
+
+function dateValue(value?: string | null) { return value ? value.slice(0, 10) : '' }
+function isOverdue(task: Task) {
+  const now = new Date()
+  const today = [now.getFullYear(), String(now.getMonth()+1).padStart(2,'0'), String(now.getDate()).padStart(2,'0')].join('-')
+  return Boolean(task.planned_due_date && dateValue(task.planned_due_date) < today && !['successful', 'not_relevant'].includes(task.status))
+}
+function historyEventLabel(value: string) {
+  const labels: Record<string, string> = { created: 'Задача создана', updated: 'Изменены данные задачи', status_changed: 'Изменён статус', archived: 'Задача отправлена в архив', unarchived: 'Задача восстановлена из архива', comment_added: 'Добавлен комментарий', comment_edited: 'Изменён комментарий' }
+  return labels[value] ?? 'Изменение задачи'
+}
+function displayDate(value?: string | null) {
+  if (!value) return 'Без срока'
+  const date = new Date(dateValue(value) + 'T00:00:00')
+  return Number.isNaN(date.getTime()) ? dateValue(value) : date.toLocaleDateString('ru-RU')
+}
+
+function historyDetails(item: HistoryItem) {
+  if (item.type === 'comment_added') return 'Добавлен комментарий'
+  if (item.type === 'comment_edited') return 'Комментарий отредактирован'
+  const labels: Record<string, string> = {
+    title: 'Название', description: 'Описание', priority: 'Приоритет', status: 'Статус',
+    planned_start_date: 'Плановое начало', planned_due_date: 'Срок выполнения',
+    assignee_ids: 'Исполнители', archived: 'Состояние архива',
+  }
+  const format = (key: string, value: unknown): string => {
+    if (value === null || value === undefined || value === '') return 'Не задано'
+    if (key === 'status' && typeof value === 'string') return STATUS_LABELS[value as TaskStatus] ?? value
+    if (key === 'priority' && typeof value === 'string') return PRIORITY_LABELS[value as Priority] ?? value
+    if (key === 'planned_start_date' || key === 'planned_due_date') return typeof value === 'string' ? displayDate(value) : 'Не задано'
+    if (key === 'assignee_ids' && Array.isArray(value)) return value.length ? `Назначено: ${value.length}` : 'Не назначено'
+    if (key === 'archived' && typeof value === 'boolean') return value ? 'В архиве' : 'Активна'
+    if (key === 'description') return 'Описание изменено'
+    if (Array.isArray(value)) return `Элементов: ${value.length}`
+    return String(value)
+  }
+  const parse = (raw?: string) => {
+    if (!raw) return null
+    try { return JSON.parse(raw) as unknown } catch { return raw }
+  }
+  const oldValue = parse(item.old_value)
+  const newValue = parse(item.new_value)
+  if (oldValue && newValue && typeof oldValue === 'object' && typeof newValue === 'object' && !Array.isArray(oldValue) && !Array.isArray(newValue)) {
+    const before = oldValue as Record<string, unknown>
+    const after = newValue as Record<string, unknown>
+    const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])]
+    const changes = keys.filter(key => JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+      .filter(key => labels[key])
+      .map(key => `${labels[key]}: ${format(key, before[key])} → ${format(key, after[key])}`)
+    if (changes.length) return changes.join(' · ')
+  }
+  if (item.reason) return item.reason
+  return 'Данные задачи обновлены'
+}
+
+export function TasksPage(p: {
+  tasks: Task[]; loading: boolean; error: unknown; onOpen: (task: Task) => void; onCreate: () => void
+  search: string; setSearch: (value: string) => void; status: string; setStatus: (value: string) => void
+  priority: string; setPriority: (value: string) => void
+  assignee: string; setAssignee: (value: string) => void; creator: string; setCreator: (value: string) => void
+  createdFrom: string; setCreatedFrom: (value: string) => void; createdTo: string; setCreatedTo: (value: string) => void
+  overdueOnly: boolean; setOverdueOnly: (value: boolean) => void
+  userId: string
+  shortcutsEnabled: boolean
+}) {
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [shortcutHelpOpen, setShortcutHelpOpen] = useState(false)
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  const [dueFrom, setDueFrom] = useState('')
+  const [dueTo, setDueTo] = useState('')
+  const [sort, setSort] = useState<'newest'|'oldest'|'due'|'priority'|'title'|'updated'>(() => {
+    const saved = localStorage.getItem('defitracker.tasks.sort')
+    return saved === 'oldest' || saved === 'due' || saved === 'priority' || saved === 'title' || saved === 'updated' ? saved : 'newest'
+  })
+  const [view, setView] = useState<'board' | 'list'>(() => localStorage.getItem('defitracker.tasks.view') === 'list' ? 'list' : 'board')
+  const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
+  const users = directory.data?.items ?? []
+  const visibleTasks = useMemo(() => {
+    const priorityRank: Record<Priority, number> = { critical: 4, high: 3, normal: 2, low: 1 }
+    const items = p.tasks.filter(task => {
+      const due = dateValue(task.planned_due_date)
+      if (dueFrom && (!due || due < dueFrom)) return false
+      if (dueTo && (!due || due > dueTo)) return false
+      return true
+    })
+    items.sort((a, b) => {
+      if (sort === 'oldest') return a.created_at.localeCompare(b.created_at)
+      if (sort === 'due') return (a.planned_due_date || '9999-12-31').localeCompare(b.planned_due_date || '9999-12-31')
+      if (sort === 'priority') return priorityRank[b.priority] - priorityRank[a.priority] || b.created_at.localeCompare(a.created_at)
+      if (sort === 'title') return a.title.localeCompare(b.title, 'ru')
+      if (sort === 'updated') return b.updated_at.localeCompare(a.updated_at)
+      return b.created_at.localeCompare(a.created_at)
+    })
+    return items
+  }, [p.tasks, dueFrom, dueTo, sort])
+  const overdueCount = visibleTasks.filter(isOverdue).length
+  const activeCount = visibleTasks.filter(task => !['successful', 'not_relevant'].includes(task.status)).length
+  const activeFilters = [p.status, p.priority, p.assignee, p.creator, p.createdFrom, p.createdTo, dueFrom, dueTo, p.overdueOnly ? 'overdue' : ''].filter(Boolean).length
+  const setViewMode = (next: 'board' | 'list') => { setView(next); localStorage.setItem('defitracker.tasks.view', next) }
+  const setSortMode = (next: typeof sort) => { setSort(next); localStorage.setItem('defitracker.tasks.sort', next) }
+  // Локальные сочетания доски не перехватывают ввод текста и отключаются вместе с общей настройкой.
+  useEffect(() => {
+    const onShortcut = (event: KeyboardEvent) => {
+      if (!p.shortcutsEnabled) return
+      if (event.key === 'Escape' && shortcutHelpOpen) { event.preventDefault(); setShortcutHelpOpen(false); return }
+      if (event.altKey || event.ctrlKey || event.metaKey) return
+      const target = event.target as HTMLElement | null
+      if (target && (target.isContentEditable || ['INPUT','TEXTAREA','SELECT'].includes(target.tagName))) return
+      if (document.querySelector('.task-dialog, .create-dialog')) return
+      if (event.key === '?' ) { event.preventDefault(); setShortcutHelpOpen(true); return }
+      if (event.key.toLowerCase() === 't') { event.preventDefault(); p.onCreate(); return }
+    }
+    window.addEventListener('keydown', onShortcut)
+    return () => window.removeEventListener('keydown', onShortcut)
+  }, [p.onCreate, p.shortcutsEnabled, shortcutHelpOpen])
+  const userName = (id: string) => {
+    const found = users.find(item => item.id === id)
+    return found ? found.first_name + ' ' + found.last_name : 'Неизвестный сотрудник'
+  }
+  return (
+    <div className="page-stack">
+      <PageHeading title="Задачи" subtitle="Общий рабочий список команды" action={<button type="button" className="button primary" onClick={p.onCreate}><Plus size={16} />Создать задачу</button>} />
+      <div className="stat-strip">
+        <div><small>Найдено задач</small><b>{visibleTasks.length}</b></div>
+        <div><small>Активные</small><b>{activeCount}</b></div>
+        <div><small>На проверке</small><b>{visibleTasks.filter(task => task.status === 'testing').length}</b></div>
+        <div><small>Просрочено</small><b className={overdueCount ? 'stat-danger' : ''}>{overdueCount}</b></div>
+      </div>
+      <div className="task-toolbar">
+        <label className="search-field"><Search size={16} /><input ref={searchInputRef} aria-label="Поиск по задачам" maxLength={200} placeholder="Поиск по названию и описанию…" value={p.search} onChange={event => p.setSearch(event.target.value)} />
+          {p.search && <button type="button" aria-label="Очистить поиск" onClick={() => p.setSearch('')}><X size={14} /></button>}
+        </label>
+        <button type="button" className={filtersOpen ? 'button secondary active-filter' : 'button secondary'} onClick={() => setFiltersOpen(open => !open)}><SlidersHorizontal size={15} />Фильтры {activeFilters > 0 && <span className="filter-count">{activeFilters}</span>}</button>
+        <label className="task-sort"><span>Сортировка</span><select value={sort} onChange={event => setSortMode(event.target.value as typeof sort)}><option value="newest">Сначала новые</option><option value="oldest">Сначала старые</option><option value="due">Ближайший срок</option><option value="priority">По приоритету</option><option value="updated">Недавно изменённые</option><option value="title">По названию</option></select></label>
+        <div className="view-switch" role="group" aria-label="Представление задач">
+          <button type="button" className={view === 'board' ? 'button secondary selected-view' : 'button secondary'} onClick={() => setViewMode('board')} title="Канбан-доска"><LayoutGrid size={15} />Доска</button>
+          <button type="button" className={view === 'list' ? 'button secondary selected-view' : 'button secondary'} onClick={() => setViewMode('list')} title="Список"><List size={15} />Список</button>
+        </div>
+      </div>
+      <div className="task-shortcut-hint">Быстрые клавиши: <kbd>N</kbd> — новая задача, <kbd>/</kbd> — поиск</div>\n      <div className="task-quick-filters">
+        <button type="button" className={p.assignee === p.userId ? 'quick-filter active' : 'quick-filter'} onClick={() => p.setAssignee(p.assignee === p.userId ? '' : p.userId)}>Мои задачи</button>
+        <button type="button" className={p.overdueOnly ? 'quick-filter active' : 'quick-filter'} onClick={() => p.setOverdueOnly(!p.overdueOnly)}>Просроченные</button>
+      </div>
+      {filtersOpen && <div className="task-filter-panel task-filter-extended">
+        <label>Статус<select value={p.status} onChange={event => p.setStatus(event.target.value)}><option value="">Все статусы</option>{STATUSES.map(status => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}</select></label>
+        <label>Приоритет<select value={p.priority} onChange={event => p.setPriority(event.target.value)}><option value="">Все приоритеты</option>{Object.entries(PRIORITY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        <label>Исполнитель<select value={p.assignee} onChange={event => p.setAssignee(event.target.value)}><option value="">Все исполнители</option>{users.map(item => <option key={item.id} value={item.id}>{item.first_name} {item.last_name}</option>)}</select></label>
+        <label>Создатель<select value={p.creator} onChange={event => p.setCreator(event.target.value)}><option value="">Все создатели</option>{users.map(item => <option key={item.id} value={item.id}>{item.first_name} {item.last_name}</option>)}</select></label>
+        <label>Созданы с<input type="date" value={p.createdFrom} max={p.createdTo || undefined} onChange={event => p.setCreatedFrom(event.target.value)} /></label>
+        <label>Созданы по<input type="date" value={p.createdTo} min={p.createdFrom || undefined} onChange={event => p.setCreatedTo(event.target.value)} /></label>
+        <label>Срок с<input type="date" value={dueFrom} max={dueTo || undefined} onChange={event => setDueFrom(event.target.value)} /></label>
+        <label>Срок по<input type="date" value={dueTo} min={dueFrom || undefined} onChange={event => setDueTo(event.target.value)} /></label>
+        <label className="overdue-filter"><input type="checkbox" checked={p.overdueOnly} onChange={event => p.setOverdueOnly(event.target.checked)} />Только просроченные</label>
+        <button type="button" className="text-button filter-reset" onClick={() => { p.setStatus(''); p.setPriority(''); p.setAssignee(''); p.setCreator(''); p.setCreatedFrom(''); p.setCreatedTo(''); setDueFrom(''); setDueTo(''); p.setOverdueOnly(false) }}>Сбросить фильтры</button>
+      </div>}
+      {p.loading ? <div className="empty-state">Загружаем задачи…</div> : p.error ? <div className="empty-state error-state">Не удалось загрузить задачи. Обновите страницу.</div> : visibleTasks.length === 0 ? <div className="empty-state">По заданным условиям задачи не найдены.</div> : view === 'board' ? (
+        <div className="kanban-board">{BOARD_STATUSES.map(status => {
+          const items = visibleTasks.filter(task => task.status === status)
+          return <section className="kanban-column" key={status}>
+            <header><i className={'status-dot status-' + status} /><h2>{STATUS_LABELS[status]}</h2></header>
+            <div className="kanban-cards">{items.length === 0 ? <div className="column-empty">Нет задач</div> : items.map(task => <TaskCard key={task.id} task={task} onClick={() => p.onOpen(task)} />)}</div>
+          </section>
+        })}</div>
+      ) : (
+        <div className="task-list-wrap"><table className="task-list-table">
+          <thead><tr><th>Задача</th><th>Статус</th><th>Приоритет</th><th>Исполнители</th><th>Создатель</th><th>Создана</th><th>Изменена</th><th>Срок</th></tr></thead>
+          <tbody>{visibleTasks.map(task => <tr key={task.id} onClick={() => p.onOpen(task)} tabIndex={0} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); p.onOpen(task) } }}>
+            <td><div className="list-task-title"><b>{task.title}</b><small>#{task.id.slice(0, 8).toUpperCase()}</small></div></td>
+            <td><span className={'list-status status-label-' + task.status}>{STATUS_LABELS[task.status]}</span></td>
+            <td><span className={'priority ' + priorityClass[task.priority]}><i />{PRIORITY_LABELS[task.priority]}</span></td>
+            <td>{task.assignee_ids.length ? task.assignee_ids.map(userName).join(', ') : 'Не назначено'}</td>
+            <td>{userName(task.created_by)}</td>
+            <td>{displayDate(task.created_at)}</td>
+            <td>{displayDate(task.updated_at)}</td>
+            <td><span className={isOverdue(task) ? 'due overdue' : 'due'}>{isOverdue(task) && <CircleAlert size={12} />}{displayDate(task.planned_due_date)}</span></td>
+          </tr>)}</tbody>
+        </table></div>
+      )}
+      {shortcutHelpOpen && <div className="modal-backdrop shortcut-help-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setShortcutHelpOpen(false) }}>
+        <section className="shortcut-help-dialog" role="dialog" aria-modal="true" aria-labelledby="shortcut-help-title">
+          <header className="dialog-header"><div><div className="eyebrow">БЫСТРЫЕ ДЕЙСТВИЯ</div><h2 id="shortcut-help-title">Горячие клавиши</h2></div><button type="button" className="icon-btn" onClick={() => setShortcutHelpOpen(false)} aria-label="Закрыть"><X/></button></header>
+          <div className="shortcut-help-list">
+            <div className="shortcut-help-row"><span>Создать задачу</span><kbd>T</kbd></div>
+            <div className="shortcut-help-row"><span>Открыть глобальный поиск</span><kbd>Ctrl</kbd><kbd>K</kbd></div>
+            <div className="shortcut-help-row"><span>Показать эту справку</span><kbd>?</kbd></div>
+            <div className="shortcut-help-row"><span>Закрыть карточку или окно</span><kbd>Esc</kbd></div>
+            <div className="shortcut-help-note">В карточке задачи: <kbd>E</kbd> — редактировать, <kbd>M</kbd> — перейти к комментарию, <kbd>Ctrl</kbd> + <kbd>Enter</kbd> — сохранить изменения или отправить комментарий.</div>
+            <p className="muted">Сочетания не срабатывают, пока курсор находится в поле ввода. На мобильном устройстве используйте кнопки интерфейса.</p>
+          </div>
+        </section>
+      </div>}
+    </div>
+  )
+}
+export function TaskCard({ task, onClick }: { task: Task; onClick: () => void }) {
+  const overdue = isOverdue(task)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!menuOpen) return
+    const closeOnOutsideClick = (event: MouseEvent) => { if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false) }
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenuOpen(false) }
+    document.addEventListener('mousedown', closeOnOutsideClick)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => { document.removeEventListener('mousedown', closeOnOutsideClick); document.removeEventListener('keydown', closeOnEscape) }
+  }, [menuOpen])
+  const copyId = async () => {
+    try {
+      // На обычном HTTP в локальной сети Clipboard API может быть недоступен — используем резервный способ.
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(task.id)
+      } else {
+        const temporaryInput = document.createElement('textarea')
+        temporaryInput.value = task.id
+        temporaryInput.setAttribute('readonly', '')
+        temporaryInput.style.position = 'fixed'
+        temporaryInput.style.opacity = '0'
+        document.body.appendChild(temporaryInput)
+        temporaryInput.select()
+        const copiedSuccessfully = document.execCommand('copy')
+        temporaryInput.remove()
+        if (!copiedSuccessfully) throw new Error('Не удалось скопировать номер задачи')
+      }
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1400)
+    } catch {
+      setMenuOpen(false)
+    }
+  }
+  return <div ref={menuRef} className="task-card-shell" onContextMenu={event => { event.preventDefault(); setMenuOpen(true) }}>
+    <button type="button" className="task-card" onClick={onClick}>
+      <div className="task-card-top"><span className="task-id">#{task.id.slice(0, 8).toUpperCase()}</span><span className={'priority ' + priorityClass[task.priority]}><i />{PRIORITY_LABELS[task.priority]}</span></div>
+      <strong>{task.title}</strong>
+      {task.description && <p>{task.description}</p>}
+      <div className="task-card-meta">
+        <span><Users size={12} />{task.assignee_ids.length ? task.assignee_ids.length + ' исполн.' : 'Не назначено'}</span>
+        <span className={overdue ? 'due overdue' : 'due'}>{overdue && <CircleAlert size={12} />}{displayDate(task.planned_due_date)}</span>
+      </div>
+    </button>
+    <button type="button" className="task-card-menu-trigger" aria-label="Действия с задачей" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}><MoreHorizontal size={16}/></button>
+    {menuOpen && <div className="task-context-menu" role="menu">
+      <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onClick() }}>Открыть карточку</button>
+      <button type="button" role="menuitem" onClick={copyId}>{copied?'Номер скопирован':'Копировать номер'}</button><div className="task-context-shortcuts">Если включены:<br/>T — создать задачу<br/>Ctrl + K — глобальный поиск<br/>E — редактировать при наличии прав</div>
+    </div>}
+  </div>
+}
+
+function AssigneePicker({ selected, users, onChange }: {
+  selected: string[]; users: Array<Pick<User, 'id' | 'first_name' | 'last_name' | 'role'>>; onChange: (ids: string[]) => void
+}) {
+  return <div className="assignee-picker">
+    {users.map(user => {
+      const checked = selected.includes(user.id)
+      return <label className="assignee-option" key={user.id}>
+        <input type="checkbox" checked={checked} onChange={() => onChange(checked ? selected.filter(id => id !== user.id) : [...selected, user.id])} />
+        <span className="avatar small-avatar">{user.first_name?.[0]}{user.last_name?.[0]}</span>
+        <span>{user.first_name} {user.last_name}</span>
+        {user.role === 'admin' && <small>Администратор</small>}
+      </label>
+    })}
+    {users.length === 0 && <span className="muted">Список сотрудников недоступен.</span>}
+  </div>
+}
+
+export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }: { task: Task; user: User; onClose: () => void; onChanged: () => void; shortcutsEnabled: boolean }) {
+  const queryClient = useQueryClient()
+  const [currentTask, setCurrentTask] = useState(task)
+  const [comment, setComment] = useState('')
+  const [reason, setReason] = useState('')
+  const [pendingStatus, setPendingStatus] = useState<TaskStatus | null>(null)
+  const [editing, setEditing] = useState(false)
+  const [draftTitle, setDraftTitle] = useState(task.title)
+  const [draftDescription, setDraftDescription] = useState(task.description)
+  const [draftPriority, setDraftPriority] = useState<Priority>(task.priority)
+  const [draftStart, setDraftStart] = useState(dateValue(task.planned_start_date))
+  const [draftDue, setDraftDue] = useState(dateValue(task.planned_due_date))
+  const [draftAssignees, setDraftAssignees] = useState<string[]>(task.assignee_ids)
+  const [formError, setFormError] = useState('')
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null)
+  const [editingCommentText, setEditingCommentText] = useState('')
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (document.querySelector('.global-search-dialog')) return
+      if (event.key === 'Escape') { onClose(); return }
+      const target = event.target as HTMLElement | null
+      const typing = Boolean(target && (target.isContentEditable || ['INPUT','TEXTAREA','SELECT'].includes(target.tagName)))
+      if (shortcutsEnabled && !typing && !event.ctrlKey && !event.metaKey && !event.altKey && event.key.toLowerCase() === 'e' && (user.role === 'admin' || currentTask.created_by === user.id)) { event.preventDefault(); setEditing(value => !value); return }
+      if (shortcutsEnabled && !typing && !event.ctrlKey && !event.metaKey && !event.altKey && event.key.toLowerCase() === 'm') { event.preventDefault(); document.querySelector<HTMLTextAreaElement>('.comment-composer textarea')?.focus(); return }
+      if (shortcutsEnabled && (event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+        event.preventDefault()
+        if (editing) document.querySelector<HTMLButtonElement>('.edit-task-form .button.primary')?.click()
+        else if (comment.trim()) document.querySelector<HTMLButtonElement>('.comment-composer .button.primary')?.click()
+      }
+    }
+    document.body.style.overflow = 'hidden'
+    document.addEventListener('keydown', handleKeyDown)
+    return () => { document.body.style.overflow = previousOverflow; document.removeEventListener('keydown', handleKeyDown) }
+  }, [onClose, editing, user.role, currentTask.created_by, user.id, shortcutsEnabled, comment])
+
+  const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
+  const history = useQuery({ queryKey: ['history', currentTask.id], queryFn: () => api.history(currentTask.id) })
+  const comments = useQuery({ queryKey: ['comments', currentTask.id], queryFn: () => api.comments(currentTask.id) })
+  const usersById = new Map((directory.data?.items ?? []).map(item => [item.id, item]))
+  const canEdit = user.role === 'admin' || currentTask.created_by === user.id
+  const canTransition = user.role === 'admin' || currentTask.assignee_ids.includes(user.id)
+  const nextStatuses = ALLOWED_TRANSITIONS[currentTask.status]
+
+  const transition = useMutation({
+    mutationFn: ({ status, transitionReason }: { status: TaskStatus; transitionReason: string }) => api.transition(currentTask.id, status, transitionReason),
+    onSuccess: updated => {
+      setCurrentTask(updated); setPendingStatus(null); setReason('')
+      queryClient.invalidateQueries({ queryKey: ['history', currentTask.id] }); onChanged()
+    },
+  })
+  const update = useMutation({
+    mutationFn: () => api.updateTask(currentTask.id, {
+      title: draftTitle.trim(), description: draftDescription, priority: draftPriority,
+      planned_start_date: draftStart, planned_due_date: draftDue,
+      add_assignee_ids: draftAssignees.filter(id => !currentTask.assignee_ids.includes(id)),
+      remove_assignee_ids: currentTask.assignee_ids.filter(id => !draftAssignees.includes(id)),
+    }),
+    onSuccess: updated => { setCurrentTask(updated); setEditing(false); setFormError(''); onChanged() },
+  })
+  const addComment = useMutation({
+    mutationFn: () => api.addComment(currentTask.id, comment.trim()),
+    onSuccess: () => { setComment(''); queryClient.invalidateQueries({ queryKey: ['comments', currentTask.id] }) },
+  })
+  const editComment = useMutation({
+    mutationFn: () => api.editComment(editingCommentId!, editingCommentText.trim()),
+    onSuccess: () => {
+      setEditingCommentId(null); setEditingCommentText('')
+      queryClient.invalidateQueries({ queryKey: ['comments', currentTask.id] })
+    },
+  })
+  const archive = useMutation({ mutationFn: () => api.archive(currentTask.id, true), onSuccess: () => { onChanged(); onClose() } })
+
+  function beginEditing() {
+    setDraftTitle(currentTask.title); setDraftDescription(currentTask.description); setDraftPriority(currentTask.priority)
+    setDraftStart(dateValue(currentTask.planned_start_date)); setDraftDue(dateValue(currentTask.planned_due_date))
+    setDraftAssignees(currentTask.assignee_ids); setFormError(''); setEditing(true)
+  }
+  function saveChanges() {
+    if (!draftTitle.trim()) { setFormError('Укажите название задачи.'); return }
+    if (draftTitle.trim().length > 255 || draftDescription.length > 50000) { setFormError('Название должно быть не длиннее 255 символов, описание — 50 000.'); return }
+    if (draftStart && draftDue && draftDue < draftStart) { setFormError('Дедлайн не может быть раньше планового начала.'); return }
+    setFormError(''); update.mutate()
+  }
+  function chooseStatus(value: string) {
+    const next = value as TaskStatus
+    if (!ALLOWED_TRANSITIONS[currentTask.status].includes(next)) return
+    if (next === 'not_relevant' || currentTask.status === 'successful') { setPendingStatus(next); return }
+    transition.mutate({ status: next, transitionReason: '' })
+  }
+
+  return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
+    <section className="task-dialog" role="dialog" aria-modal="true" aria-label="Карточка задачи">
+      <header className="dialog-header">
+        <div className="dialog-title"><div className="eyebrow">ЗАДАЧА / {currentTask.id.slice(0, 8).toUpperCase()}</div><h2>{currentTask.title}</h2></div>
+        <div className="dialog-header-actions">{canEdit && !editing && <button type="button" className="button secondary" onClick={beginEditing}>Изменить</button>}<button type="button" className="icon-btn" onClick={onClose} aria-label="Закрыть"><X /></button></div>
+      </header>
+      <div className="dialog-layout">
+        <div className="dialog-main">
+          {editing ? <section className="dialog-section edit-task-form">
+            <label>Название<input autoFocus required maxLength={255} value={draftTitle} onChange={event => setDraftTitle(event.target.value)} /></label>
+            <label>Описание<textarea rows={6} maxLength={50000} value={draftDescription} onChange={event => setDraftDescription(event.target.value)} /><small className="field-hint">{draftDescription.length.toLocaleString('ru-RU')} / 50 000</small></label>
+            <div className="form-row">
+              <label>Приоритет<select value={draftPriority} onChange={event => setDraftPriority(event.target.value as Priority)}>{Object.entries(PRIORITY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+              <label><span><CalendarDays size={13} />Плановое начало</span><input type="date" value={draftStart} max={draftDue || undefined} onChange={event => setDraftStart(event.target.value)} /></label>
+              <label><span><CalendarDays size={13} />Дедлайн</span><input type="date" value={draftDue} min={draftStart || undefined} onChange={event => setDraftDue(event.target.value)} /></label>
+            </div>
+            <label>Исполнители</label>
+            {directory.isLoading ? <p className="muted">Загружаем список сотрудников…</p> : <AssigneePicker selected={draftAssignees} users={directory.data?.items ?? []} onChange={setDraftAssignees} />}
+            {(formError || update.error) && <p className="form-error">{formError || update.error?.message}</p>}
+            <div className="dialog-footer"><button type="button" className="button secondary" onClick={() => setEditing(false)}>Отмена</button><button type="button" className="button primary" disabled={!draftTitle.trim() || update.isPending} onClick={saveChanges}>Сохранить</button></div>
+          </section> : <>
+            <div className="task-properties">
+              <label>Статус<select disabled={!canTransition || nextStatuses.length === 0} value={currentTask.status} onChange={event => chooseStatus(event.target.value)}><option value={currentTask.status}>{STATUS_LABELS[currentTask.status]}</option>{nextStatuses.map(status => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}</select></label>
+              <label>Приоритет<span className={'priority ' + priorityClass[currentTask.priority]}><i />{PRIORITY_LABELS[currentTask.priority]}</span></label>
+              <label>Плановое начало<span>{displayDate(currentTask.planned_start_date)}</span></label>
+              <label>Фактическое начало<span>{currentTask.working_started_date ? displayDate(currentTask.working_started_date) : 'Не начаты'}</span></label>
+              <label>Срок выполнения<span className={isOverdue(currentTask) ? 'due overdue' : 'due'}>{displayDate(currentTask.planned_due_date)}</span></label>
+            </div>
+            <div className="task-extra-meta">
+              <div><small>Создатель</small><b>{usersById.has(currentTask.created_by) ? `${usersById.get(currentTask.created_by)?.first_name ?? ''} ${usersById.get(currentTask.created_by)?.last_name ?? ''}`.trim() : 'Загрузка…'}</b></div>
+              <div><small>Создана</small><b>{new Date(currentTask.created_at).toLocaleString('ru-RU')}</b></div>
+              <div><small>Текущий цикл</small><b>№ {currentTask.cycle_number}</b></div>
+              <div><small>Тип</small><b>{currentTask.type === 'regular' ? 'Повторяющаяся' : 'Обычная'}</b></div>
+            </div>
+            {pendingStatus && <section className="reason-panel"><label>Причина перехода<input required maxLength={2000} value={reason} onChange={event => setReason(event.target.value)} placeholder="Укажите причину" /></label>
+              <div className="dialog-footer"><button type="button" className="button secondary" onClick={() => { setPendingStatus(null); setReason('') }}>Отмена</button><button type="button" className="button primary" disabled={!reason.trim() || transition.isPending} onClick={() => transition.mutate({ status: pendingStatus, transitionReason: reason.trim() })}>Подтвердить</button></div>
+            </section>}
+            {(transition.error || archive.error) && <p className="form-error">{transition.error?.message || archive.error?.message}</p>}
+            <section className="dialog-section"><h3>Описание</h3><p className="description-text">{currentTask.description || 'Описание не добавлено.'}</p></section>
+            <section className="dialog-section"><div className="section-heading"><h3>Исполнители</h3><span>{currentTask.assignee_ids.length}</span></div>
+              <div className="task-assignee-list">{currentTask.assignee_ids.length ? currentTask.assignee_ids.map(id => {
+                const assignee = usersById.get(id)
+                return <span className="assignee-chip" key={id}><span className="avatar small-avatar">{assignee?.first_name?.[0] ?? 'U'}{assignee?.last_name?.[0] ?? ''}</span>{assignee ? assignee.first_name + ' ' + assignee.last_name : id.slice(0, 8)}</span>
+              }) : <span className="muted">Исполнители не назначены.</span>}</div>
+            </section>
+          </>}
+          <section className="dialog-section comments-section">
+            <div className="section-heading"><h3>Комментарии</h3><span>{comments.data?.items.length ?? 0}</span></div>
+            <div className="comment-composer"><textarea rows={2} maxLength={10000} placeholder="Написать комментарий…" value={comment} onChange={event => setComment(event.target.value)} /><button type="button" className="button primary" disabled={!comment.trim() || addComment.isPending} onClick={() => addComment.mutate()}>Отправить</button></div>
+            {addComment.error && <p className="form-error">{addComment.error.message}</p>}
+            {editComment.error && <p className="form-error">{editComment.error.message}</p>}
+            {comments.isLoading ? <p className="muted">Загружаем комментарии…</p> : comments.error ? <p className="form-error">Не удалось загрузить комментарии.</p> : comments.data?.items.slice().reverse().map(item => {
+              const author = usersById.get(item.author_id)
+              const canEditComment = item.author_id === user.id || user.role === 'admin'
+              const isEditingComment = editingCommentId === item.id
+              return <article className="comment" key={item.id}><span className="avatar small-avatar">{author?.first_name?.[0] ?? 'U'}{author?.last_name?.[0] ?? ''}</span><div className="comment-content">
+                <div className="comment-meta"><b>{item.author_id === user.id ? 'Вы' : author ? author.first_name + ' ' + author.last_name : 'Участник команды'}</b><time>{new Date(item.created_at).toLocaleString('ru-RU')}{item.updated_at !== item.created_at ? ' · изменён' : ''}</time></div>
+                {isEditingComment ? <div className="comment-edit"><textarea rows={3} maxLength={10000} value={editingCommentText} onChange={event => setEditingCommentText(event.target.value)} /><div className="comment-edit-actions"><button type="button" className="button secondary" onClick={() => { setEditingCommentId(null); setEditingCommentText('') }}>Отмена</button><button type="button" className="button primary" disabled={!editingCommentText.trim() || editComment.isPending} onClick={() => editComment.mutate()}>Сохранить</button></div></div> : <p>{item.content}</p>}
+                {canEditComment && !isEditingComment && <button type="button" className="comment-edit-trigger" onClick={() => { setEditingCommentId(item.id); setEditingCommentText(item.content); editComment.reset() }}><Pencil size={12}/>Изменить</button>}
+              </div></article>
+            })}
+          </section>
+          <div className="dialog-footer task-dialog-footer">{canEdit ? <button type="button" className="button danger-ghost" disabled={archive.isPending} onClick={() => archive.mutate()}>Архивировать</button> : <span />}<button type="button" className="button secondary" onClick={onClose}>Закрыть</button></div>
+        </div>
+        <aside className="dialog-history"><div className="section-heading"><h3>История изменений</h3></div>
+          {history.isLoading ? <p className="muted">Загружаем историю…</p> : history.error ? <p className="form-error">Не удалось загрузить историю.</p> : history.data?.items.length ? history.data.items.map(item => (
+            <div className="history-item" key={item.id}><i /><div><b>{historyEventLabel(item.type)}</b><p>{historyDetails(item)}{item.reason && item.type !== 'status_changed' ? ' · ' + item.reason : ''}</p><small>{item.actor_id ? (() => { const actor = usersById.get(item.actor_id); return actor ? actor.first_name + ' ' + actor.last_name : 'Участник команды' })() : 'Система'}</small><time>{new Date(item.created_at).toLocaleString('ru-RU')}</time></div></div>
+          )) : <p className="muted">Изменений пока нет.</p>}
+        </aside>
+      </div>
+    </section>
+  </div>
+}
+
+export function CreateTask({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+  // Escape закрывает окно даже тогда, когда курсор находится в поле ввода.
+  useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); onClose() } }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [onClose])
+  const [title, setTitle] = useState('')
+  const [description, setDescription] = useState('')
+  const [priority, setPriority] = useState<Priority>('normal')
+  const [start, setStart] = useState('')
+  const [due, setDue] = useState('')
+  const [assignees, setAssignees] = useState<string[]>([])
+  const [formError, setFormError] = useState('')
+  const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
+  const mutation = useMutation({
+    mutationFn: () => api.createTask({ title: title.trim(), description, priority, planned_start_date: start, planned_due_date: due, assignee_ids: assignees }),
+    onSuccess: onCreated,
+  })
+  function submit() {
+    if (!title.trim()) { setFormError('Укажите название задачи.'); return }
+    if (title.trim().length > 255 || description.length > 50000) { setFormError('Название должно быть не длиннее 255 символов, описание — 50 000.'); return }
+    if (start && due && due < start) { setFormError('Дедлайн не может быть раньше планового начала.'); return }
+    setFormError(''); mutation.mutate()
+  }
+  return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
+    <form className="create-dialog task-form-dialog" role="dialog" aria-modal="true" onSubmit={event => { event.preventDefault(); submit() }}>
+      <header className="dialog-header"><div><div className="eyebrow">НОВАЯ ЗАДАЧА</div><h2>Создать задачу</h2></div><button type="button" className="icon-btn" onClick={onClose} aria-label="Закрыть"><X /></button></header>
+      <div className="create-dialog-body">
+        <p className="task-skeleton-hint">Можно начать с одной строки — название обязательно, остальные сведения добавите позже.</p>
+        <label>Название<input autoFocus required maxLength={255} placeholder="Например, подготовить отчёт" value={title} onChange={event => setTitle(event.target.value)} /></label>
+        <label>Описание<textarea rows={5} maxLength={50000} placeholder="Добавьте подробности и ожидаемый результат…" value={description} onChange={event => setDescription(event.target.value)} /><small className="field-hint">{description.length.toLocaleString('ru-RU')} / 50 000</small></label>
+        <div className="form-row">
+          <label>Приоритет<select value={priority} onChange={event => setPriority(event.target.value as Priority)}>{Object.entries(PRIORITY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <label><span><CalendarDays size={13} />Плановое начало</span><input type="date" value={start} max={due || undefined} onChange={event => setStart(event.target.value)} /></label>
+          <label><span><CalendarDays size={13} />Дедлайн</span><input type="date" value={due} min={start || undefined} onChange={event => setDue(event.target.value)} /></label>
+        </div>
+        <div className="assignee-field"><div className="field-label">Исполнители <small>Можно выбрать нескольких</small></div>
+          {directory.isLoading ? <p className="muted">Загружаем список сотрудников…</p> : <AssigneePicker selected={assignees} users={directory.data?.items ?? []} onChange={setAssignees} />}
+          {directory.error && <p className="form-error">Не удалось загрузить список сотрудников.</p>}
+        </div>
+        {(formError || mutation.error) && <p className="form-error">{formError || mutation.error?.message}</p>}
+      </div>
+      <div className="dialog-footer create-dialog-actions"><button type="button" className="button secondary" onClick={onClose}>Отмена</button><button type="submit" className="button primary" disabled={!title.trim() || mutation.isPending}>Создать задачу</button></div>
+    </form>
+  </div>
+}

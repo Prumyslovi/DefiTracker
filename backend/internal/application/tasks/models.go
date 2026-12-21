@@ -47,6 +47,10 @@ type Filter struct {
 	Type         string
 	Search       string
 	AssignedTo   string
+	CreatedBy string
+	CreatedFrom *time.Time
+	CreatedTo *time.Time
+	OverdueOnly bool
 	IncludeArchived bool
 	Cursor       string
 	Limit        int
@@ -88,4 +92,34 @@ type CommentPage struct {
 	Items []Comment `json:"items"`
 	NextCursor string `json:"next_cursor,omitempty"`
 	HasMore bool `json:"has_more"`
+}
+
+type HistoryReportFilter struct {
+ From *time.Time
+ To *time.Time
+ ActorID string
+ TaskID string
+ EventType string
+ Limit int
+ Cursor string
+}
+type HistoryReportItem struct {
+ ID string `json:"id"`
+ TaskID string `json:"task_id"`
+ TaskTitle string `json:"task_title"`
+ EventType string `json:"event_type"`
+ OldValue string `json:"old_value,omitempty"`
+ NewValue string `json:"new_value,omitempty"`
+ Reason string `json:"reason,omitempty"`
+ ActorID string `json:"actor_id"`
+ ActorFirstName string `json:"actor_first_name"`
+ ActorLastName string `json:"actor_last_name"`
+ CreatedAt time.Time `json:"created_at"`
+ Status string `json:"status,omitempty"`
+ DurationSeconds *int64 `json:"duration_seconds,omitempty"`
+}
+type HistoryReportPage struct {
+ Items []HistoryReportItem `json:"items"`
+ NextCursor string `json:"next_cursor,omitempty"`
+ HasMore bool `json:"has_more"`
 }

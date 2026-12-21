@@ -70,9 +70,19 @@ func (h *TaskHandler) List(c *gin.Context) {
 		if err != nil { c.JSON(http.StatusBadRequest, gin.H{"error":"invalid limit"}); return }
 		limit = value
 	}
+	createdFrom, err := taskapp.ParseDate(c.Query("created_from"))
+	if err != nil { taskError(c, err); return }
+	createdTo, err := taskapp.ParseDate(c.Query("created_to"))
+	if err != nil { taskError(c, err); return }
+	overdueOnly := false
+	if raw := c.Query("overdue_only"); raw != "" {
+		overdueOnly, err = strconv.ParseBool(raw)
+		if err != nil { c.JSON(http.StatusBadRequest, gin.H{"error":"overdue_only must be true or false"}); return }
+	}
 	page, err := h.service.List(c.Request.Context(), c.GetString("user_id"), c.GetString("user_role"), taskapp.Filter{
 		Status: c.Query("status"), Priority: c.Query("priority"), Type: c.Query("type"),
-		Search: c.Query("search"), AssignedTo: c.Query("assigned_to"),
+		Search: c.Query("search"), AssignedTo: c.Query("assigned_to"), CreatedBy: c.Query("created_by"),
+		CreatedFrom: createdFrom, CreatedTo: createdTo, OverdueOnly: overdueOnly,
 		IncludeArchived: c.Query("include_archived") == "true",
 		Cursor: c.Query("cursor"), Limit: limit,
 	})
@@ -195,4 +205,17 @@ func taskError(c *gin.Context, err error) {
 	default:
 		c.JSON(http.StatusInternalServerError, gin.H{"error":"task operation failed"})
 	}
+}
+
+func (h *TaskHandler) HistoryReport(c *gin.Context) {
+ limit:=queryLimit(c,50)
+ from,err:=taskapp.ParseDate(c.Query("from"))
+ if err!=nil{taskError(c,err);return}
+ to,err:=taskapp.ParseDate(c.Query("to"))
+ if err!=nil{taskError(c,err);return}
+ result,err:=h.service.HistoryReport(c.Request.Context(),c.GetString("user_id"),c.GetString("user_role"),taskapp.HistoryReportFilter{
+  From:from,To:to,ActorID:c.Query("actor_id"),TaskID:c.Query("task_id"),EventType:c.Query("event_type"),Limit:limit,Cursor:c.Query("cursor"),
+ })
+ if err!=nil{taskError(c,err);return}
+ c.JSON(http.StatusOK,result)
 }
