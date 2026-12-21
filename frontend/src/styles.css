@@ -142,3 +142,38 @@
 .task-list-table .priority{white-space:nowrap}
 @media(max-width:900px){.task-filter-extended{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.task-toolbar .view-switch{width:100%}.view-switch .button{flex:1;justify-content:center}.task-filter-extended{grid-template-columns:1fr}.task-filter-extended label{min-width:0}}
+
+
+/* Расширенная работа со списком задач */
+.task-sort{display:flex;align-items:center;gap:8px;flex:none;color:var(--text-muted);font-size:10px;font-weight:600}
+.task-sort select{min-width:155px}
+.task-quick-filters{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.quick-filter{padding:7px 11px;border:1px solid var(--border);border-radius:20px;background:var(--surface);color:var(--text-muted);font-size:10px;font-weight:600;transition:all .15s}
+.quick-filter:hover{border-color:var(--accent);color:var(--text)}
+.quick-filter.active{border-color:color-mix(in srgb,var(--accent) 55%,var(--border));background:color-mix(in srgb,var(--accent) 12%,var(--surface));color:var(--accent)}
+.task-card{min-height:145px;display:flex;flex-direction:column;align-items:stretch;text-align:left;transition:transform .15s,border-color .15s,background .15s}
+.task-card:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--accent) 55%,var(--border));background:var(--surface-3)}
+.task-card:focus-visible,.quick-filter:focus-visible,.comment-edit-trigger:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.task-card>strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.task-card>p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.task-card-meta{margin-top:auto;padding-top:12px}
+.comment-content{min-width:0;flex:1}
+.comment-edit{display:grid;gap:8px;margin-top:8px}
+.comment-edit textarea{width:100%;min-height:70px;resize:vertical}
+.comment-edit-actions{display:flex;justify-content:flex-end;gap:7px}
+.comment-edit-trigger{display:inline-flex;align-items:center;gap:5px;margin-top:7px;padding:3px 0;border:0;background:transparent;color:var(--text-muted);font-size:10px}
+.comment-edit-trigger:hover{color:var(--accent)}
+.comment p{overflow-wrap:anywhere;white-space:pre-wrap}
+.task-list-table td{max-width:280px}
+.task-list-table td:nth-child(4){min-width:140px;white-space:normal;line-height:1.5}
+@media(max-width:900px){
+ .task-sort{flex:1;min-width:0}
+ .task-sort select{flex:1;min-width:0}
+}
+@media(max-width:560px){
+ .task-sort{display:grid;grid-template-columns:1fr}
+ .task-sort select{width:100%}
+ .task-quick-filters{gap:6px}
+ .quick-filter{flex:1}
+ .comment-edit-actions .button{flex:1}
+}
