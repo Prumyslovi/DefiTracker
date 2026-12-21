@@ -433,6 +433,10 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
               }) : <span className="muted">Исполнители не назначены.</span>}</div>
             </section>
           </>}
+
+          <div className="dialog-footer task-dialog-footer">{canEdit ? (archiveConfirm?<div className="archive-confirm-inline"><span>Архивировать задачу?</span><button type="button" className="button secondary" onClick={()=>setArchiveConfirm(false)}>Отмена</button><button type="button" className="button danger-ghost" disabled={!archiveReady||archive.isPending} onClick={()=>archive.mutate()}>{archiveReady?'Подтвердить':'Подтвердите через 3 с'}</button></div>:<button type="button" className="button danger-ghost" disabled={archive.isPending} onClick={()=>setArchiveConfirm(true)}>Архивировать</button>) : <span />}<button type="button" className="button secondary" onClick={onClose}>Закрыть</button></div>
+        </div>
+        <aside className="dialog-comments">
           <section className="dialog-section comments-section">
             <div className="section-heading"><h3>Комментарии</h3><span>{comments.data?.items.length ?? 0}</span></div>
             <div className="comment-composer"><textarea rows={2} maxLength={10000} placeholder="Написать комментарий…" value={comment} onChange={event => setComment(event.target.value)} /><button type="button" className="button primary" disabled={!comment.trim() || addComment.isPending} onClick={() => addComment.mutate()}>Отправить</button></div>
@@ -449,8 +453,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
               </div></article>
             })}
           </section>
-          <div className="dialog-footer task-dialog-footer">{canEdit ? (archiveConfirm?<div className="archive-confirm-inline"><span>Архивировать задачу?</span><button type="button" className="button secondary" onClick={()=>setArchiveConfirm(false)}>Отмена</button><button type="button" className="button danger-ghost" disabled={!archiveReady||archive.isPending} onClick={()=>archive.mutate()}>{archiveReady?'Подтвердить':'Подтвердите через 3 с'}</button></div>:<button type="button" className="button danger-ghost" disabled={archive.isPending} onClick={()=>setArchiveConfirm(true)}>Архивировать</button>) : <span />}<button type="button" className="button secondary" onClick={onClose}>Закрыть</button></div>
-        </div>
+        </aside>
         <aside className="dialog-history"><div className="section-heading"><h3>История изменений</h3></div>
           {history.isLoading ? <p className="muted">Загружаем историю…</p> : history.error ? <p className="form-error">Не удалось загрузить историю.</p> : history.data?.items.length ? history.data.items.map(item => (
             <div className="history-item" key={item.id}><i /><div><b>{historyEventLabel(item.type)}</b><p>{historyDetails(item)}{item.reason && item.type !== 'status_changed' ? ' · ' + item.reason : ''}</p><small>{item.actor_id ? (() => { const actor = usersById.get(item.actor_id); return actor ? actor.first_name + ' ' + actor.last_name : 'Участник команды' })() : 'Система'}</small><time>{new Date(item.created_at).toLocaleString('ru-RU')}</time></div></div>
