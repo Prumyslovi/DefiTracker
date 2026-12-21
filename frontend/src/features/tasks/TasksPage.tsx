@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarDays, CircleAlert, LayoutGrid, List, Plus, Search, SlidersHorizontal, Users, X } from 'lucide-react'
+import { CalendarDays, CircleAlert, LayoutGrid, List, Pencil, Plus, Search, SlidersHorizontal, Users, X } from 'lucide-react'
 import { api } from '../../api'
 import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type Priority, type Task, type TaskStatus, type User } from '../../types'
 import { PageHeading } from '../../shared/ui/PageHeading'
@@ -101,6 +101,10 @@ export function TasksPage(p: {
           <button type="button" className={view === 'list' ? 'button secondary selected-view' : 'button secondary'} onClick={() => setViewMode('list')} title="Список"><List size={15} />Список</button>
         </div>
       </div>
+      <div className="task-quick-filters">
+        <button type="button" className={p.assignee === p.userId ? 'quick-filter active' : 'quick-filter'} onClick={() => p.setAssignee(p.assignee === p.userId ? '' : p.userId)}>Мои задачи</button>
+        <button type="button" className={p.overdueOnly ? 'quick-filter active' : 'quick-filter'} onClick={() => p.setOverdueOnly(!p.overdueOnly)}>Просроченные</button>
+      </div>
       {filtersOpen && <div className="task-filter-panel task-filter-extended">
         <label>Статус<select value={p.status} onChange={event => p.setStatus(event.target.value)}><option value="">Все статусы</option>{STATUSES.map(status => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}</select></label>
         <label>Приоритет<select value={p.priority} onChange={event => p.setPriority(event.target.value)}><option value="">Все приоритеты</option>{Object.entries(PRIORITY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
@@ -181,6 +185,16 @@ export function TaskDialog({ task, user, onClose, onChanged }: { task: Task; use
   const [draftDue, setDraftDue] = useState(dateValue(task.planned_due_date))
   const [draftAssignees, setDraftAssignees] = useState<string[]>(task.assignee_ids)
   const [formError, setFormError] = useState('')
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null)
+  const [editingCommentText, setEditingCommentText] = useState('')
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow
+    const handleKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
+    document.body.style.overflow = 'hidden'
+    document.addEventListener('keydown', handleKeyDown)
+    return () => { document.body.style.overflow = previousOverflow; document.removeEventListener('keydown', handleKeyDown) }
+  }, [onClose])
 
   const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
   const history = useQuery({ queryKey: ['history', currentTask.id], queryFn: () => api.history(currentTask.id) })
@@ -209,6 +223,13 @@ export function TaskDialog({ task, user, onClose, onChanged }: { task: Task; use
   const addComment = useMutation({
     mutationFn: () => api.addComment(currentTask.id, comment.trim()),
     onSuccess: () => { setComment(''); queryClient.invalidateQueries({ queryKey: ['comments', currentTask.id] }) },
+  })
+  const editComment = useMutation({
+    mutationFn: () => api.editComment(editingCommentId!, editingCommentText.trim()),
+    onSuccess: () => {
+      setEditingCommentId(null); setEditingCommentText('')
+      queryClient.invalidateQueries({ queryKey: ['comments', currentTask.id] })
+    },
   })
   const archive = useMutation({ mutationFn: () => api.archive(currentTask.id, true), onSuccess: () => { onChanged(); onClose() } })
 
@@ -273,10 +294,15 @@ export function TaskDialog({ task, user, onClose, onChanged }: { task: Task; use
             <div className="section-heading"><h3>Комментарии</h3><span>{comments.data?.items.length ?? 0}</span></div>
             <div className="comment-composer"><textarea rows={2} maxLength={10000} placeholder="Написать комментарий…" value={comment} onChange={event => setComment(event.target.value)} /><button type="button" className="button primary" disabled={!comment.trim() || addComment.isPending} onClick={() => addComment.mutate()}>Отправить</button></div>
             {addComment.error && <p className="form-error">{addComment.error.message}</p>}
+            {editComment.error && <p className="form-error">{editComment.error.message}</p>}
             {comments.isLoading ? <p className="muted">Загружаем комментарии…</p> : comments.error ? <p className="form-error">Не удалось загрузить комментарии.</p> : comments.data?.items.slice().reverse().map(item => {
               const author = usersById.get(item.author_id)
-              return <article className="comment" key={item.id}><span className="avatar small-avatar">{author?.first_name?.[0] ?? 'U'}{author?.last_name?.[0] ?? ''}</span><div>
-                <div className="comment-meta"><b>{item.author_id === user.id ? 'Вы' : author ? author.first_name + ' ' + author.last_name : 'Участник команды'}</b><time>{new Date(item.created_at).toLocaleString('ru-RU')}</time></div><p>{item.content}</p>
+              const canEditComment = item.author_id === user.id || user.role === 'admin'
+              const isEditingComment = editingCommentId === item.id
+              return <article className="comment" key={item.id}><span className="avatar small-avatar">{author?.first_name?.[0] ?? 'U'}{author?.last_name?.[0] ?? ''}</span><div className="comment-content">
+                <div className="comment-meta"><b>{item.author_id === user.id ? 'Вы' : author ? author.first_name + ' ' + author.last_name : 'Участник команды'}</b><time>{new Date(item.created_at).toLocaleString('ru-RU')}{item.updated_at !== item.created_at ? ' · изменён' : ''}</time></div>
+                {isEditingComment ? <div className="comment-edit"><textarea rows={3} maxLength={10000} value={editingCommentText} onChange={event => setEditingCommentText(event.target.value)} /><div className="comment-edit-actions"><button type="button" className="button secondary" onClick={() => { setEditingCommentId(null); setEditingCommentText('') }}>Отмена</button><button type="button" className="button primary" disabled={!editingCommentText.trim() || editComment.isPending} onClick={() => editComment.mutate()}>Сохранить</button></div></div> : <p>{item.content}</p>}
+                {canEditComment && !isEditingComment && <button type="button" className="comment-edit-trigger" onClick={() => { setEditingCommentId(item.id); setEditingCommentText(item.content); editComment.reset() }}><Pencil size={12}/>Изменить</button>}
               </div></article>
             })}
           </section>
