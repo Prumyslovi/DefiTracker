@@ -6,7 +6,7 @@ import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type HistoryItem, type Priori
 import { PageHeading } from '../../shared/ui/PageHeading'
 
 export const priorityClass: Record<Priority, string> = {
-  low: 'priority-low', normal: 'priority-normal', high: 'priority-high', critical: 'priority-critical',
+  undefined: 'priority-undefined', low: 'priority-low', normal: 'priority-normal', high: 'priority-high', critical: 'priority-critical',
 }
 
 const BOARD_STATUSES = STATUSES
@@ -99,7 +99,7 @@ export function TasksPage(p: {
   const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
   const users = directory.data?.items ?? []
   const visibleTasks = useMemo(() => {
-    const priorityRank: Record<Priority, number> = { critical: 4, high: 3, normal: 2, low: 1 }
+    const priorityRank: Record<Priority, number> = { critical: 5, high: 4, normal: 3, low: 2, undefined: 1 }
     const items = p.tasks.filter(task => {
       const due = dateValue(task.planned_due_date)
       if (dueFrom && (!due || due < dueFrom)) return false
