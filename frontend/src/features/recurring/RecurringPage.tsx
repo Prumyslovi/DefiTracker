@@ -5,6 +5,7 @@ import { CalendarClock, MoreHorizontal, Plus, RotateCcw, X, AlertTriangle } from
 import { api } from '../../api'
 import type { User } from '../../types'
 import { PageHeading } from '../../shared/ui/PageHeading'
+import { DatePicker } from '../../shared/ui/DatePicker'
 
 function localToday(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
 
@@ -40,7 +41,7 @@ export function RecurringPage({user,onOpenTask}:{user:User;onOpenTask:(id:string
    <div className="dialog-header"><div><div className="eyebrow">РЕГУЛЯРНОЕ НАПОМИНАНИЕ</div><h2>{editing?'Редактирование серии':'Новое напоминание'}</h2></div><button type="button" className="icon-btn" onClick={()=>{setCreateOpen(false);setEditing(null)}} aria-label="Закрыть"><X size={18}/></button></div>
    <div className="builder-grid">
     <label>Название<input required maxLength={255} value={title} onChange={e=>setTitle(e.target.value)}/></label>
-    <label>Когда нужно выполнить<input type="date" required min={localToday()} value={nextDue} onChange={e=>setNextDue(e.target.value)}/><small>Дата выполнения следующего повторения. Прошедшую дату выбрать нельзя.</small></label>
+    <label>Когда нужно выполнить<DatePicker value={nextDue} min={localToday()} onChange={setNextDue} /><small>Дата выполнения следующего повторения. Прошедшую дату выбрать нельзя.</small></label>
     <label>Повторять каждые<input type="number" min={1} max={365} value={intervalValue} onChange={e=>setIntervalValue(Number(e.target.value))}/></label>
     <label>Интервал<select value={intervalUnit} onChange={e=>setIntervalUnit(e.target.value as typeof intervalUnit)}><option value="day">Дней</option><option value="week">Недель</option><option value="month">Месяцев</option><option value="year">Лет</option></select></label>
     <label>Напомнить заранее<select value={reminderDays} onChange={e=>setReminderDays(Number(e.target.value))}><option value={0}>В день срока</option><option value={1}>За 1 день</option><option value={2}>За 2 дня</option><option value={3}>За 3 дня</option><option value={7}>За неделю</option><option value={14}>За 2 недели</option><option value={30}>За 30 дней</option></select></label><label className="span-all">Описание<textarea rows={3} value={description} onChange={e=>setDescription(e.target.value)}/></label>
