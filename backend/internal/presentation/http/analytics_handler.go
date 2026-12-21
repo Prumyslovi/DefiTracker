@@ -18,7 +18,7 @@ func(h *AnalyticsHandler)Dashboard(c *gin.Context){
 	if err!=nil{c.JSON(http.StatusBadRequest,gin.H{"error":"from must use YYYY-MM-DD"});return}
 	to,err:=parseOptionalDate(c.Query("to"))
 	if err!=nil{c.JSON(http.StatusBadRequest,gin.H{"error":"to must use YYYY-MM-DD"});return}
-	result,err:=h.service.Dashboard(c.Request.Context(),c.GetString("user_id"),c.GetString("user_role"),from,to,c.Query("assigned_to"))
+	result,err:=h.service.Dashboard(c.Request.Context(),from,to,c.Query("assigned_to"))
 	if err!=nil{
 		if errors.Is(err,analyticsapp.ErrInvalidFilter){c.JSON(http.StatusBadRequest,gin.H{"error":"assigned_to must be a valid user ID"});return}
 		if errors.Is(err,analyticsapp.ErrInvalidPeriod){c.JSON(http.StatusBadRequest,gin.H{"error":"analytics period must not exceed 367 days"});return}
