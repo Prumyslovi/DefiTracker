@@ -94,8 +94,9 @@ export function TasksPage(p: {
   const [view, setView] = useState<'board' | 'list' | 'grid'>(() => { const saved=localStorage.getItem('defitracker.tasks.view'); return saved==='list'||saved==='grid'?saved:'board' })
   const queryClient=useQueryClient()
   const [draggedTask,setDraggedTask]=useState<string|null>(null)
-  const moveTask=useMutation({mutationFn:({id,status,reason}:{id:string;status:TaskStatus;reason?:string})=>api.transition(id,status,reason??''),onSuccess:()=>queryClient.invalidateQueries({queryKey:['tasks']}),onError:()=>setMoveError('Не удалось изменить статус. Проверьте права и допустимость перехода.')})
+  const moveTask=useMutation({mutationFn:({id,status,reason}:{id:string;status:TaskStatus;reason?:string})=>api.transition(id,status,reason??''),onSuccess:()=>queryClient.invalidateQueries({queryKey:['tasks']}),onError:(error:Error)=>setMoveError(error.message || 'Не удалось изменить статус.')})
   const [moveError,setMoveError]=useState('')
+  useEffect(()=>{if(!moveError)return;const timer=window.setTimeout(()=>setMoveError(''),4200);return()=>window.clearTimeout(timer)},[moveError])
   const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
   const users = directory.data?.items ?? []
   const visibleTasks = useMemo(() => {
@@ -175,7 +176,7 @@ export function TasksPage(p: {
         <label className="overdue-filter"><input type="checkbox" checked={p.overdueOnly} onChange={event => p.setOverdueOnly(event.target.checked)} />Только просроченные</label>
         <button type="button" className="text-button filter-reset" onClick={() => { p.setStatus(''); p.setPriority(''); p.setAssignee(''); p.setCreator(''); p.setCreatedFrom(''); p.setCreatedTo(''); setDueFrom(''); setDueTo(''); p.setOverdueOnly(false) }}>Сбросить фильтры</button>
       </div><footer className="dialog-footer"><button type="button" className="button primary" onClick={()=>setFiltersOpen(false)}>Показать задачи</button></footer></section></div>}
-      {moveError&&<p className="form-error task-move-error">{moveError}</p>}
+      {moveError&&<div className="action-toast action-toast-error" role="alert"><CircleAlert size={16}/><span>{moveError}</span><button type="button" aria-label="Закрыть" onClick={()=>setMoveError('')}><X size={14}/></button></div>}
       {p.loading ? <div className="empty-state">Загружаем задачи…</div> : p.error ? <div className="empty-state error-state">Не удалось загрузить задачи. Обновите страницу.</div> : visibleTasks.length === 0 ? <div className="empty-state">По заданным условиям задачи не найдены.</div> : view === 'board' ? (
         <div className="kanban-board">{BOARD_STATUSES.map(status => {
           const items = visibleTasks.filter(task => task.status === status)
@@ -308,6 +309,8 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
   const [editingCommentText, setEditingCommentText] = useState('')
   const [archiveConfirm,setArchiveConfirm]=useState(false)
   const [archiveReady,setArchiveReady]=useState(false)
+  const [dialogToast,setDialogToast]=useState('')
+  useEffect(()=>{if(!dialogToast)return;const timer=window.setTimeout(()=>setDialogToast(''),4200);return()=>window.clearTimeout(timer)},[dialogToast])
 
   useEffect(()=>{if(!archiveConfirm){setArchiveReady(false);return}const timer=window.setTimeout(()=>setArchiveReady(true),3000);return()=>window.clearTimeout(timer)},[archiveConfirm])
 
@@ -345,6 +348,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
       setCurrentTask(updated); setPendingStatus(null); setReason('')
       queryClient.invalidateQueries({ queryKey: ['history', currentTask.id] }); onChanged()
     },
+    onError:(error:Error)=>setDialogToast(error.message || 'Не удалось изменить статус.'),
   })
   const update = useMutation({
     mutationFn: () => api.updateTask(currentTask.id, {
@@ -354,6 +358,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
       remove_assignee_ids: currentTask.assignee_ids.filter(id => !draftAssignees.includes(id)),
     }),
     onSuccess: updated => { setCurrentTask(updated); setEditing(false); setFormError(''); onChanged() },
+    onError:(error:Error)=>setDialogToast(error.message || 'Не удалось сохранить изменения.'),
   })
   const addComment = useMutation({
     mutationFn: () => api.addComment(currentTask.id, comment.trim()),
@@ -368,7 +373,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
   })
   const archive = useMutation({ mutationFn: () => api.archive(currentTask.id, true), onSuccess: () => { onChanged(); onClose() } })
   const unarchive = useMutation({ mutationFn: () => api.archive(currentTask.id, false), onSuccess: () => { onChanged(); onClose() } })
-  const priorityUpdate=useMutation({mutationFn:(priority:Priority)=>api.updateTask(currentTask.id,{priority}),onSuccess:updated=>{setCurrentTask(updated);onChanged()}})
+  const priorityUpdate=useMutation({mutationFn:(priority:Priority)=>api.updateTask(currentTask.id,{priority}),onSuccess:updated=>{setCurrentTask(updated);onChanged()},onError:(error:Error)=>setDialogToast(error.message || 'Не удалось изменить приоритет.')})
 
   function beginEditing() {
     setDraftTitle(currentTask.title); setDraftDescription(currentTask.description); setDraftPriority(currentTask.priority)
@@ -392,7 +397,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
     <section className="task-dialog" role="dialog" aria-modal="true" aria-label="Карточка задачи">
       <header className="dialog-header">
         <div className="dialog-title"><div className="eyebrow">ЗАДАЧА / {currentTask.id.slice(0, 8).toUpperCase()}</div><h2>{currentTask.title}</h2></div>
-        <div className="dialog-header-actions">{canEdit && !editing && <button type="button" className="button secondary" onClick={beginEditing}>Изменить</button>}<button type="button" className="icon-btn" onClick={onClose} aria-label="Закрыть"><X /></button></div>
+        <div className="dialog-header-actions">{canEdit && !editing && <button type="button" className="button secondary" onClick={beginEditing}>Изменить</button>}{canEdit && !editing && !currentTask.archived_at && (archiveConfirm ? <><button type="button" className="button secondary" onClick={()=>setArchiveConfirm(false)}>Отмена</button><button type="button" className="button danger-ghost" disabled={!archiveReady||archive.isPending} onClick={()=>archive.mutate()}>{archiveReady?'Подтвердить':'Подтвердите через 3 с'}</button></> : <button type="button" className="button danger-ghost" disabled={archive.isPending} onClick={()=>setArchiveConfirm(true)}>Архивировать</button>)}{currentTask.archived_at && canEdit && <button type="button" className="button secondary" disabled={unarchive.isPending} onClick={()=>unarchive.mutate()}>Восстановить</button>}<button type="button" className="icon-btn" onClick={onClose} aria-label="Закрыть"><X /></button></div>
       </header>
       <div className="dialog-layout">
         <div className="dialog-main">
@@ -419,13 +424,13 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
             <div className="task-extra-meta">
               <div><small>Создатель</small><b>{usersById.has(currentTask.created_by) ? `${usersById.get(currentTask.created_by)?.first_name ?? ''} ${usersById.get(currentTask.created_by)?.last_name ?? ''}`.trim() : 'Загрузка…'}</b></div>
               <div><small>Создана</small><b>{new Date(currentTask.created_at).toLocaleString('ru-RU')}</b></div>
-              <div><small>Текущий цикл</small><b>№ {currentTask.cycle_number}</b></div>
+              {currentTask.type === 'regular' && <div><small>Период серии</small><b>№ {currentTask.cycle_number}</b></div>}
               <div><small>Тип</small><b>{currentTask.type === 'regular' ? 'Повторяющаяся' : 'Обычная'}</b></div>
             </div>
             {pendingStatus && <section className="reason-panel"><label>Причина перехода<input required maxLength={2000} value={reason} onChange={event => setReason(event.target.value)} placeholder="Укажите причину" /></label>
               <div className="dialog-footer"><button type="button" className="button secondary" onClick={() => { setPendingStatus(null); setReason('') }}>Отмена</button><button type="button" className="button primary" disabled={!reason.trim() || transition.isPending} onClick={() => transition.mutate({ status: pendingStatus, transitionReason: reason.trim() })}>Подтвердить</button></div>
             </section>}
-            {(transition.error || archive.error || unarchive.error) && <p className="form-error">{transition.error?.message || archive.error?.message}</p>}
+            {dialogToast && <div className="action-toast action-toast-error" role="alert"><CircleAlert size={16}/><span>{dialogToast}</span><button type="button" aria-label="Закрыть" onClick={()=>setDialogToast('')}><X size={14}/></button></div>}
             <section className="dialog-section"><h3>Описание</h3><p className="description-text">{currentTask.description || 'Описание не добавлено.'}</p></section>
             <section className="dialog-section"><div className="section-heading"><h3>Исполнители</h3><span>{currentTask.assignee_ids.length}</span></div>
               <div className="task-assignee-list">{currentTask.assignee_ids.length ? currentTask.assignee_ids.map(id => {
@@ -435,7 +440,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
             </section>
           </>}
 
-          <div className="dialog-footer task-dialog-footer">{canEdit ? (currentTask.archived_at ? <button type="button" className="button primary" disabled={unarchive.isPending} onClick={()=>unarchive.mutate()}>Восстановить из архива</button> : archiveConfirm?<div className="archive-confirm-inline"><span>Архивировать задачу?</span><button type="button" className="button secondary" onClick={()=>setArchiveConfirm(false)}>Отмена</button><button type="button" className="button danger-ghost" disabled={!archiveReady||archive.isPending} onClick={()=>archive.mutate()}>{archiveReady?'Подтвердить':'Подтвердите через 3 с'}</button></div>:<button type="button" className="button danger-ghost" disabled={archive.isPending} onClick={()=>setArchiveConfirm(true)}>Архивировать</button>) : <span />}<button type="button" className="button secondary" onClick={onClose}>Закрыть</button></div>
+
         </div>
         <aside className="dialog-comments">
           <section className="dialog-section comments-section">
@@ -456,8 +461,8 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
           </section>
         </aside>
         <aside className="dialog-history"><div className="section-heading"><h3>История изменений</h3></div>
-          {history.isLoading ? <p className="muted">Загружаем историю…</p> : history.error ? <p className="form-error">Не удалось загрузить историю.</p> : history.data?.items.length ? history.data.items.map(item => (
-            <div className="history-item" key={item.id}><i /><div><b>{historyEventLabel(item.type)}</b><p>{historyDetails(item)}{item.reason && item.type !== 'status_changed' ? ' · ' + item.reason : ''}</p><small>{item.actor_id ? (() => { const actor = usersById.get(item.actor_id); return actor ? actor.first_name + ' ' + actor.last_name : 'Участник команды' })() : 'Система'}</small><time>{new Date(item.created_at).toLocaleString('ru-RU')}</time></div></div>
+          {history.isLoading ? <p className="muted">Загружаем историю…</p> : history.error ? <p className="form-error">Не удалось загрузить историю.</p> : history.data?.items.some(item=>item.type !== 'created') ? history.data.items.filter(item=>item.type !== 'created').map(item => (
+            <div className="history-item" key={item.id} title={`${historyDetails(item)}${item.reason ? ' · Причина: '+item.reason : ''}`}><i /><div><b>{item.type==='status_changed'?'Статус изменён':item.type==='updated'?'Данные изменены':historyEventLabel(item.type)}</b><time>{new Date(item.created_at).toLocaleString('ru-RU')}</time></div></div>
           )) : <p className="muted">Изменений пока нет.</p>}
         </aside>
       </div>
