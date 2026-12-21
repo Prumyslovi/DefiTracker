@@ -14,9 +14,8 @@ import (
 type AnalyticsRepository struct{pool *pgxpool.Pool}
 func NewAnalyticsRepository(pool *pgxpool.Pool)*AnalyticsRepository{return &AnalyticsRepository{pool:pool}}
 
-func(r *AnalyticsRepository)Dashboard(ctx context.Context,actorID string,isAdmin bool,assignedTo string,from,to time.Time)(*analyticsapp.Dashboard,error){
+func(r *AnalyticsRepository)Dashboard(ctx context.Context,assignedTo string,from,to time.Time)(*analyticsapp.Dashboard,error){
 	// Даты в фильтре трактуются как московские календарные дни, а не как UTC.
-	// Обычный пользователь видит только созданные им или назначенные ему задачи.
 	const query=`
 		WITH visible_tasks AS (
 			SELECT t.id,t.status::text AS status,t.priority::text AS priority,t.created_at,
@@ -95,7 +94,7 @@ func(r *AnalyticsRepository)Dashboard(ctx context.Context,actorID string,isAdmin
 	`
 	result:=&analyticsapp.Dashboard{From:from,To:to,ByStatus:map[string]int64{},ByPriority:map[string]int64{},Trend:[]analyticsapp.TrendPoint{},EmployeeLoad:[]analyticsapp.EmployeeLoad{}}
 	var statuses,priorities,trend,employeeLoad []byte
-	err:=r.pool.QueryRow(ctx,query,actorID,isAdmin,nullableUUID(assignedTo),from.Format("2006-01-02"),to.Format("2006-01-02")).Scan(
+	err:=r.pool.QueryRow(ctx,query,nullableUUID(assignedTo),from.Format("2006-01-02"),to.Format("2006-01-02")).Scan(
 		&result.OpenTasks,&result.OverdueTasks,&result.CreatedInPeriod,&result.CompletedInPeriod,
 		&result.AverageCycleHours,&statuses,&priorities,&trend,&employeeLoad,
 	)
