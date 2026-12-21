@@ -367,6 +367,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
     },
   })
   const archive = useMutation({ mutationFn: () => api.archive(currentTask.id, true), onSuccess: () => { onChanged(); onClose() } })
+  const unarchive = useMutation({ mutationFn: () => api.archive(currentTask.id, false), onSuccess: () => { onChanged(); onClose() } })
   const priorityUpdate=useMutation({mutationFn:(priority:Priority)=>api.updateTask(currentTask.id,{priority}),onSuccess:updated=>{setCurrentTask(updated);onChanged()}})
 
   function beginEditing() {
@@ -424,7 +425,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
             {pendingStatus && <section className="reason-panel"><label>Причина перехода<input required maxLength={2000} value={reason} onChange={event => setReason(event.target.value)} placeholder="Укажите причину" /></label>
               <div className="dialog-footer"><button type="button" className="button secondary" onClick={() => { setPendingStatus(null); setReason('') }}>Отмена</button><button type="button" className="button primary" disabled={!reason.trim() || transition.isPending} onClick={() => transition.mutate({ status: pendingStatus, transitionReason: reason.trim() })}>Подтвердить</button></div>
             </section>}
-            {(transition.error || archive.error) && <p className="form-error">{transition.error?.message || archive.error?.message}</p>}
+            {(transition.error || archive.error || unarchive.error) && <p className="form-error">{transition.error?.message || archive.error?.message}</p>}
             <section className="dialog-section"><h3>Описание</h3><p className="description-text">{currentTask.description || 'Описание не добавлено.'}</p></section>
             <section className="dialog-section"><div className="section-heading"><h3>Исполнители</h3><span>{currentTask.assignee_ids.length}</span></div>
               <div className="task-assignee-list">{currentTask.assignee_ids.length ? currentTask.assignee_ids.map(id => {
@@ -434,7 +435,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
             </section>
           </>}
 
-          <div className="dialog-footer task-dialog-footer">{canEdit ? (archiveConfirm?<div className="archive-confirm-inline"><span>Архивировать задачу?</span><button type="button" className="button secondary" onClick={()=>setArchiveConfirm(false)}>Отмена</button><button type="button" className="button danger-ghost" disabled={!archiveReady||archive.isPending} onClick={()=>archive.mutate()}>{archiveReady?'Подтвердить':'Подтвердите через 3 с'}</button></div>:<button type="button" className="button danger-ghost" disabled={archive.isPending} onClick={()=>setArchiveConfirm(true)}>Архивировать</button>) : <span />}<button type="button" className="button secondary" onClick={onClose}>Закрыть</button></div>
+          <div className="dialog-footer task-dialog-footer">{canEdit ? (currentTask.archived_at ? <button type="button" className="button primary" disabled={unarchive.isPending} onClick={()=>unarchive.mutate()}>Восстановить из архива</button> : archiveConfirm?<div className="archive-confirm-inline"><span>Архивировать задачу?</span><button type="button" className="button secondary" onClick={()=>setArchiveConfirm(false)}>Отмена</button><button type="button" className="button danger-ghost" disabled={!archiveReady||archive.isPending} onClick={()=>archive.mutate()}>{archiveReady?'Подтвердить':'Подтвердите через 3 с'}</button></div>:<button type="button" className="button danger-ghost" disabled={archive.isPending} onClick={()=>setArchiveConfirm(true)}>Архивировать</button>) : <span />}<button type="button" className="button secondary" onClick={onClose}>Закрыть</button></div>
         </div>
         <aside className="dialog-comments">
           <section className="dialog-section comments-section">
