@@ -687,3 +687,15 @@ input[type=date]:hover::-webkit-calendar-picker-indicator{opacity:1}
 .app-date-popover .text-button{font-size:11px}
 @keyframes date-pop-in{from{opacity:0;transform:translateY(-4px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:520px){.app-date-popover{width:min(292px,calc(100vw - 48px))}}
+
+
+.profile-link{background:var(--surface-2);border:1px solid var(--border);color:var(--text);transition:background .16s,border-color .16s}
+.profile-link .avatar{background:color-mix(in srgb,var(--accent) 15%,var(--surface-3));color:var(--accent)}
+.profile-link:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--border))}
+.task-dialog{min-height:min(96vh,900px);max-height:98vh}
+.task-dialog .dialog-layout{max-height:calc(98vh - 72px)}
+.modal-backdrop{animation:overlay-enter .16s ease-out}
+.task-dialog,.create-dialog,.filter-modal{animation:dialog-enter .18s cubic-bezier(.2,.8,.2,1)}
+@keyframes overlay-enter{from{opacity:0}to{opacity:1}}
+@keyframes dialog-enter{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(prefers-reduced-motion:reduce){.modal-backdrop,.task-dialog,.create-dialog,.filter-modal,.app-date-popover{animation:none!important;transition:none!important}}
