@@ -49,7 +49,8 @@ func (r *GlobalSearchRepository) Search(ctx context.Context, actorID string, isA
 				'Сотрудник команды', NULL::text, u.updated_at
 			FROM users u
 			WHERE u.is_active = TRUE
-				AND (strpos(lower(u.first_name), lower($1)) > 0
+				AND (strpos(lower(u.first_name || ' ' || u.last_name), lower($1)) > 0
+					OR strpos(lower(u.first_name), lower($1)) > 0
 					OR strpos(lower(u.last_name), lower($1)) > 0)
 
 			UNION ALL
