@@ -30,20 +30,20 @@ func(r *AnalyticsRepository)Dashboard(ctx context.Context,_ string,_ bool,assign
 			COUNT(*) FILTER (WHERE status NOT IN ('successful','not_relevant')),
 			COUNT(*) FILTER (WHERE status NOT IN ('successful','not_relevant')
 				AND planned_due_date<(NOW() AT TIME ZONE 'Europe/Moscow')::date),
-			COUNT(*) FILTER (WHERE created_at >= $2::date AND created_at < $3::date+1),
+			COUNT(*) FILTER (WHERE created_at >= ($2::date::timestamp AT TIME ZONE 'Europe/Moscow') AND created_at < (($3::date + 1)::timestamp AT TIME ZONE 'Europe/Moscow')),
 			COALESCE((
 				SELECT COUNT(DISTINCT h.task_id)
 				FROM task_status_history h
 				JOIN visible_tasks v ON v.id=h.task_id
 				WHERE h.new_status='successful'
-					AND h.created_at >= $2::date AND h.created_at < $3::date+1
+					AND h.created_at >= ($2::date::timestamp AT TIME ZONE 'Europe/Moscow') AND h.created_at < (($3::date + 1)::timestamp AT TIME ZONE 'Europe/Moscow')
 			),0),
 			COALESCE((
 				SELECT AVG(EXTRACT(EPOCH FROM (c.completed_at-c.started_at))/3600.0)
 				FROM task_cycles c
 				JOIN visible_tasks v ON v.id=c.task_id
 				WHERE c.started_at IS NOT NULL AND c.completed_at IS NOT NULL
-					AND c.completed_at >= $2::date AND c.completed_at < $3::date+1
+					AND c.completed_at >= ($2::date::timestamp AT TIME ZONE 'Europe/Moscow') AND c.completed_at < (($3::date + 1)::timestamp AT TIME ZONE 'Europe/Moscow')
 			),0),
 			COALESCE((
 				SELECT jsonb_object_agg(x.status,x.amount)
