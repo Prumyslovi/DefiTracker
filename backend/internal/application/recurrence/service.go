@@ -51,6 +51,7 @@ func(s *Service)AddComment(ctx context.Context,actorID,role,seriesID,content str
 func validateInput(in *CreateInput)error{
 	in.Title=strings.TrimSpace(in.Title)
 	if in.Title==""||len([]rune(in.Title))>255||len(in.Description)>50000||in.IntervalValue<1||in.IntervalValue>365||!validUnit(in.IntervalUnit)||in.NextDueDate.IsZero()||in.ReminderDaysBefore<0||in.ReminderDaysBefore>30||len(in.AssigneeIDs)>100{return ErrInvalidInput}
+	loc,err:=time.LoadLocation("Europe/Moscow");if err!=nil{return ErrInvalidInput};if in.NextDueDate.Format("2006-01-02")<time.Now().In(loc).Format("2006-01-02"){return ErrInvalidInput}
 	if strings.TrimSpace(in.ResponsibleID)==""||!domain.ValidUUID(in.ResponsibleID){return ErrInvalidInput}
 	in.AssigneeIDs=unique(in.AssigneeIDs);for _,id:=range in.AssigneeIDs{if !domain.ValidUUID(id){return ErrInvalidInput}}
 	return nil
