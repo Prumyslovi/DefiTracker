@@ -110,6 +110,7 @@ export function AnalyticsPage() {
         <MetricCard label="Просрочено" value={data.overdue_tasks} detail="Среди открытых задач" icon={AlertTriangle} tone="tone-red"/>
         <MetricCard label="Создано" value={data.created_in_period} detail="За выбранный период" icon={TrendingUp} tone="tone-violet"/>
       </div>
+      <div className="analytics-insight-grid">
       <section className="panel analytics-flow">
         <div className="panel-heading"><div><h2>Поток задач за период</h2><p className="muted">Сравнение созданных и завершённых задач</p></div><span>{data.created_in_period-data.completed_in_period>0?'Рост объёма':data.created_in_period-data.completed_in_period<0?'Снижение объёма':'Баланс'}</span></div>
         <div className="analytics-flow-row"><span>Создано</span><div className="analytics-flow-track"><i className="flow-created" style={{width:`${data.created_in_period/Math.max(1,data.created_in_period,data.completed_in_period)*100}%`}}/></div><b>{data.created_in_period}</b></div>
@@ -122,6 +123,7 @@ export function AnalyticsPage() {
         <div className="analytics-risk-track"><i style={{width:`${data.open_tasks?Math.min(100,data.overdue_tasks/data.open_tasks*100):0}%`}}/></div>
         <small className="muted">{data.overdue_tasks===0?'Просроченных задач нет.':data.overdue_tasks===data.open_tasks?'Все открытые задачи просрочены.':'Показатель учитывает только открытые задачи.'}</small>
       </section>
+      </div>
       <TrendChart data={data.trend}/>
       <div className="analytics-grid">
         <Distribution title="Задачи по статусам" values={data.by_status} labels={STATUS_LABELS} colors={STATUS_COLORS}/>
