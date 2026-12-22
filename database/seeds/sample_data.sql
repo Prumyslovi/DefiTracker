@@ -7,7 +7,7 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM users WHERE is_active = TRUE) THEN
         RAISE EXCEPTION 'Create the first active user with bootstrap-admin before loading sample data';
     END IF;
-END $;
+END $$;
 
 -- Two local demo accounts. The hash is Argon2id; password is documented in README.
 INSERT INTO users(email,password_hash,first_name,last_name,role,is_active)
@@ -27,7 +27,7 @@ WITH actor AS (
     VALUES
     ('DEMO · Подготовить еженедельный отчёт', 'Собрать показатели отдела и проверить итоговые цифры.', 'in_progress'::task_status, 'normal'::task_priority, -2, 2),
     ('DEMO · Проверить резервное копирование', 'Убедиться, что ночные копии завершились и тестовое восстановление проходит.', 'planned'::task_status, 'high'::task_priority, 1, 4),
-    ('DEMO · Обновить карточки оборудования', 'Сверить инвентарные номера и актуальные места размещения.', 'planned'::task_status, 'undefined'::task_priority, 2, 8),
+    ('DEMO · Обновить карточки оборудования', 'Сверить инвентарные номера и актуальные места размещения.', 'planned'::task_status, 'normal'::task_priority, 2, 8),
     ('DEMO · Проверить доступность сетевых принтеров', 'Проверить очереди печати и доступность устройств.', 'testing'::task_status, 'normal'::task_priority, -1, 1),
     ('DEMO · Подготовить тестовый стенд', 'Обновить тестовую среду перед следующей проверкой.', 'reassessment'::task_status, 'high'::task_priority, -1, 3),
     ('DEMO · Сверить список пользователей', 'Проверить актуальность учётных записей и прав доступа.', 'successful'::task_status, 'low'::task_priority, -7, -2),
