@@ -487,7 +487,7 @@ export function CreateTask({ onClose, onCreated, userIdForCreate }: { onClose: (
     setFormError(''); mutation.mutate()
   }
   return <div className={"modal-backdrop"+(closing?" closing":"")} onMouseDown={event => { if (event.target === event.currentTarget) requestClose() }}>
-    <form className="create-dialog task-form-dialog" role="dialog" aria-modal="true" onSubmit={event => { event.preventDefault(); submit() }}>
+    <form className={"create-dialog task-form-dialog"+(closing?" closing":"")} role="dialog" aria-modal="true" onSubmit={event => { event.preventDefault(); submit() }}>
       <header className="dialog-header"><div><div className="eyebrow">НОВАЯ ЗАДАЧА</div><h2>Создать задачу</h2></div><button type="button" className="icon-btn" onClick={requestClose} aria-label="Закрыть"><X /></button></header>
       <div className="create-dialog-body">
         <p className="task-skeleton-hint">Можно начать с одной строки — название обязательно, остальные сведения добавите позже.</p>
