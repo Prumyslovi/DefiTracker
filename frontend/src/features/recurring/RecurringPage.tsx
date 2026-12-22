@@ -22,7 +22,7 @@ function OccurrenceRow({occurrence,onOpen,onContinue,onSkip}:{occurrence:Recurri
    }else if(current.status==='successful'){await api.transition(current.id,'in_progress')}
    return api.task(current.id)
   },
-  onSuccess:updated=>{qc.setQueryData(['task',occurrence.task_id],updated);qc.invalidateQueries({queryKey:['tasks']});qc.invalidateQueries({queryKey:['recurring-occurrences',occurrence.series_id]})}
+  onSuccess:updated=>{qc.setQueryData(['task',occurrence.task_id],updated);qc.invalidateQueries({queryKey:['tasks']});qc.invalidateQueries({queryKey:['recurring-occurrences',occurrence.series_id])},onError:()=>{qc.invalidateQueries({queryKey:['task',occurrence.task_id]})}
  })
  const canToggle=occurrence.continuation==='pending'&&Boolean(task.data)&&['planned','in_progress','reassessment','testing','successful'].includes(task.data?.status??'')
  return <div className="occurrence-row">
@@ -30,7 +30,7 @@ function OccurrenceRow({occurrence,onOpen,onContinue,onSkip}:{occurrence:Recurri
   <label className="occurrence-complete"><input type="checkbox" checked={task.data?.status==='successful'} disabled={!canToggle||complete.isPending||task.isLoading} onChange={event=>complete.mutate(event.target.checked)}/><span>Выполнено</span></label>
   <button type="button" className="text-button" onClick={()=>onOpen(occurrence.task_id)}>Открыть задачу</button>
   <span className="muted">{occurrence.continuation==='pending'?'Ожидает решения':occurrence.continuation==='continued'?'Продолжен':'Пропущен'}</span>
-  {occurrence.continuation==='pending'&&<><button className="text-button" disabled={task.data?.status!=='successful'||decidePending} onClick={onContinue}>Продолжить</button><button className="text-button" onClick={onSkip}>Пропустить</button></>}
+  {occurrence.continuation==='pending'&&<><button className="text-button" disabled={task.data?.status!=='successful'} onClick={onContinue}>Продолжить</button><button className="text-button" onClick={onSkip}>Пропустить</button></>}
   {complete.error&&<small className="form-error">{complete.error.message}</small>}
  </div>
 }
