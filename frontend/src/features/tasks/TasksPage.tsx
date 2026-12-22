@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarDays, ChevronLeft, ChevronRight, CircleAlert, LayoutGrid, List, MoreHorizontal, Pencil, Plus, SlidersHorizontal, Users, X } from 'lucide-react'
 import { api } from '../../api'
 import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type HistoryItem, type Priority, type Task, type TaskStatus, type User } from '../../types'
@@ -32,6 +32,8 @@ function historyEventLabel(value: string) {
   return labels[value] ?? 'Изменение задачи'
 }
 function localDateKey(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
+function historyStatusValue(raw?:string){if(!raw)return null;try{const value=JSON.parse(raw) as unknown;if(typeof value==='string')return value;if(value&&typeof value==='object'&&'status' in value&&typeof (value as {status?:unknown}).status==='string')return (value as {status:string}).status}catch{return raw}return null}
+const RU_2027_DAYS_OFF=new Set(['2027-01-01','2027-01-02','2027-01-03','2027-01-04','2027-01-05','2027-01-06','2027-01-07','2027-01-08','2027-01-09','2027-01-10','2027-02-21','2027-02-22','2027-02-23','2027-03-06','2027-03-07','2027-03-08','2027-05-01','2027-05-02','2027-05-03','2027-05-08','2027-05-09','2027-05-10','2027-06-12','2027-06-13','2027-06-14','2027-11-04','2027-11-05','2027-11-06','2027-11-07','2027-12-31'])
 function displayDate(value?: string | null) {
   if (!value) return 'Без срока'
   const date = new Date(dateValue(value) + 'T00:00:00')
@@ -96,6 +98,8 @@ export function TasksPage(p: {
   })
   const [view, setView] = useState<'board' | 'list' | 'calendar'>(() => { const saved=localStorage.getItem('defitracker.tasks.view'); return saved==='list'||saved==='calendar'?saved:'board' })
   const [calendarMonth,setCalendarMonth]=useState(()=>{const now=new Date();return new Date(now.getFullYear(),now.getMonth(),1)})
+  const [todayPulse,setTodayPulse]=useState(false)
+  useEffect(()=>{if(!todayPulse)return;const timer=window.setTimeout(()=>setTodayPulse(false),2400);return()=>window.clearTimeout(timer)},[todayPulse])
   const queryClient=useQueryClient()
   const [draggedTask,setDraggedTask]=useState<string|null>(null)
   const moveTask=useMutation({mutationFn:({id,status,reason}:{id:string;status:TaskStatus;reason?:string})=>api.transition(id,status,reason??''),onSuccess:()=>queryClient.invalidateQueries({queryKey:['tasks']}),onError:(error:Error)=>setMoveError(error.message || 'Не удалось изменить статус.')})
@@ -127,6 +131,8 @@ export function TasksPage(p: {
   const setViewMode = (next: 'board' | 'list' | 'calendar') => { setView(next); localStorage.setItem('defitracker.tasks.view', next) }
   const calendarOffset=(calendarMonth.getDay()+6)%7
   const calendarDays=Array.from({length:42},(_,index)=>new Date(calendarMonth.getFullYear(),calendarMonth.getMonth(),index-calendarOffset+1))
+  const calendarHistories=useQueries({queries:view==='calendar'?visibleTasks.map(task=>({queryKey:['history',task.id],queryFn:()=>api.history(task.id),staleTime:60_000})):[]})
+  const historyByTask=new Map(visibleTasks.map((task,index)=>[task.id,calendarHistories[index]?.data?.items??[]]))
   const setSortMode = (next: typeof sort) => { setSort(next); localStorage.setItem('defitracker.tasks.sort', next) }
   // Локальные сочетания доски не перехватывают ввод текста и отключаются вместе с общей настройкой.
   useEffect(() => {
@@ -195,10 +201,10 @@ export function TasksPage(p: {
         })}</div>
       ) : view === 'calendar' ? (
         <section className="task-calendar">
-          <header className="task-calendar-header"><button type="button" className="icon-btn" onClick={()=>setCalendarMonth(value=>new Date(value.getFullYear(),value.getMonth()-1,1))} aria-label="Предыдущий месяц"><ChevronLeft size={18}/></button><h2>{calendarMonth.toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</h2><button type="button" className="icon-btn" onClick={()=>setCalendarMonth(value=>new Date(value.getFullYear(),value.getMonth()+1,1))} aria-label="Следующий месяц"><ChevronRight size={18}/></button><button type="button" className="button secondary" onClick={()=>setCalendarMonth(new Date(new Date().getFullYear(),new Date().getMonth(),1))}>Сегодня</button></header>
+          <header className="task-calendar-header"><button type="button" className="icon-btn" onClick={()=>setCalendarMonth(value=>new Date(value.getFullYear(),value.getMonth()-1,1))} aria-label="Предыдущий месяц"><ChevronLeft size={18}/></button><h2>{calendarMonth.toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</h2><button type="button" className="icon-btn" onClick={()=>setCalendarMonth(value=>new Date(value.getFullYear(),value.getMonth()+1,1))} aria-label="Следующий месяц"><ChevronRight size={18}/></button><button type="button" className="button secondary" onClick={()=>{setCalendarMonth(new Date(new Date().getFullYear(),new Date().getMonth(),1));setTodayPulse(true)}}>Сегодня</button></header>
           <div className="task-calendar-legend">{STATUSES.map(status=><span key={status}><i className={"status-dot status-"+status}/>{STATUS_LABELS[status]}</span>)}</div>
-          <div className="task-calendar-grid">{['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(day=><div className="task-calendar-weekday" key={day}>{day}</div>)}{calendarDays.map(day=>{const key=[day.getFullYear(),String(day.getMonth()+1).padStart(2,'0'),String(day.getDate()).padStart(2,'0')].join('-');const dayTasks=visibleTasks.flatMap(task=>{const events:Array<{task:Task;kind:string}>=[];if(dateValue(task.planned_start_date)===key)events.push({task,kind:'Начало'});if(dateValue(task.planned_due_date)===key)events.push({task,kind:'Срок'});return events});const weekend=day.getDay()===0||day.getDay()===6;return <div className={'task-calendar-day'+(day.getMonth()!==calendarMonth.getMonth()?' outside':'')+(key===localDateKey()?' today':'')+(weekend?' weekend':'')} key={key}><span className="task-calendar-date">{day.getDate()}</span><div className="task-calendar-items">{dayTasks.slice(0,3).map(({task,kind})=><button type="button" key={task.id+kind} className={'task-calendar-item status-label-'+task.status} title={task.title+' · '+kind} onClick={()=>p.onOpen(task)}><span>{task.title}</span><small>{kind}</small></button>)}{dayTasks.length>3&&<span className="task-calendar-more">+{dayTasks.length-3} ещё</span>}</div></div>})}</div>
-          <p className="task-calendar-hint">Показаны плановые начала и дедлайны. Цвет метки соответствует статусу; нажмите задачу, чтобы открыть её.</p>
+          <div className="task-calendar-grid">{['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(day=><div className="task-calendar-weekday" key={day}>{day}</div>)}{calendarDays.map(day=>{const key=[day.getFullYear(),String(day.getMonth()+1).padStart(2,'0'),String(day.getDate()).padStart(2,'0')].join('-');const dayTasks=visibleTasks.flatMap(task=>{const start=dateValue(task.planned_start_date),end=dateValue(task.planned_due_date)||start;if(!start||key<start||key>end)return [];const changes=(historyByTask.get(task.id)??[]).filter(item=>item.type==='status_changed').sort((a,b)=>a.created_at.localeCompare(b.created_at));const first=changes[0];let status=(historyStatusValue(first?.old_value) as TaskStatus)||'planned';for(const item of changes){if(dateValue(item.created_at)<=key){const next=historyStatusValue(item.new_value);if(next&&STATUSES.includes(next as TaskStatus))status=next as TaskStatus}}const part=start===end?'single':key===start?'start':key===end?'end':'middle';return [{task,status,part}]});const weekend=day.getDay()===0||day.getDay()===6;const holiday=RU_2027_DAYS_OFF.has(key);const workingSaturday=key==='2027-02-20';return <div className={'task-calendar-day'+(day.getMonth()!==calendarMonth.getMonth()?' outside':'')+(key===localDateKey()?' today':'')+(weekend&&!workingSaturday||holiday?' weekend':'')+(holiday?' holiday':'')+(key===localDateKey()&&todayPulse?' today-pulse':'')} key={key}><span className="task-calendar-date">{day.getDate()}</span><div className="task-calendar-items">{dayTasks.slice(0,3).map(({task,status,part})=><button type="button" key={task.id} className={'task-calendar-item status-label-'+status+' segment-'+part} title={task.title+' · '+STATUS_LABELS[status]+' · '+displayDate(task.planned_start_date)+' — '+displayDate(task.planned_due_date)} onClick={()=>p.onOpen(task)}><span>{part==='start'||part==='single'?task.title:'\u00a0'}</span>{part==='start'&&<small>Начало</small>}{part==='end'&&<small>Срок</small>}</button>)}{dayTasks.length>3&&<span className="task-calendar-more">+{dayTasks.length-3} ещё</span>}</div></div>})}</div>
+          <p className="task-calendar-hint">Полоса показывает весь период задачи. Цвет меняется по истории статусов. Выходные и праздники РФ отмечены отдельно; 20 февраля 2027 года — рабочая суббота.</p>
         </section>
       ) : (
         <div className="task-list-wrap"><table className="task-list-table">
