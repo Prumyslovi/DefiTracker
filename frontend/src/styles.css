@@ -901,3 +901,15 @@ button,a,.panel,.kpi-card,.template-card,.nav-link,.profile-link,.task-list-tabl
 .task-calendar-grid{animation:record-enter 220ms ease both}
 .task-calendar-day{transition:background-color .18s ease,box-shadow .18s ease}
 @media(prefers-reduced-motion:reduce){.task-calendar-day.today-pulse .task-calendar-date{animation:none}}
+
+/* Dense Kanban: six statuses fit without horizontal scrolling on desktop */
+@media(min-width:1251px){.kanban-board{grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;overflow:visible}.kanban-column{min-width:0;padding:9px}.kanban-column>header{gap:6px}.kanban-column h2{font-size:11px}.kanban-count{margin-left:auto}.task-card{padding:9px;gap:7px}.task-card>strong{font-size:11px}.task-card>p{font-size:10px}.task-card-meta{font-size:9px}}
+@media(max-width:1250px) and (min-width:901px){.kanban-board{grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible}.kanban-column{min-width:0}}
+@media(max-width:900px) and (min-width:641px){.kanban-board{grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}.kanban-column{min-width:0}}
+@media(max-width:640px){.kanban-board{grid-template-columns:1fr;overflow:visible}.kanban-column{min-width:0}}
+.task-view-enter{animation:task-view-enter 220ms cubic-bezier(.2,.8,.2,1) both;transform-origin:top center}
+@keyframes task-view-enter{from{opacity:0;transform:translateY(7px) scale(.995)}to{opacity:1;transform:translateY(0) scale(1)}}
+.report-results{animation:task-view-enter 220ms cubic-bezier(.2,.8,.2,1) both}
+.task-calendar-item.segment-middle,.task-calendar-item.segment-end{padding-left:0}
+.task-calendar-item.segment-end{border-right:0}
+@media(prefers-reduced-motion:reduce){.task-view-enter,.report-results{animation:none!important}}
