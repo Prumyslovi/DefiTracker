@@ -864,3 +864,40 @@ button:active:not(:disabled){transform:scale(.985)}
 .modal-backdrop.closing{animation:overlay-out 180ms ease-in both}
 .task-dialog.closing,.create-dialog.closing{animation:dialog-out 180ms cubic-bezier(.4,0,1,1) both}
 .comment,.history-item{animation:record-enter 220ms var(--ease-ui) both}
+
+/* Calendar timeline, work-free days, and full-width settings */
+.task-calendar-weekday:nth-child(6),.task-calendar-weekday:nth-child(7){background:color-mix(in srgb,var(--danger) 7%,var(--surface-2));color:var(--text-muted)}
+.task-calendar-day.weekend,.task-calendar-day.holiday{background:color-mix(in srgb,var(--danger) 6%,var(--surface))}
+.task-calendar-day.outside.weekend,.task-calendar-day.outside.holiday{background:color-mix(in srgb,var(--danger) 4%,var(--surface-2))}
+.task-calendar-day.holiday .task-calendar-date{color:var(--danger)}
+.task-calendar-item{position:relative;z-index:1;display:flex;justify-content:center;min-height:24px;margin-inline:-7px;width:calc(100% + 14px);padding:4px 7px;border-left:0!important;border-radius:0;gap:0;transition:filter .16s ease,transform .16s ease}
+.task-calendar-item:hover{z-index:2;filter:brightness(1.12);transform:translateY(-1px)}
+.task-calendar-item.segment-start{border-radius:5px 0 0 5px;padding-left:7px}
+.task-calendar-item.segment-middle{border-radius:0}
+.task-calendar-item.segment-end{border-radius:0 5px 5px 0}
+.task-calendar-item.segment-single{border-radius:5px}
+.task-calendar-item.status-label-planned{background:color-mix(in srgb,#8290A3 24%,var(--surface-3));color:var(--text);border-left:3px solid #8290A3!important}
+.task-calendar-item.status-label-in_progress{background:color-mix(in srgb,#4C9BE8 24%,var(--surface-3));color:var(--text);border-left:3px solid #4C9BE8!important}
+.task-calendar-item.status-label-reassessment{background:color-mix(in srgb,#E4A84F 25%,var(--surface-3));color:var(--text);border-left:3px solid #E4A84F!important}
+.task-calendar-item.status-label-testing{background:color-mix(in srgb,#A78BFA 24%,var(--surface-3));color:var(--text);border-left:3px solid #A78BFA!important}
+.task-calendar-item.status-label-successful{background:color-mix(in srgb,#35B58A 24%,var(--surface-3));color:var(--text);border-left:3px solid #35B58A!important}
+.task-calendar-item.status-label-not_relevant{background:color-mix(in srgb,#697386 25%,var(--surface-3));color:var(--text);border-left:3px solid #697386!important}
+.task-calendar-item.segment-middle,.task-calendar-item.segment-end{border-left:0!important}
+.task-calendar-day.today-pulse .task-calendar-date{animation:calendar-today-pulse 620ms ease-in-out 0s 4}
+@keyframes calendar-today-pulse{0%,100%{transform:scale(1);text-shadow:none}50%{transform:scale(1.24);text-shadow:0 0 12px var(--accent);color:var(--accent)}}
+.page-content:has(.settings-page){max-width:none;width:100%}
+.settings-page{width:100%;min-width:0}
+.settings-page .settings-panel{max-width:none;width:100%}
+.settings-page .theme-options{max-width:none}
+.theme-preview-kraft{background:#d9c19a;border:1px solid #b89a6b}.theme-preview-kraft:before{background:#9c744b}.theme-preview-kraft i:nth-child(1){background:#b88c5d}.theme-preview-kraft i:nth-child(2){background:#f0dfbd}.theme-preview-kraft i:nth-child(3){background:#52715a}
+.theme-preview-creme{background:#f3e7cc;border:1px solid #d6bd91}.theme-preview-creme:before{background:#c9ad7b}.theme-preview-creme i:nth-child(1){background:#e5d2ad}.theme-preview-creme i:nth-child(2){background:#fff7e8}.theme-preview-creme i:nth-child(3){background:#b87842}
+:root[data-theme=kraft]{--bg:#c9b18b;--surface:#d8c29e;--surface-2:#e5d3b4;--surface-3:#bfa27a;--border:#a88b62;--text:#35291d;--text-muted:#5b4935;--accent:#52715a;--accent-hover:#405e49;--danger:#a34e43;--warning:#a16a2e;--blue:#466f91;--shadow:0 20px 70px #46321d33;color-scheme:light}
+:root[data-theme=creme]{--bg:#f4ead7;--surface:#fff7e9;--surface-2:#f0e2c8;--surface-3:#e6d2ad;--border:#d7c19a;--text:#3d3024;--text-muted:#75614a;--accent:#b87842;--accent-hover:#995f32;--danger:#b84e49;--warning:#a16c2b;--blue:#477da0;--shadow:0 20px 70px #59442a1f;color-scheme:light}
+:root[data-theme=kraft] .button.primary,:root[data-theme=creme] .button.primary{color:#fff}
+:root[data-theme=kraft] .brand-mark,:root[data-theme=creme] .brand-mark{color:#fff}
+/* Consistent motion for navigation, controls, cards, and changing views */
+button,a,.panel,.kpi-card,.template-card,.nav-link,.profile-link,.task-list-table tr,.kanban-column{transition:background-color .18s ease,border-color .18s ease,color .18s ease,box-shadow .18s ease,transform .18s ease,opacity .18s ease}
+.page-content>.page-stack{animation:page-enter 240ms var(--ease-ui, ease) both}
+.task-calendar-grid{animation:record-enter 220ms ease both}
+.task-calendar-day{transition:background-color .18s ease,box-shadow .18s ease}
+@media(prefers-reduced-motion:reduce){.task-calendar-day.today-pulse .task-calendar-date{animation:none}}
