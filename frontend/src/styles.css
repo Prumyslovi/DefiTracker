@@ -857,3 +857,10 @@ button:active:not(:disabled){transform:scale(.985)}
 .task-calendar-item.status-label-successful{border-left-color:#35B58A}
 .task-calendar-item.status-label-not_relevant{border-left-color:#697386}
 .task-calendar-more{display:block;padding:3px 5px;color:var(--text-muted);font-size:9px}
+
+
+@keyframes overlay-out{to{opacity:0}}
+@keyframes dialog-out{to{opacity:0;transform:translateY(7px) scale(.99)}}
+.modal-backdrop.closing{animation:overlay-out 180ms ease-in both}
+.task-dialog.closing,.create-dialog.closing{animation:dialog-out 180ms cubic-bezier(.4,0,1,1) both}
+.comment,.history-item{animation:record-enter 220ms var(--ease-ui) both}
