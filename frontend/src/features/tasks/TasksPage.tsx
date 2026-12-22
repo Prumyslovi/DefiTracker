@@ -79,7 +79,7 @@ function historyDetails(item: HistoryItem) {
 }
 
 export function TasksPage(p: {
-  tasks: Task[]; loading: boolean; error: unknown; onOpen: (task: Task) => void; onCreate: () => void
+  tasks: Task[]; loading: boolean; error: unknown; onOpen: (task: Task) => void; onCreate: (status?:TaskStatus) => void
   search: string; setSearch: (value: string) => void; status: string; setStatus: (value: string) => void
   priority: string; setPriority: (value: string) => void
   assignee: string; setAssignee: (value: string) => void; creator: string; setCreator: (value: string) => void
@@ -99,6 +99,8 @@ export function TasksPage(p: {
   const [view, setView] = useState<'board' | 'list' | 'calendar'>(() => { const saved=localStorage.getItem('defitracker.tasks.view'); return saved==='list'||saved==='calendar'?saved:'board' })
   const [calendarMonth,setCalendarMonth]=useState(()=>{const now=new Date();return new Date(now.getFullYear(),now.getMonth(),1)})
   const [todayPulse,setTodayPulse]=useState(false)
+  const [hoveredCalendarTask,setHoveredCalendarTask]=useState<string|null>(null)
+  const [columnMenu,setColumnMenu]=useState<{status:TaskStatus;x:number;y:number}|null>(null)
   useEffect(()=>{if(!todayPulse)return;const timer=window.setTimeout(()=>setTodayPulse(false),2400);return()=>window.clearTimeout(timer)},[todayPulse])
   const queryClient=useQueryClient()
   const [draggedTask,setDraggedTask]=useState<string|null>(null)
@@ -194,17 +196,19 @@ export function TasksPage(p: {
         <div className="kanban-board task-view-enter">{BOARD_STATUSES.map(status => {
           const items = visibleTasks.filter(task => task.status === status)
           return <section className={'kanban-column'+(draggedTask?' drop-ready':'')} key={status}
+            onContextMenu={event=>{event.preventDefault();setColumnMenu({status,x:event.clientX,y:event.clientY})}}
+            onClick={()=>{if(columnMenu)setColumnMenu(null)}}
             onDragOver={event=>{event.preventDefault();event.dataTransfer.dropEffect='move'}}
             onDrop={event=>{event.preventDefault();const id=event.dataTransfer.getData('text/plain')||draggedTask||'';const task=visibleTasks.find(item=>item.id===id);setDraggedTask(null);if(task&&task.status!==status&&ALLOWED_TRANSITIONS[task.status].includes(status)){const needsReason=status==='not_relevant'||task.status==='successful';const reason=needsReason?window.prompt('Укажите причину перехода статуса:'):'';if(needsReason&&!reason?.trim())return;setMoveError('');moveTask.mutate({id,status,reason:reason??''})}else if(task&&task.status!==status){setMoveError('Для этой задачи такой переход статуса недоступен.')}}}>
             <header><i className={'status-dot status-' + status} /><h2>{STATUS_LABELS[status]}</h2><span className="kanban-count">{items.length}</span></header>
-            <div className="kanban-cards">{items.length === 0 ? <div className="column-empty">Перетащите задачу сюда</div> : items.map(task => <TaskCard key={task.id+"-"+task.status} task={task} onClick={() => p.onOpen(task)} onDragStart={id=>{setDraggedTask(id)}} />)}</div>
+            <div className="kanban-cards">{items.length === 0 ? <div className="column-empty">Перетащите задачу сюда</div> : items.map(task => <TaskCard key={task.id+"-"+task.status} task={task} onClick={() => p.onOpen(task)} onMove={next=>{if(ALLOWED_TRANSITIONS[task.status].includes(next)){setMoveError('');moveTask.mutate({id:task.id,status:next})}else setMoveError('Для этой задачи такой переход статуса недоступен.')}} onDragStart={id=>{setDraggedTask(id)}} />)}</div>
           </section>
-        })}</div>
+        })}{columnMenu&&<div className="column-context-menu" role="menu" style={{left:columnMenu.x,top:columnMenu.y}} onClick={event=>event.stopPropagation()} onContextMenu={event=>event.preventDefault()}><b>{STATUS_LABELS[columnMenu.status]}</b><button type="button" role="menuitem" onClick={()=>{const status=columnMenu.status;setColumnMenu(null);p.onCreate(status)}}><Plus size={14}/>Создать задачу в колонке</button><button type="button" role="menuitem" onClick={()=>{p.setStatus(columnMenu.status);setColumnMenu(null)}}>Показать задачи этого статуса</button></div>}</div>
       ) : view === 'calendar' ? (
         <section className="task-calendar task-view-enter">
           <header className="task-calendar-header"><button type="button" className="icon-btn" onClick={()=>setCalendarMonth(value=>new Date(value.getFullYear(),value.getMonth()-1,1))} aria-label="Предыдущий месяц"><ChevronLeft size={18}/></button><h2>{calendarMonth.toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</h2><button type="button" className="icon-btn" onClick={()=>setCalendarMonth(value=>new Date(value.getFullYear(),value.getMonth()+1,1))} aria-label="Следующий месяц"><ChevronRight size={18}/></button><button type="button" className="button secondary" onClick={()=>{setCalendarMonth(new Date(new Date().getFullYear(),new Date().getMonth(),1));setTodayPulse(true)}}>Сегодня</button></header>
           <div className="task-calendar-legend">{STATUSES.map(status=><span key={status}><i className={"status-dot status-"+status}/>{STATUS_LABELS[status]}</span>)}</div>
-          <div className="task-calendar-grid">{['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(day=><div className="task-calendar-weekday" key={day}>{day}</div>)}{calendarDays.map(day=>{const key=[day.getFullYear(),String(day.getMonth()+1).padStart(2,'0'),String(day.getDate()).padStart(2,'0')].join('-');const dayTasks=calendarTasks.flatMap(task=>{const start=dateValue(task.planned_start_date),end=dateValue(task.planned_due_date)||start;if(!start||key<start||key>end)return [];const changes=(historyByTask.get(task.id)??[]).filter(item=>item.type==='status_changed').sort((a,b)=>a.created_at.localeCompare(b.created_at));const first=changes[0];let status=(historyStatusValue(first?.old_value) as TaskStatus)||'planned';for(const item of changes){if(dateValue(item.created_at)<=key){const next=historyStatusValue(item.new_value);if(next&&STATUSES.includes(next as TaskStatus))status=next as TaskStatus}}const part=start===end?'single':key===start?'start':key===end?'end':'middle';return [{task,status,part}]});const weekend=day.getDay()===0||day.getDay()===6;const holiday=RU_2027_DAYS_OFF.has(key);const workingSaturday=key==='2027-02-20';return <div className={'task-calendar-day'+(day.getMonth()!==calendarMonth.getMonth()?' outside':'')+(key===localDateKey()?' today':'')+(weekend&&!workingSaturday||holiday?' weekend':'')+(holiday?' holiday':'')+(key===localDateKey()&&todayPulse?' today-pulse':'')} key={key}><span className="task-calendar-date">{day.getDate()}</span><div className="task-calendar-items">{dayTasks.slice(0,3).map(({task,status,part})=><button type="button" key={task.id} className={'task-calendar-item status-label-'+status+' segment-'+part} title={task.title+' · '+STATUS_LABELS[status]+' · '+displayDate(task.planned_start_date)+' — '+displayDate(task.planned_due_date)} onClick={()=>p.onOpen(task)}><span>{part==='start'||part==='single'?task.title:'\u00a0'}</span>{part==='start'&&<small>Начало</small>}{part==='end'&&<small>Срок</small>}</button>)}{dayTasks.length>3&&<span className="task-calendar-more">+{dayTasks.length-3} ещё</span>}</div></div>})}</div>
+          <div className="task-calendar-grid">{['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(day=><div className="task-calendar-weekday" key={day}>{day}</div>)}{calendarDays.map(day=>{const key=[day.getFullYear(),String(day.getMonth()+1).padStart(2,'0'),String(day.getDate()).padStart(2,'0')].join('-');const dayTasks=calendarTasks.flatMap(task=>{const start=dateValue(task.planned_start_date),end=dateValue(task.planned_due_date)||start;if(!start||key<start||key>end)return [];const changes=(historyByTask.get(task.id)??[]).filter(item=>item.type==='status_changed').sort((a,b)=>a.created_at.localeCompare(b.created_at));const first=changes[0];let status=(historyStatusValue(first?.old_value) as TaskStatus)||'planned';for(const item of changes){if(dateValue(item.created_at)<=key){const next=historyStatusValue(item.new_value);if(next&&STATUSES.includes(next as TaskStatus))status=next as TaskStatus}}const part=start===end?'single':key===start?'start':key===end?'end':'middle';return [{task,status,part}]});const weekend=day.getDay()===0||day.getDay()===6;const holiday=RU_2027_DAYS_OFF.has(key);const workingSaturday=key==='2027-02-20';return <div className={'task-calendar-day'+(day.getMonth()!==calendarMonth.getMonth()?' outside':'')+(key===localDateKey()?' today':'')+(weekend&&!workingSaturday||holiday?' weekend':'')+(holiday?' holiday':'')+(key===localDateKey()&&todayPulse?' today-pulse':'')} key={key}><span className="task-calendar-date">{day.getDate()}</span><div className="task-calendar-items">{dayTasks.slice(0,3).map(({task,status,part})=><button type="button" key={task.id} data-task-id={task.id} className={'task-calendar-item status-label-'+status+' segment-'+part+(hoveredCalendarTask===task.id?' is-task-hovered':'')} title={task.title+' · '+STATUS_LABELS[status]+' · '+displayDate(task.planned_start_date)+' — '+displayDate(task.planned_due_date)} onMouseEnter={()=>setHoveredCalendarTask(task.id)} onMouseLeave={()=>setHoveredCalendarTask(null)} onClick={()=>p.onOpen(task)}><span>{part==='start'||part==='single'?task.title:'\u00a0'}</span></button>)}{dayTasks.length>3&&<span className="task-calendar-more">+{dayTasks.length-3} ещё</span>}</div></div>})}</div>
           <p className="task-calendar-hint">Полоса показывает весь период задачи. Цвет меняется по истории статусов. Выходные и праздники РФ отмечены отдельно; 20 февраля 2027 года — рабочая суббота.</p>
         </section>
       ) : (
@@ -238,7 +242,7 @@ export function TasksPage(p: {
     </div>
   )
 }
-export function TaskCard({ task, onClick, onDragStart }: { task: Task; onClick: () => void; onDragStart?: (id:string)=>void }) {
+export function TaskCard({ task, onClick, onDragStart, onMove }: { task: Task; onClick: () => void; onDragStart?: (id:string)=>void; onMove?:(status:TaskStatus)=>void }) {
   const overdue = isOverdue(task)
   const [menuOpen, setMenuOpen] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -287,6 +291,7 @@ export function TaskCard({ task, onClick, onDragStart }: { task: Task; onClick: 
     <button type="button" className="task-card-menu-trigger" aria-label="Действия с задачей" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}><MoreHorizontal size={16}/></button>
     {menuOpen && <div className="task-context-menu" role="menu">
       <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onClick() }}>Открыть карточку</button>
+      {ALLOWED_TRANSITIONS[task.status].map(status=><button type="button" role="menuitem" key={status} onClick={()=>{setMenuOpen(false);onMove?.(status)}}>Перенести: {STATUS_LABELS[status]}</button>)}
       <button type="button" role="menuitem" onClick={copyId}>{copied?'Номер скопирован':'Копировать номер'}</button><div className="task-context-shortcuts">Если включены:<br/>T — создать задачу<br/>Ctrl + K — глобальный поиск<br/>E — редактировать при наличии прав</div>
     </div>}
   </div>
