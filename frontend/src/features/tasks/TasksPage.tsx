@@ -504,7 +504,7 @@ export function CreateTask({ onClose, onCreated, userIdForCreate }: { onClose: (
         </div>
         {(formError || mutation.error) && <p className="form-error">{formError || mutation.error?.message}</p>}
       </div>
-      <div className="dialog-footer create-dialog-actions"><button type="button" className="button secondary" onClick={onClose}>Отмена</button><button type="submit" className="button primary" disabled={!title.trim() || mutation.isPending}>Создать задачу</button></div>
+      <div className="dialog-footer create-dialog-actions"><button type="button" className="button secondary" onClick={requestClose}>Отмена</button><button type="submit" className="button primary" disabled={!title.trim() || mutation.isPending}>Создать задачу</button></div>
     </form>
   </div>
 }
