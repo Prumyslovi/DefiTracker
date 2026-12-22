@@ -20,7 +20,7 @@ import { GlobalSearch } from './features/search/GlobalSearch'
 
 function App(){
  const [user,setUser]=useState<User|null>(getStoredUser()); const [mobileOpen,setMobileOpen]=useState(false); const [sidebarCollapsed,setSidebarCollapsed]=useState(()=>localStorage.getItem('defitracker.sidebar.collapsed')==='true'); const [notificationToast,setNotificationToast]=useState(false); const [appToast,setAppToast]=useState(''); const previousUnread=useRef<number|null>(null)
- const [theme,setTheme]=useState<'graphite'|'light'|'ocean'|'forest'|'kraft'|'creme'>(()=>{const value=localStorage.getItem('defitracker.theme');return value==='light'||value==='ocean'||value==='forest'||value==='kraft'||value==='creme'?value:'graphite'})
+ const [theme,setTheme]=useState<'graphite'|'light'|'ocean'|'forest'|'creme'|'telegram'>(()=>{const value=localStorage.getItem('defitracker.theme');return value==='light'||value==='ocean'||value==='forest'||value==='creme'||value==='telegram'?value:'graphite'})
  const [shortcutsEnabled,setShortcutsEnabled]=useState(()=>localStorage.getItem('defitracker.shortcuts.enabled')==='true')
  const [globalSearchOpen,setGlobalSearchOpen]=useState(false)
  const [selected,setSelected]=useState<Task|null>(null); const [createOpen,setCreateOpen]=useState(false); const [createInitialStatus,setCreateInitialStatus]=useState<import('./types').TaskStatus>('planned')
