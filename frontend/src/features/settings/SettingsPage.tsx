@@ -1,15 +1,15 @@
-import { Check, Command, Leaf, Moon, Palette, Sun, Waves, Type } from 'lucide-react'
+import { Check, Command, Leaf, MessageCircle, Moon, Palette, Sun, Waves, Type } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { PageHeading } from '../../shared/ui/PageHeading'
 
-type Theme = 'graphite'|'light'|'ocean'|'forest'|'kraft'|'creme'
+type Theme = 'graphite'|'light'|'ocean'|'forest'|'creme'|'telegram'
 const themes: Array<{id:Theme;name:string;description:string;icon:typeof Moon}> = [
  {id:'graphite',name:'Графитовая',description:'Тёмная нейтральная палитра',icon:Moon},
  {id:'light',name:'Светлая',description:'Светлые поверхности и контрастный текст',icon:Sun},
  {id:'ocean',name:'Океан',description:'Тёмно-синяя палитра с голубым акцентом',icon:Waves},
  {id:'forest',name:'Лесная',description:'Тёмная зелёная палитра с мягким акцентом',icon:Leaf},
- {id:'kraft',name:'Крафт',description:'Тёплая бумага, картон и чернильные акценты',icon:Leaf},
  {id:'creme',name:'Крем-брюле',description:'Сливочные поверхности и карамельный акцент',icon:Sun},
+ {id:'telegram',name:'Telegram',description:'Тёмно-синяя палитра Telegram',icon:MessageCircle},
 ]
 const clamp=(value:number,min:number,max:number,fallback:number)=>Number.isFinite(value)?Math.max(min,Math.min(max,value)):fallback
 
