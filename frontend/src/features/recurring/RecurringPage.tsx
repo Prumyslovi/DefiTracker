@@ -91,7 +91,7 @@ export function RecurringPage({user,onOpenTask}:{user:User;onOpenTask:(id:string
  const unitLabels={day:'дн.',week:'нед.',month:'мес.',year:'г.'}
  return <div className="page-stack">
   <PageHeading title="Повторяющиеся задачи" subtitle="Регулярные напоминания: счета, продления и другие повторяющиеся дела" action={<button className="button primary" onClick={()=>{if(createOpen){closeCreate();return}setCreateClosing(false);setEditing(null);setTitle('');setDescription('');setAssignees([user.id]);setNextDue(localToday());setReminderDays(1);setCreateOpen(true)}}><Plus size={16}/>Создать напоминание</button>}/>
-  {createOpen&&<div className="modal-backdrop recurring-modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)closeCreate()}}><form className={"create-dialog recurring-create"+(createClosing?" closing":"")} onSubmit={(e:FormEvent)=>{e.preventDefault();if(nextDue<localToday())return;create.mutate()}}>
+  {createOpen&&<div className={"modal-backdrop recurring-modal-backdrop"+(createClosing?" closing":"")} onMouseDown={e=>{if(e.target===e.currentTarget)closeCreate()}}><form className={"create-dialog recurring-create"+(createClosing?" closing":"")} onSubmit={(e:FormEvent)=>{e.preventDefault();if(nextDue<localToday())return;create.mutate()}}>
    <div className="dialog-header"><div><div className="eyebrow">РЕГУЛЯРНОЕ НАПОМИНАНИЕ</div><h2>{editing?'Редактирование серии':'Новое напоминание'}</h2></div><button type="button" className="icon-btn" onClick={closeCreate} aria-label="Закрыть"><X size={18}/></button></div>
    <div className="builder-grid">
     <label>Название<input required maxLength={255} value={title} onChange={e=>setTitle(e.target.value)}/></label>
