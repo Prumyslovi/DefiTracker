@@ -57,7 +57,7 @@ function UpcomingCompletion({seriesId}:{seriesId:string}){
  const enabled=Boolean(occurrence&&occurrence.continuation==='pending'&&task.data&&['planned','in_progress','reassessment','testing','successful'].includes(task.data.status))
  return <label className="recurring-completion" title={occurrence?'Отметить выполнение текущего периода':'Задача периода ещё не сформирована'}>
   <input type="checkbox" checked={task.data?.status==='successful'} disabled={!enabled||complete.isPending||task.isLoading||occurrences.isLoading} onChange={event=>complete.mutate(event.target.checked)}/>
-  <span>{task.data?.status==='successful'?'Выполнено':'Выполнено в этом периоде'}</span>
+  <span>{task.data?.status==='successful'?'Выполнено':occurrence?'Отметить выполнение':'Задача периода ещё не создана'}</span>
  </label>
 }
 
