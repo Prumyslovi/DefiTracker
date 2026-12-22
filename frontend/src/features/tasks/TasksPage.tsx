@@ -400,48 +400,29 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
   return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
     <section className="task-dialog" role="dialog" aria-modal="true" aria-label="Карточка задачи">
       <header className="dialog-header">
-        <div className="dialog-title"><div className="eyebrow">ЗАДАЧА / {currentTask.id.slice(0, 8).toUpperCase()}</div><h2>{currentTask.title}</h2></div>
+        <div className="dialog-title"><div className="eyebrow">ЗАДАЧА / {currentTask.id.slice(0, 8).toUpperCase()}</div>{editing?<input className="dialog-title-edit" aria-label="Название задачи" autoFocus maxLength={255} value={draftTitle} onChange={event=>setDraftTitle(event.target.value)}/>:<h2>{currentTask.title}</h2>}</div>
         <div className="dialog-header-actions">{canEdit && !editing && <button type="button" className="button secondary" onClick={beginEditing}>Изменить</button>}{canEdit && !editing && !currentTask.archived_at && (archiveConfirm ? <><button type="button" className="button secondary" onClick={()=>setArchiveConfirm(false)}>Отмена</button><button type="button" className="button danger-ghost" disabled={!archiveReady||archive.isPending} onClick={()=>archive.mutate()}>{archiveReady?'Подтвердить':'Подтвердите через 3 с'}</button></> : <button type="button" className="button danger-ghost" disabled={archive.isPending} onClick={()=>setArchiveConfirm(true)}>Архивировать</button>)}{currentTask.archived_at && canEdit && <button type="button" className="button secondary" disabled={unarchive.isPending} onClick={()=>unarchive.mutate()}>Восстановить</button>}<button type="button" className="icon-btn" onClick={onClose} aria-label="Закрыть"><X /></button></div>
       </header>
       <div className="dialog-layout">
         <div className="dialog-main">
-          {editing ? <section className="dialog-section edit-task-form">
-            <label>Название<input autoFocus required maxLength={255} value={draftTitle} onChange={event => setDraftTitle(event.target.value)} /></label>
-            <label>Описание<textarea rows={6} maxLength={50000} value={draftDescription} onChange={event => setDraftDescription(event.target.value)} /><small className="field-hint">{draftDescription.length.toLocaleString('ru-RU')} / 50 000</small></label>
-            <div className="form-row">
-              <label>Приоритет<select value={draftPriority} onChange={event => setDraftPriority(event.target.value as Priority)}>{Object.entries(PRIORITY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-              <label><span><CalendarDays size={13} />Плановое начало</span><DatePicker value={draftStart} max={draftDue || undefined} onChange={setDraftStart} /></label>
-              <label><span><CalendarDays size={13} />Дедлайн</span><DatePicker value={draftDue} min={draftStart || undefined} onChange={setDraftDue} /></label>
-            </div>
-            <label>Исполнители</label>
-            {directory.isLoading ? <p className="muted">Загружаем список сотрудников…</p> : <AssigneePicker selected={draftAssignees} users={directory.data?.items ?? []} onChange={setDraftAssignees} />}
-            {(formError || update.error) && <p className="form-error">{formError || update.error?.message}</p>}
-            <div className="dialog-footer"><button type="button" className="button secondary" onClick={() => setEditing(false)}>Отмена</button><button type="button" className="button primary" disabled={!draftTitle.trim() || update.isPending} onClick={saveChanges}>Сохранить</button></div>
-          </section> : <>
-            <div className="task-properties">
-              <label>Статус<select disabled={!canTransition || nextStatuses.length === 0} value={currentTask.status} onChange={event => chooseStatus(event.target.value)}><option value={currentTask.status}>{STATUS_LABELS[currentTask.status]}</option>{nextStatuses.map(status => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}</select></label>
-              <label>Приоритет{canEdit?<select value={currentTask.priority} onChange={event=>priorityUpdate.mutate(event.target.value as Priority)}>{Object.entries(PRIORITY_LABELS).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>:<span className={'priority ' + priorityClass[currentTask.priority]}><i />{PRIORITY_LABELS[currentTask.priority]}</span>}{priorityUpdate.error&&<small className="form-error">Не удалось изменить приоритет.</small>}</label>
-              <label>Плановое начало<span>{displayDate(currentTask.planned_start_date)}</span></label>
-              <label>Фактическое начало<span>{currentTask.working_started_date ? displayDate(currentTask.working_started_date) : 'Не начаты'}</span></label>
-              <label>Срок выполнения<span className={isOverdue(currentTask) ? 'due overdue' : 'due'}>{displayDate(currentTask.planned_due_date)}</span></label>
-            </div>
-            <div className="task-extra-meta">
-              <div><small>Создатель</small><b>{usersById.has(currentTask.created_by) ? `${usersById.get(currentTask.created_by)?.first_name ?? ''} ${usersById.get(currentTask.created_by)?.last_name ?? ''}`.trim() : 'Загрузка…'}</b></div>
-              <div><small>Создана</small><b>{new Date(currentTask.created_at).toLocaleString('ru-RU')}</b></div>
-              {currentTask.type === 'regular' && <div><small>Период серии</small><b>№ {currentTask.cycle_number}</b></div>}
-              <div><small>Тип</small><b>{currentTask.type === 'regular' ? 'Повторяющаяся' : 'Обычная'}</b></div>
-            </div>
-            {pendingStatus && <section className="reason-panel"><label>Причина перехода<input required maxLength={2000} value={reason} onChange={event => setReason(event.target.value)} placeholder="Укажите причину" /></label>
-              <div className="dialog-footer"><button type="button" className="button secondary" onClick={() => { setPendingStatus(null); setReason('') }}>Отмена</button><button type="button" className="button primary" disabled={!reason.trim() || transition.isPending} onClick={() => transition.mutate({ status: pendingStatus, transitionReason: reason.trim() })}>Подтвердить</button></div>
-            </section>}
-              <section className="dialog-section"><h3>Описание</h3><p className="description-text">{currentTask.description || 'Описание не добавлено.'}</p></section>
-            <section className="dialog-section"><div className="section-heading"><h3>Исполнители</h3><span>{currentTask.assignee_ids.length}</span></div>
-              <div className="task-assignee-list">{currentTask.assignee_ids.length ? currentTask.assignee_ids.map(id => {
-                const assignee = usersById.get(id)
-                return <span className="assignee-chip" key={id}><span className="avatar small-avatar">{assignee?.first_name?.[0] ?? 'U'}{assignee?.last_name?.[0] ?? ''}</span>{assignee ? assignee.first_name + ' ' + assignee.last_name : id.slice(0, 8)}</span>
-              }) : <span className="muted">Исполнители не назначены.</span>}</div>
-            </section>
-          </>}
+          <div className="task-properties">
+            <label>Статус<select disabled={!canTransition || nextStatuses.length === 0} value={currentTask.status} onChange={event => chooseStatus(event.target.value)}><option value={currentTask.status}>{STATUS_LABELS[currentTask.status]}</option>{nextStatuses.map(status => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}</select></label>
+            <label>Приоритет{editing?<select value={draftPriority} onChange={event=>setDraftPriority(event.target.value as Priority)}>{Object.entries(PRIORITY_LABELS).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>:canEdit?<select value={currentTask.priority} onChange={event=>priorityUpdate.mutate(event.target.value as Priority)}>{Object.entries(PRIORITY_LABELS).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>:<span className={'priority '+priorityClass[currentTask.priority]}><i/>{PRIORITY_LABELS[currentTask.priority]}</span>}{priorityUpdate.error&&<small className="form-error">Не удалось изменить приоритет.</small>}</label>
+            <label>Плановое начало{editing?<DatePicker value={draftStart} max={draftDue||undefined} onChange={setDraftStart}/>:<span>{displayDate(currentTask.planned_start_date)}</span>}</label>
+            <label>Фактическое начало<span>{currentTask.working_started_date?displayDate(currentTask.working_started_date):'Не начаты'}</span></label>
+            <label>Срок выполнения{editing?<DatePicker value={draftDue} min={draftStart||undefined} onChange={setDraftDue}/>:<span className={isOverdue(currentTask)?'due overdue':'due'}>{displayDate(currentTask.planned_due_date)}</span>}</label>
+          </div>
+          <div className="task-extra-meta">
+            <div><small>Создатель</small><b>{usersById.has(currentTask.created_by)?`${usersById.get(currentTask.created_by)?.first_name??''} ${usersById.get(currentTask.created_by)?.last_name??''}`.trim():'Загрузка…'}</b></div>
+            <div><small>Создана</small><b>{new Date(currentTask.created_at).toLocaleString('ru-RU')}</b></div>
+            <div><small>Тип</small><b>{currentTask.type==='regular'?'Повторяющаяся':'Обычная'}</b></div>
+          </div>
+          {pendingStatus&&<section className="reason-panel"><label>Причина перехода<input required maxLength={2000} value={reason} onChange={event=>setReason(event.target.value)} placeholder="Укажите причину"/></label><div className="dialog-footer"><button type="button" className="button secondary" onClick={()=>{setPendingStatus(null);setReason('')}}>Отмена</button><button type="button" className="button primary" disabled={!reason.trim()||transition.isPending} onClick={()=>transition.mutate({status:pendingStatus,transitionReason:reason.trim()})}>Подтвердить</button></div></section>}
+          <section className="dialog-section"><h3>Описание</h3>{editing?<><textarea rows={6} maxLength={50000} value={draftDescription} onChange={event=>setDraftDescription(event.target.value)}/><small className="field-hint">{draftDescription.length.toLocaleString('ru-RU')} / 50 000</small></>:<p className="description-text">{currentTask.description||'Описание не добавлено.'}</p>}</section>
+          <section className="dialog-section"><div className="section-heading"><h3>Исполнители</h3><span>{editing?draftAssignees.length:currentTask.assignee_ids.length}</span></div>
+            {editing?<AssigneePicker selected={draftAssignees} users={directory.data?.items??[]} onChange={setDraftAssignees}/>:<div className="task-assignee-list">{currentTask.assignee_ids.length?currentTask.assignee_ids.map(id=>{const assignee=usersById.get(id);return <span className="assignee-chip" key={id}><span className="avatar small-avatar">{assignee?.first_name?.[0]??'U'}{assignee?.last_name?.[0]??''}</span>{assignee?assignee.first_name+' '+assignee.last_name:id.slice(0,8)}</span>}):<span className="muted">Исполнители не назначены.</span>}</div>}
+          </section>
+          {editing&&<><label className="task-edit-title-label">Название<input value={draftTitle} maxLength={255} onChange={event=>setDraftTitle(event.target.value)}/></label>{(formError||update.error)&&<p className="form-error">{formError||update.error?.message}</p>}<div className="dialog-footer task-edit-actions"><button type="button" className="button secondary" onClick={()=>setEditing(false)}>Отмена</button><button type="button" className="button primary" disabled={!draftTitle.trim()||update.isPending} onClick={saveChanges}>Сохранить</button></div></>}
 
 
         </div>
