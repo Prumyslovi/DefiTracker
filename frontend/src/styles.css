@@ -838,3 +838,22 @@ button:active:not(:disabled){transform:scale(.985)}
 .recurring-card-open:hover .recurring-card-content>h2{color:var(--accent)}
 .recurring-card-details{width:100%}
 .recurring-actions{align-self:start}
+
+
+.task-calendar-legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin:0 0 12px}
+.task-calendar-legend>span{display:flex;align-items:center;gap:6px;color:var(--text-muted);font-size:10px}
+.task-calendar-legend .status-dot{width:7px;height:7px;flex:none}
+.task-calendar-day.weekend{background:color-mix(in srgb,var(--surface-2) 58%,transparent)}
+.task-calendar-day.outside.weekend{background:var(--surface-2)}
+.task-calendar-day{display:flex;flex-direction:column;min-height:112px;transition:background-color 180ms ease}
+.task-calendar-items{min-width:0}
+.task-calendar-item{display:flex;flex-direction:column;align-items:flex-start;gap:2px;line-height:1.2;transition:transform 150ms ease,background 150ms ease}
+.task-calendar-item span{display:block;width:100%;overflow:hidden;text-overflow:ellipsis}
+.task-calendar-item small{font-size:8px;opacity:.72}
+.task-calendar-item.status-label-planned{border-left-color:#8290A3}
+.task-calendar-item.status-label-in_progress{border-left-color:#4C9BE8}
+.task-calendar-item.status-label-reassessment{border-left-color:#E4A84F}
+.task-calendar-item.status-label-testing{border-left-color:#A78BFA}
+.task-calendar-item.status-label-successful{border-left-color:#35B58A}
+.task-calendar-item.status-label-not_relevant{border-left-color:#697386}
+.task-calendar-more{display:block;padding:3px 5px;color:var(--text-muted);font-size:9px}
