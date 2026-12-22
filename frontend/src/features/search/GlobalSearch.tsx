@@ -13,9 +13,8 @@ const icons: Record<GlobalSearchResult['type'], typeof Search> = {
   person: UserRound, notification: Bell, history: Activity,
 }
 
-export function GlobalSearch({ query, onClose, onOpenTask, onOpenRecurring, onOpenPerson, onOpenNotifications }: {
+export function GlobalSearch({ query, onOpenTask, onOpenRecurring, onOpenPerson, onOpenNotifications }: {
   query: string
-  onClose: () => void
   onOpenTask: (id: string) => void
   onOpenRecurring: (query: string) => void
   onOpenPerson: (id: string) => void
