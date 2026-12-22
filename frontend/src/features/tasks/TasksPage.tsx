@@ -478,7 +478,7 @@ export function CreateTask({ onClose, onCreated, userIdForCreate }: { onClose: (
   useEffect(()=>{if(directory.data?.items.some(item=>item.id===userIdForCreate)&&assignees.length===0)setAssignees([userIdForCreate])},[directory.data,userIdForCreate])
   const mutation = useMutation({
     mutationFn: () => api.createTask({ title: title.trim(), description, priority, planned_start_date: start, planned_due_date: due, assignee_ids: assignees.length ? assignees : directory.data?.items.some(item=>item.id===userIdForCreate) ? [userIdForCreate] : [] }),
-    onSuccess: onCreated,
+    onSuccess: () => { setClosing(true); window.setTimeout(onCreated,180) },
   })
   function submit() {
     if (!title.trim()) { setFormError('Укажите название задачи.'); return }
