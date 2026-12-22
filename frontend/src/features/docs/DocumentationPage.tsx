@@ -1,4 +1,4 @@
-import { Activity, BookOpen, Container, Keyboard, ShieldCheck, Smartphone, Workflow } from 'lucide-react'
+import { Activity, Bell, BookOpen, Container, Keyboard, ShieldCheck, Smartphone, Workflow } from 'lucide-react'
 import { PageHeading } from '../../shared/ui/PageHeading'
 
 const sections = [
