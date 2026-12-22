@@ -1,6 +1,6 @@
 export type Role = 'admin' | 'user'
 export type TaskStatus = 'planned' | 'in_progress' | 'reassessment' | 'testing' | 'successful' | 'not_relevant'
-export type Priority = 'low' | 'normal' | 'high' | 'critical'
+export type Priority = 'undefined' | 'low' | 'normal' | 'high' | 'critical'
 
 export interface User {
   id: string; email: string; first_name: string; last_name: string
@@ -42,13 +42,16 @@ export const STATUS_LABELS: Record<TaskStatus,string> = {
   testing:'Тестирование', successful:'Успешно', not_relevant:'Неактуально',
 }
 export const PRIORITY_LABELS: Record<Priority,string> = {
-  low:'Низкий', normal:'Обычный', high:'Высокий', critical:'Критический',
+  undefined:'Не определено', low:'Низкий', normal:'Обычный', high:'Высокий', critical:'Критический',
 }
 export interface RecurringSeries {
  id:string; title:string; description:string; responsible_id:string
  interval_value:number; interval_unit:'day'|'week'|'month'|'year'
  next_due_date:string; status:'active'|'paused'|'stopped'
- created_by:string; created_at:string; updated_at:string; assignee_ids:string[]
+ created_by:string; created_at:string; updated_at:string; assignee_ids:string[]; reminder_days_before:number
+}
+export interface RecurringSeriesComment {
+ id:string; series_id:string; author_id:string; content:string; created_at:string; updated_at:string
 }
 export interface RecurringOccurrence {
  id:string; series_id:string; task_id:string; period_number:number

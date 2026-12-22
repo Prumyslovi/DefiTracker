@@ -2,6 +2,7 @@ package http
 
 import (
 	"errors"
+	"log"
 	"net/http"
 	"time"
 
@@ -22,7 +23,10 @@ func(h *AnalyticsHandler)Dashboard(c *gin.Context){
 	if err!=nil{
 		if errors.Is(err,analyticsapp.ErrInvalidFilter){c.JSON(http.StatusBadRequest,gin.H{"error":"assigned_to must be a valid user ID"});return}
 		if errors.Is(err,analyticsapp.ErrInvalidPeriod){c.JSON(http.StatusBadRequest,gin.H{"error":"analytics period must not exceed 367 days"});return}
-		c.JSON(http.StatusInternalServerError,gin.H{"error":"analytics unavailable"})
+		requestID := c.GetString(requestIDKey)
+		log.Printf("Ошибка аналитики: request_id=%s operation=dashboard from=%s to=%s assigned_to=%q error=%+v",
+			requestID, c.Query("from"), c.Query("to"), c.Query("assigned_to"), err)
+		c.JSON(http.StatusInternalServerError,gin.H{"error":"analytics unavailable","request_id":requestID})
 		return
 	}
 	c.JSON(http.StatusOK,result)

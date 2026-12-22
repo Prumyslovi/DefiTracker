@@ -25,6 +25,7 @@ CREATE TYPE task_status AS ENUM (
 );
 
 CREATE TYPE task_priority AS ENUM (
+    'undefined',
     'low',
     'normal',
     'high',
@@ -334,6 +335,7 @@ CREATE TABLE regular_series (
         CHECK (interval_unit IN ('day', 'week', 'month', 'year')),
 
     next_due_date DATE NOT NULL,
+    reminder_days_before SMALLINT NOT NULL DEFAULT 1 CHECK (reminder_days_before BETWEEN 0 AND 30),
 
     status regular_series_status NOT NULL DEFAULT 'active',
 
@@ -363,6 +365,18 @@ CREATE TABLE regular_series_assignees (
 
     PRIMARY KEY (series_id, user_id)
 );
+
+-- Comments attached to a recurring series (separate from generated task comments).
+CREATE TABLE regular_series_comments (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    series_id UUID NOT NULL REFERENCES regular_series(id) ON DELETE RESTRICT,
+    author_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    content TEXT NOT NULL CHECK (char_length(content) BETWEEN 1 AND 10000),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX idx_regular_series_comments_series
+    ON regular_series_comments(series_id, created_at DESC, id DESC);
 
 -- Regular series versions
 CREATE TABLE regular_series_versions (

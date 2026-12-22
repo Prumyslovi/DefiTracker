@@ -15,6 +15,7 @@ type Series struct {
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 	AssigneeIDs []string `json:"assignee_ids"`
+	ReminderDaysBefore int `json:"reminder_days_before"`
 }
 
 type Occurrence struct {
@@ -36,4 +37,14 @@ type CreateInput struct {
 	IntervalUnit string
 	NextDueDate time.Time
 	AssigneeIDs []string
+	ReminderDaysBefore int
+}
+
+type Comment struct {
+	ID string `json:"id"`
+	SeriesID string `json:"series_id"`
+	AuthorID string `json:"author_id"`
+	Content string `json:"content"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }

@@ -1,19 +1,28 @@
-import { Check, Command, Leaf, Moon, Palette, Sun, Waves } from 'lucide-react'
+import { Check, Command, Leaf, MessageCircle, Moon, Palette, Sun, Waves, Type } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { PageHeading } from '../../shared/ui/PageHeading'
 
-type Theme = 'graphite'|'light'|'ocean'|'forest'
+type Theme = 'graphite'|'light'|'ocean'|'forest'|'creme'|'telegram'
 const themes: Array<{id:Theme;name:string;description:string;icon:typeof Moon}> = [
  {id:'graphite',name:'Графитовая',description:'Тёмная нейтральная палитра',icon:Moon},
  {id:'light',name:'Светлая',description:'Светлые поверхности и контрастный текст',icon:Sun},
  {id:'ocean',name:'Океан',description:'Тёмно-синяя палитра с голубым акцентом',icon:Waves},
  {id:'forest',name:'Лесная',description:'Тёмная зелёная палитра с мягким акцентом',icon:Leaf},
+ {id:'creme',name:'Крем-брюле',description:'Сливочные поверхности и карамельный акцент',icon:Sun},
+ {id:'telegram',name:'Telegram',description:'Тёмно-синяя палитра Telegram',icon:MessageCircle},
 ]
+const clamp=(value:number,min:number,max:number,fallback:number)=>Number.isFinite(value)?Math.max(min,Math.min(max,value)):fallback
 
 export function SettingsPage({theme,onThemeChange,shortcutsEnabled,onShortcutsChange}:{
  theme:Theme;onThemeChange:(theme:Theme)=>void
  shortcutsEnabled:boolean;onShortcutsChange:(enabled:boolean)=>void
 }) {
- return <div className="page-stack">
+ const [fontSize,setFontSize]=useState(()=>clamp(Number(localStorage.getItem('defitracker.font-size')||14),14,20,14))
+ const [headingSizes,setHeadingSizes]=useState(()=>{try{const saved=JSON.parse(localStorage.getItem('defitracker.heading-sizes')||'{}');return {page:clamp(Number(saved.page??20),20,30,20),section:clamp(Number(saved.section??18),18,24,18),card:clamp(Number(saved.card??16),14,20,16)}}catch{return {page:20,section:18,card:16}}})
+ useEffect(()=>{document.documentElement.style.setProperty('--ui-font-scale',String(fontSize/14));localStorage.setItem('defitracker.font-size',String(fontSize))},[fontSize])
+ useEffect(()=>{document.documentElement.style.setProperty('--heading-page-size',headingSizes.page+'px');document.documentElement.style.setProperty('--heading-section-size',headingSizes.section+'px');document.documentElement.style.setProperty('--heading-card-size',headingSizes.card+'px');localStorage.setItem('defitracker.heading-sizes',JSON.stringify(headingSizes))},[headingSizes])
+ const updateHeadingSize=(key:'page'|'section'|'card',value:number)=>setHeadingSizes(current=>({...current,[key]:clamp(value,key==='page'?20:key==='section'?18:14,key==='page'?30:key==='section'?24:20,key==='page'?20:key==='section'?18:16)}))
+ return <div className="page-stack settings-page">
   <PageHeading title="Настройки" subtitle="Внешний вид и поведение рабочего пространства"/>
   <section className="panel settings-panel">
    <div className="panel-heading"><div><h2><Palette size={16}/> Оформление</h2><p className="muted">Тема применяется сразу и сохраняется в этом браузере.</p></div></div>
@@ -26,16 +35,17 @@ export function SettingsPage({theme,onThemeChange,shortcutsEnabled,onShortcutsCh
    </div>
   </section>
   <section className="panel settings-panel">
+   <div className="panel-heading"><div><h2><Type size={16}/> Размер текста</h2><p className="muted">Все значения задаются числом, применяются сразу и сохраняются в браузере.</p></div></div>
+   <label className="settings-font-size settings-number-size"><span><b>Основной текст</b><small className="muted">14–20 px</small></span><input aria-label="Размер основного текста" type="number" min={14} max={20} step={1} value={fontSize} onChange={event=>setFontSize(clamp(Number(event.target.value),14,20,14))}/></label>
+   <label className="settings-font-size settings-number-size"><span><b>Заголовок страницы</b><small className="muted">20–30 px</small></span><input aria-label="Заголовок страницы" type="number" min={20} max={30} step={1} value={headingSizes.page} onChange={event=>updateHeadingSize('page',Number(event.target.value))}/></label>
+   <label className="settings-font-size settings-number-size"><span><b>Заголовок раздела</b><small className="muted">18–24 px</small></span><input aria-label="Заголовок раздела" type="number" min={18} max={24} step={1} value={headingSizes.section} onChange={event=>updateHeadingSize('section',Number(event.target.value))}/></label>
+   <label className="settings-font-size settings-number-size"><span><b>Заголовок карточки</b><small className="muted">14–20 px</small></span><input aria-label="Заголовок карточки" type="number" min={14} max={20} step={1} value={headingSizes.card} onChange={event=>updateHeadingSize('card',Number(event.target.value))}/></label>
+  </section>
+  <section className="panel settings-panel">
    <div className="panel-heading"><div><h2><Command size={16}/> Горячие клавиши</h2><p className="muted">Быстрые действия с клавиатуры. Можно полностью отключить.</p></div></div>
    <label className="settings-toggle"><span><b>Включить горячие клавиши</b><small>Сочетания работают, когда курсор не находится в поле ввода.</small></span><input type="checkbox" checked={shortcutsEnabled} onChange={event=>onShortcutsChange(event.target.checked)}/></label>
    <div className={'settings-shortcut-list '+(!shortcutsEnabled?'disabled':'')}>
-    <div><span>Создать задачу</span><kbd>T</kbd></div>
-    <div><span>Открыть глобальный поиск</span><kbd>Ctrl</kbd><kbd>K</kbd></div>
-    <div><span>Показать справку</span><kbd>?</kbd></div>
-    <div><span>Редактировать открытую задачу</span><kbd>E</kbd></div>
-    <div><span>Перейти к комментарию</span><kbd>M</kbd></div>
-    <div><span>Закрыть окно</span><kbd>Esc</kbd></div>
-    <div><span>Сохранить или отправить комментарий</span><kbd>Ctrl</kbd><kbd>Enter</kbd></div>
+    <div><span>Создать задачу</span><kbd>T</kbd></div><div><span>Открыть глобальный поиск</span><kbd>Ctrl</kbd><kbd>K</kbd></div><div><span>Показать справку</span><kbd>?</kbd></div><div><span>Редактировать открытую задачу</span><kbd>E</kbd></div><div><span>Перейти к комментарию</span><kbd>M</kbd></div><div><span>Закрыть окно</span><kbd>Esc</kbd></div><div><span>Сохранить или отправить комментарий</span><kbd>Ctrl</kbd><kbd>Enter</kbd></div>
    </div>
    <p className="settings-note">На компьютерах с macOS вместо Ctrl используется Command. На телефонах все действия доступны через кнопки интерфейса.</p>
   </section>

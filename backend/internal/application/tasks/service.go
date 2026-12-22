@@ -171,7 +171,7 @@ func validStatus(value string) bool {
 
 func validPriority(value string) bool {
 	switch value {
-	case "low", "normal", "high", "critical":
+	case "undefined", "low", "normal", "high", "critical":
 		return true
 	default:
 		return false
@@ -215,7 +215,7 @@ func ParseDate(value string) (*time.Time, error) {
 func CanTransition(from, to string) bool {
 	switch from {
 	case "planned": return to == "in_progress" || to == "not_relevant"
-	case "in_progress": return to == "reassessment" || to == "testing" || to == "not_relevant"
+	case "in_progress": return to == "planned" || to == "reassessment" || to == "testing" || to == "not_relevant"
 	case "reassessment": return to == "in_progress" || to == "testing" || to == "not_relevant"
 	case "testing": return to == "in_progress" || to == "reassessment" || to == "successful" || to == "not_relevant"
 	case "successful": return to == "in_progress"

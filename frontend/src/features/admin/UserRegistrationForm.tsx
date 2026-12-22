@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../api'
+import { PasswordInput } from '../../shared/ui/PasswordInput'
 
 export function UserRegistrationForm(){
  const qc=useQueryClient()
@@ -12,7 +13,7 @@ export function UserRegistrationForm(){
  <form className="registration-form" onSubmit={submit}>
   <label>Корпоративный email<input type="email" autoComplete="off" maxLength={254} required value={email} onChange={e=>setEmail(e.target.value)}/></label>
   <div className="registration-name-row"><label>Имя<input required maxLength={100} value={firstName} onChange={e=>setFirstName(e.target.value)}/></label><label>Фамилия<input required maxLength={100} value={lastName} onChange={e=>setLastName(e.target.value)}/></label></div>
-  <div className="registration-name-row"><label>Временный пароль<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={password} onChange={e=>setPassword(e.target.value)}/><small>Не менее 12 символов. Не используйте пароль от других сервисов.</small></label><label>Повторите пароль<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={confirmation} onChange={e=>setConfirmation(e.target.value)}/></label></div>
+  <div className="registration-name-row password-pair"><PasswordInput label="Пароль пользователя" value={password} onChange={setPassword} hint="Не менее 12 символов. Это постоянный пароль учётной записи."/><PasswordInput label="Повторите пароль" value={confirmation} onChange={setConfirmation}/></div>
   {password&&confirmation&&password!==confirmation&&<p className="form-error">Пароли не совпадают.</p>}{create.error&&<p className="form-error">{create.error.message}</p>}{success&&<p className="form-success">{success}</p>}
   <div className="registration-actions"><button className="button primary" disabled={create.isPending||!email.trim()||!firstName.trim()||!lastName.trim()||password.length<12||password!==confirmation}>{create.isPending?'Создаём…':'Создать пользователя'}</button></div>
  </form></section>

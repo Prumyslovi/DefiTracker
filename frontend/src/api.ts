@@ -1,4 +1,5 @@
-import type { Comment, Dashboard, HistoryItem, HistoryReportItem, Notification, Page, RecurringOccurrence, RecurringSeries, Task, User } from './types'
+import { writeClientLog } from './logger'
+import type { Comment, Dashboard, HistoryItem, HistoryReportItem, Notification, Page, RecurringOccurrence, RecurringSeries, RecurringSeriesComment, Task, User } from './types'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
 import type { GlobalSearchResult } from './types'
@@ -56,15 +57,39 @@ async function request<T>(path:string, init:RequestInit = {}, retry=true):Promis
   const headers = new Headers(init.headers)
   if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type','application/json')
   if (accessToken) headers.set('Authorization',`Bearer ${accessToken}`)
-  let response = await fetch(`${API_BASE}${path}`, {...init,headers})
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE}${path}`, {...init,headers})
+  } catch (cause) {
+    writeClientLog({
+      level: 'error',
+      category: 'network',
+      message: `Network request failed: ${init.method ?? 'GET'} ${path}`,
+      details: { method: init.method ?? 'GET', path, cause: cause instanceof Error ? cause.message : String(cause) },
+    })
+    const message='Не удалось связаться с сервером. Проверьте, запущен ли DefiTracker.'; if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('defitracker:toast',{detail:{message}})); throw new Error(message)
+  }
   if (response.status===401 && retry && refreshToken && await refreshSession()) {
     return request<T>(path,init,false)
   }
   if (!response.ok) {
     const body = await response.json().catch(()=>({}))
+    const requestId = response.headers.get('X-Request-ID') ?? (typeof body.request_id === 'string' ? body.request_id : undefined)
+    writeClientLog({
+      level: response.status >= 500 ? 'error' : 'warning',
+      category: 'http',
+      message: `API request failed: ${init.method ?? 'GET'} ${path} (${response.status})`,
+      details: {
+        method: init.method ?? 'GET',
+        path,
+        status: response.status,
+        requestId,
+        serverError: typeof body.error === 'string' ? body.error : undefined,
+      },
+    })
     const message = typeof body.error === 'string' ? (ERROR_TRANSLATIONS[body.error] ?? 'Не удалось выполнить запрос. Проверьте данные и повторите попытку.') : 'Не удалось выполнить запрос. Проверьте подключение и повторите попытку.'
-    const error = new Error(message) as Error & {status:number}
-    error.status=response.status; throw error
+    const error = new Error(message) as Error & {status:number; requestId?:string}
+    error.status=response.status; error.requestId=requestId; if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('defitracker:toast',{detail:{message}})); throw error
   }
   if (response.status===204) return undefined as T
   return response.json() as Promise<T>
@@ -99,6 +124,9 @@ export const api = {
   resetPassword:(id:string,password:string)=>request<void>(`/users/${encodeURIComponent(id)}/password`,{method:'PATCH',body:JSON.stringify({password})}),
   recurring:()=>request<{items:RecurringSeries[]}>('/recurring'),
   createRecurring:(input:unknown)=>request<RecurringSeries>('/recurring',{method:'POST',body:JSON.stringify(input)}),
+  updateRecurring:(id:string,input:unknown)=>request<RecurringSeries>(`/recurring/${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify(input)}),
+  recurringComments:(id:string)=>request<{items:RecurringSeriesComment[]}>(`/recurring/${encodeURIComponent(id)}/comments`),
+  addRecurringComment:(id:string,content:string)=>request<RecurringSeriesComment>(`/recurring/${encodeURIComponent(id)}/comments`,{method:'POST',body:JSON.stringify({content})}),
   updateRecurringStatus:(id:string,status:string)=>request<RecurringSeries>(`/recurring/${encodeURIComponent(id)}/status`,{method:'PATCH',body:JSON.stringify({status})}),
   recurringOccurrences:(id:string)=>request<{items:RecurringOccurrence[]}>(`/recurring/${encodeURIComponent(id)}/occurrences`),
   decideContinuation:(id:string,decision:string)=>request<void>(`/recurring/occurrences/${encodeURIComponent(id)}/continuation`,{method:'PATCH',body:JSON.stringify({decision})}),
