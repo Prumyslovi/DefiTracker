@@ -76,9 +76,6 @@ FROM defitracker_seeded_tasks t
 JOIN task_cycles c ON c.task_id=t.id AND c.is_current=TRUE
 CROSS JOIN (SELECT id FROM users WHERE is_active=TRUE ORDER BY created_at,id LIMIT 1) u;
 
-WITH actor AS (
- SELECT id FROM users WHERE is_active=TRUE ORDER BY created_at,id LIMIT 1
-)
 -- Upgrade names from the earlier sample seed instead of leaving duplicate series.
 UPDATE regular_series
 SET title='DEMO · Счёт за интернет', description='Ежемесячная проверка и оплата счёта за интернет.',
@@ -89,7 +86,9 @@ SET title='DEMO · Счёт за обслуживание', description='Про�
     interval_value=3,interval_unit='month',next_due_date=CURRENT_DATE+18,reminder_days_before=7
 WHERE title='DEMO · Продление доступа к сервисам';
 
-, sample(title,description,interval_value,interval_unit,due_offset,lead_days) AS (
+WITH actor AS (
+ SELECT id FROM users WHERE is_active=TRUE ORDER BY created_at,id LIMIT 1
+), sample(title,description,interval_value,interval_unit,due_offset,lead_days) AS (
  VALUES
  ('DEMO · Счёт за интернет','Ежемесячная проверка и оплата счёта за интернет.',1,'month',10,5),
  ('DEMO · Счёт за обслуживание','Проверить и оплатить счёт за обслуживание оборудования.',3,'month',18,7)
