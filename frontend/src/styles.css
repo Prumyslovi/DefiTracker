@@ -699,3 +699,75 @@ input[type=date]:hover::-webkit-calendar-picker-indicator{opacity:1}
 @keyframes overlay-enter{from{opacity:0}to{opacity:1}}
 @keyframes dialog-enter{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(prefers-reduced-motion:reduce){.modal-backdrop,.task-dialog,.create-dialog,.filter-modal,.app-date-popover{animation:none!important;transition:none!important}}
+
+
+/* Consistent password controls across login, profile and administration. */
+.password-field{display:flex;flex-direction:column;gap:7px;min-width:0;align-self:start}
+.password-field>span{font-size:12px;font-weight:600;color:var(--text)}
+.password-input-wrap{position:relative;display:flex;align-items:center;width:100%;min-width:0}
+.password-input-wrap>input{width:100%;height:40px;min-height:40px;padding:0 42px 0 12px}
+.password-input-wrap .password-visibility{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:var(--text-muted)}
+.password-input-wrap .password-visibility:hover{background:var(--surface-3);color:var(--accent)}
+.password-field>small{font-size:10px;line-height:1.4;color:var(--text-muted)}
+.password-pair{align-items:start}
+.password-pair>.password-field{width:100%;min-width:0}
+.registration-form .password-pair{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.profile-form .password-pair{align-items:start}
+.dialog-title-edit{width:min(620px,65vw);height:38px;padding:5px 9px;border:1px solid var(--accent);border-radius:7px;background:var(--surface-2);color:var(--text);font-size:18px;font-weight:700}
+.task-edit-title-label{display:none!important}
+.task-edit-actions{justify-content:flex-end;margin-top:12px;padding:12px 0 0;border-top:1px solid var(--border)}
+.task-properties label>span,.task-properties label>.app-date-picker{min-height:38px;display:flex;align-items:center}
+.task-properties label>.app-date-picker{display:block}
+.task-properties select option{background:var(--surface);font-weight:600}
+.task-properties select option[value="undefined"]{color:#8290A3}
+.task-properties select option[value="low"]{color:#8290A3}
+.task-properties select option[value="normal"]{color:#4C9BE8}
+.task-properties select option[value="high"]{color:#E4A84F}
+.task-properties select option[value="critical"]{color:#E46D78}
+.registration-form .password-pair .password-input-wrap input{height:40px}
+@media(max-width:640px){.registration-form .password-pair{grid-template-columns:1fr}.dialog-title-edit{width:min(72vw,420px)}}
+
+/* Kanban: six compact status columns fit the available desktop workspace. */
+.kanban-board{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:8px!important;width:100%;min-width:0;overflow:visible!important}
+.kanban-column{width:100%;min-width:0!important;max-width:100%;padding:8px!important;overflow:hidden}
+.kanban-column>header{min-width:0;display:flex;align-items:center;gap:5px}
+.kanban-column>header h2{flex:1;min-width:0;font-size:clamp(9px,.72vw,11px)!important;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kanban-count{flex:none;min-width:19px;height:19px;padding:0 4px;display:grid;place-items:center;font-size:9px}
+.kanban-cards,.task-card-shell,.task-card{min-width:0;width:100%;max-width:100%}
+.task-card{padding:8px!important}
+.task-card-top{min-width:0;gap:3px}
+.task-card-top .task-id{font-size:8px;overflow:hidden;text-overflow:ellipsis}
+.task-card-top .priority{font-size:8px;gap:3px;white-space:nowrap}
+.task-card>strong{font-size:10px!important;overflow-wrap:anywhere}
+.task-card>p{font-size:9px!important;overflow-wrap:anywhere}
+.task-card-meta{display:flex;flex-wrap:wrap;gap:4px;font-size:8px!important}
+.task-card-meta>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1050px){.kanban-board{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+@media(max-width:650px){.kanban-board{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:440px){.kanban-board{grid-template-columns:1fr!important}}
+
+/* Motion system: page changes, newly mounted records, state changes and chart redraws. */
+:root{--motion-fast:140ms;--motion-normal:220ms;--motion-slow:320ms;--ease-ui:cubic-bezier(.2,.72,.25,1)}
+.page-content>.page-stack{animation:page-enter 240ms var(--ease-ui) both}
+@keyframes page-enter{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+.task-card-shell,.recurring-card,.analytics-kpi,.analytics-distribution,.analytics-load,.stat-strip>div{animation:record-enter 260ms var(--ease-ui) both}
+.task-card-shell:nth-child(2),.analytics-kpi:nth-child(2){animation-delay:25ms}
+.task-card-shell:nth-child(3),.analytics-kpi:nth-child(3){animation-delay:45ms}
+.task-card-shell:nth-child(4),.analytics-kpi:nth-child(4){animation-delay:65ms}
+.task-card-shell:nth-child(5),.analytics-kpi:nth-child(5){animation-delay:85ms}
+.task-card-shell:nth-child(6),.analytics-kpi:nth-child(6){animation-delay:105ms}
+@keyframes record-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.task-card,.recurring-card,.panel,.button,.nav-link,.view-switch button,.quick-filter{transition:background-color 180ms var(--ease-ui),border-color 180ms var(--ease-ui),color 180ms var(--ease-ui),box-shadow 180ms var(--ease-ui),transform 180ms var(--ease-ui)}
+.task-card:hover,.recurring-card:hover{transform:translateY(-1px)}
+.line-chart polyline{stroke-dasharray:1600;stroke-dashoffset:0;animation:chart-line-in 800ms ease-out both}
+@keyframes chart-line-in{from{stroke-dashoffset:1600;opacity:.35}to{stroke-dashoffset:0;opacity:1}}
+.chart-point-created,.chart-point-completed{transform-box:fill-box;transform-origin:center;animation:chart-point-in 260ms ease-out both}
+@keyframes chart-point-in{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:scale(1)}}
+.donut-chart{animation:donut-in 450ms var(--ease-ui) both;transition:background 350ms ease}
+@keyframes donut-in{from{opacity:.5;transform:scale(.88) rotate(-12deg)}to{opacity:1;transform:scale(1) rotate(0)}}
+.report-column i,.load-track i{transition:height 350ms var(--ease-ui),width 350ms var(--ease-ui)}
+.action-toast{animation:toast-enter 220ms var(--ease-ui),toast-exit 180ms ease-in 4.2s forwards}
+@keyframes toast-enter{from{opacity:0;transform:translate(10px,8px)}to{opacity:1;transform:translate(0,0)}}
+@keyframes toast-exit{to{opacity:0;transform:translate(8px,0)}}
+button:active:not(:disabled){transform:scale(.985)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
