@@ -2,12 +2,14 @@ import { Check, Command, Leaf, Moon, Palette, Sun, Waves, Type } from 'lucide-re
 import { useEffect, useState } from 'react'
 import { PageHeading } from '../../shared/ui/PageHeading'
 
-type Theme = 'graphite'|'light'|'ocean'|'forest'
+type Theme = 'graphite'|'light'|'ocean'|'forest'|'kraft'|'creme'
 const themes: Array<{id:Theme;name:string;description:string;icon:typeof Moon}> = [
  {id:'graphite',name:'Графитовая',description:'Тёмная нейтральная палитра',icon:Moon},
  {id:'light',name:'Светлая',description:'Светлые поверхности и контрастный текст',icon:Sun},
  {id:'ocean',name:'Океан',description:'Тёмно-синяя палитра с голубым акцентом',icon:Waves},
  {id:'forest',name:'Лесная',description:'Тёмная зелёная палитра с мягким акцентом',icon:Leaf},
+ {id:'kraft',name:'Крафт',description:'Тёплая бумага, картон и чернильные акценты',icon:Leaf},
+ {id:'creme',name:'Крем-брюле',description:'Сливочные поверхности и карамельный акцент',icon:Sun},
 ]
 
 export function SettingsPage({theme,onThemeChange,shortcutsEnabled,onShortcutsChange}:{
@@ -19,7 +21,7 @@ export function SettingsPage({theme,onThemeChange,shortcutsEnabled,onShortcutsCh
  useEffect(()=>{document.documentElement.style.setProperty('--ui-font-scale',String(fontSize/14));localStorage.setItem('defitracker.font-size',String(fontSize))},[fontSize])
  useEffect(()=>{document.documentElement.style.setProperty('--heading-page-size',headingSizes.page+'px');document.documentElement.style.setProperty('--heading-section-size',headingSizes.section+'px');document.documentElement.style.setProperty('--heading-card-size',headingSizes.card+'px');localStorage.setItem('defitracker.heading-sizes',JSON.stringify(headingSizes))},[headingSizes])
  const updateHeadingSize=(key:'page'|'section'|'card',value:number)=>setHeadingSizes(current=>({...current,[key]:Math.max(key==='page'?20: key==='section'?16:14,Math.min(key==='page'?30:key==='section'?24:20,Number.isFinite(value)?value:(key==='page'?20:key==='section'?18:16)))}))
- return <div className="page-stack">
+ return <div className="page-stack settings-page">
   <PageHeading title="Настройки" subtitle="Внешний вид и поведение рабочего пространства"/>
   <section className="panel settings-panel">
    <div className="panel-heading"><div><h2><Palette size={16}/> Оформление</h2><p className="muted">Тема применяется сразу и сохраняется в этом браузере.</p></div></div>
