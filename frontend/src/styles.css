@@ -925,3 +925,11 @@ button,a,.panel,.kpi-card,.template-card,.nav-link,.profile-link,.task-list-tabl
 .task-calendar-item small{min-height:9px}
 @media(max-width:1050px){.task-dialog .task-properties{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.task-dialog .task-properties{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Enter transitions for content that is replaced after user actions */
+.report-kpi-grid,.report-visual-grid,.report-chart-layout,.table-scroll,.notification-item,.comment,.history-item,.task-card,.kanban-column,.theme-option{animation:record-enter 180ms ease both}
+.report-visual-grid>*:nth-child(2),.report-kpi-grid>*:nth-child(2){animation-delay:25ms}
+.report-visual-grid>*:nth-child(3),.report-kpi-grid>*:nth-child(3){animation-delay:45ms}
+.report-visual-grid>*:nth-child(4),.report-kpi-grid>*:nth-child(4){animation-delay:65ms}
+button:active{transform:translateY(1px)}
+@media(prefers-reduced-motion:reduce){.report-kpi-grid,.report-visual-grid,.report-chart-layout,.table-scroll,.notification-item,.comment,.history-item,.task-card,.kanban-column,.theme-option{animation:none!important}}
