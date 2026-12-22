@@ -22,7 +22,7 @@ function OccurrenceRow({occurrence,onOpen,onContinue,onSkip}:{occurrence:Recurri
    }else if(current.status==='successful'){await api.transition(current.id,'in_progress')}
    return api.task(current.id)
   },
-  onSuccess:updated=>{qc.setQueryData(['task',occurrence.task_id],updated);qc.invalidateQueries({queryKey:['tasks']});qc.invalidateQueries({queryKey:['recurring-occurrences',occurrence.series_id])},onError:()=>{qc.invalidateQueries({queryKey:['task',occurrence.task_id]})}
+  onSuccess:updated=>{qc.setQueryData(['task',occurrence.task_id],updated);qc.invalidateQueries({queryKey:['tasks']});qc.invalidateQueries({queryKey:['recurring-occurrences',occurrence.series_id]})},onError:()=>{qc.invalidateQueries({queryKey:['task',occurrence.task_id]})}
  })
  const canToggle=occurrence.continuation==='pending'&&Boolean(task.data)&&['planned','in_progress','reassessment','testing','successful'].includes(task.data?.status??'')
  return <div className="occurrence-row">
