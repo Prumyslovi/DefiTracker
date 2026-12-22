@@ -31,7 +31,7 @@ function Distribution({ title, values, labels, colors }: {
   return <section className="panel analytics-distribution">
     <div className="panel-heading"><h2>{title}</h2><span>{total} задач</span></div>
     {total === 0 ? <div className="chart-empty">Нет данных для распределения</div> : <div className="distribution-content">
-      <div className="donut-chart" style={{ background: `conic-gradient(${gradient})` }} role="img" aria-label={`${title}: ${total} задач`}>
+      <div key={entries.map(([key,value])=>key+value).join("-")} className="donut-chart" style={{ background: `conic-gradient(${gradient})` }} role="img" aria-label={`${title}: ${total} задач`}>
         <div className="donut-hole"><strong>{total}</strong><small>всего</small></div>
       </div>
       <div className="distribution-legend">{entries.map(([key, value]) => <div key={key}>
@@ -49,7 +49,7 @@ function TrendChart({ data }: { data: Dashboard['trend'] }) {
   const line = (key: 'created' | 'completed') => data.map((point, index) => `${x(index)},${y(point[key])}`).join(' ')
   const ticks = Array.from({ length: 5 }, (_, index) => Math.round(max * (4 - index) / 4))
   const labels = data.filter((_, index) => index === 0 || index === data.length - 1 || index % Math.max(1, Math.ceil(data.length / 6)) === 0)
-  return <section className="panel analytics-trend">
+  return <section key={data.map(point=>point.date+point.created+point.completed).join("|")} className="panel analytics-trend">
     <div className="panel-heading"><div><h2>Динамика работы</h2><p className="muted">Количество созданных и завершённых циклов по дням</p></div>
       <div className="chart-legend"><span><i className="legend-created"/>Создано</span><span><i className="legend-completed"/>Завершено</span></div>
     </div>
@@ -110,6 +110,18 @@ export function AnalyticsPage() {
         <MetricCard label="Просрочено" value={data.overdue_tasks} detail="Среди открытых задач" icon={AlertTriangle} tone="tone-red"/>
         <MetricCard label="Создано" value={data.created_in_period} detail="За выбранный период" icon={TrendingUp} tone="tone-violet"/>
       </div>
+      <section className="panel analytics-flow">
+        <div className="panel-heading"><div><h2>Поток задач за период</h2><p className="muted">Сравнение созданных и завершённых задач</p></div><span>{data.created_in_period-data.completed_in_period>0?'Рост объёма':data.created_in_period-data.completed_in_period<0?'Снижение объёма':'Баланс'}</span></div>
+        <div className="analytics-flow-row"><span>Создано</span><div className="analytics-flow-track"><i className="flow-created" style={{width:`${data.created_in_period/Math.max(1,data.created_in_period,data.completed_in_period)*100}%`}}/></div><b>{data.created_in_period}</b></div>
+        <div className="analytics-flow-row"><span>Завершено</span><div className="analytics-flow-track"><i className="flow-completed" style={{width:`${data.completed_in_period/Math.max(1,data.created_in_period,data.completed_in_period)*100}%`}}/></div><b>{data.completed_in_period}</b></div>
+        <div className="analytics-flow-summary"><div><small>Среднее завершений в день</small><b>{(data.completed_in_period/range).toLocaleString('ru-RU',{maximumFractionDigits:1})}</b></div><div><small>Изменение объёма</small><b>{data.created_in_period-data.completed_in_period>0?'+':''}{data.created_in_period-data.completed_in_period}</b></div></div>
+      </section>
+      <section className="panel analytics-risk">
+        <div className="panel-heading"><div><h2>Контроль сроков</h2><p className="muted">Доля просроченных среди открытых задач</p></div><span>{data.open_tasks} открытых</span></div>
+        <div className="analytics-risk-value"><strong>{data.open_tasks?Math.round(data.overdue_tasks/data.open_tasks*100):0}%</strong><span>{data.overdue_tasks} из {data.open_tasks} задач</span></div>
+        <div className="analytics-risk-track"><i style={{width:`${data.open_tasks?Math.min(100,data.overdue_tasks/data.open_tasks*100):0}%`}}/></div>
+        <small className="muted">{data.overdue_tasks===0?'Просроченных задач нет.':data.overdue_tasks===data.open_tasks?'Все открытые задачи просрочены.':'Показатель учитывает только открытые задачи.'}</small>
+      </section>
       <TrendChart data={data.trend}/>
       <div className="analytics-grid">
         <Distribution title="Задачи по статусам" values={data.by_status} labels={STATUS_LABELS} colors={STATUS_COLORS}/>
