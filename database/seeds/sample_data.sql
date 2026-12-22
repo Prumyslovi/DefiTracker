@@ -78,10 +78,21 @@ CROSS JOIN (SELECT id FROM users WHERE is_active=TRUE ORDER BY created_at,id LIM
 
 WITH actor AS (
  SELECT id FROM users WHERE is_active=TRUE ORDER BY created_at,id LIMIT 1
-), sample(title,description,interval_value,interval_unit,due_offset,lead_days) AS (
+)
+-- Upgrade names from the earlier sample seed instead of leaving duplicate series.
+UPDATE regular_series
+SET title='DEMO · Счёт за интернет', description='Ежемесячная проверка и оплата счёта за интернет.',
+    interval_value=1,interval_unit='month',next_due_date=CURRENT_DATE+10,reminder_days_before=5
+WHERE title='DEMO · Ежемесячная проверка счетов';
+UPDATE regular_series
+SET title='DEMO · Счёт за обслуживание', description='Проверить и оплатить счёт за обслуживание оборудования.',
+    interval_value=3,interval_unit='month',next_due_date=CURRENT_DATE+18,reminder_days_before=7
+WHERE title='DEMO · Продление доступа к сервисам';
+
+, sample(title,description,interval_value,interval_unit,due_offset,lead_days) AS (
  VALUES
- ('DEMO · Ежемесячная проверка счетов','Проверить поступившие счета и передать их ответственному сотруднику.',1,'month',10,7),
- ('DEMO · Продление доступа к сервисам','Проверить даты продления и заранее согласовать необходимые действия.',3,'month',25,3)
+ ('DEMO · Счёт за интернет','Ежемесячная проверка и оплата счёта за интернет.',1,'month',10,5),
+ ('DEMO · Счёт за обслуживание','Проверить и оплатить счёт за обслуживание оборудования.',3,'month',18,7)
 ), inserted AS (
  INSERT INTO regular_series(title,description,responsible_id,interval_value,interval_unit,next_due_date,created_by,reminder_days_before)
  SELECT s.title,s.description,a.id,s.interval_value,s.interval_unit,CURRENT_DATE+s.due_offset,a.id,s.lead_days
