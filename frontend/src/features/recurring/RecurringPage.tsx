@@ -3,11 +3,37 @@ import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarClock, MoreHorizontal, Plus, RotateCcw, X, AlertTriangle } from 'lucide-react'
 import { api } from '../../api'
-import type { User } from '../../types'
+import type { User, RecurringOccurrence, TaskStatus } from '../../types'
 import { PageHeading } from '../../shared/ui/PageHeading'
 import { DatePicker } from '../../shared/ui/DatePicker'
 
 function localToday(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
+
+function OccurrenceRow({occurrence,onOpen,onContinue,onSkip}:{occurrence:RecurringOccurrence;onOpen:(id:string)=>void;onContinue:()=>void;onSkip:()=>void}){
+ const qc=useQueryClient()
+ const task=useQuery({queryKey:['task',occurrence.task_id],queryFn:()=>api.task(occurrence.task_id)})
+ const complete=useMutation({
+  mutationFn:async(checked:boolean)=>{
+   const current=task.data
+   if(!current)throw new Error('Задача ещё загружается.')
+   if(checked){
+    const steps:TaskStatus[]=current.status==='planned'?['in_progress','testing','successful']:current.status==='reassessment'?['in_progress','testing','successful']:current.status==='in_progress'?['testing','successful']:current.status==='testing'?['successful']:[]
+    for(const next of steps)await api.transition(current.id,next)
+   }else if(current.status==='successful'){await api.transition(current.id,'in_progress')}
+   return api.task(current.id)
+  },
+  onSuccess:updated=>{qc.setQueryData(['task',occurrence.task_id],updated);qc.invalidateQueries({queryKey:['tasks']});qc.invalidateQueries({queryKey:['recurring-occurrences',occurrence.series_id]})}
+ })
+ const canToggle=occurrence.continuation==='pending'&&Boolean(task.data)&&['planned','in_progress','reassessment','testing','successful'].includes(task.data?.status??'')
+ return <div className="occurrence-row">
+  <div className="occurrence-period"><b>Период {occurrence.period_number}</b><small>{new Date(occurrence.period_start).toLocaleDateString('ru-RU')} — {new Date(occurrence.period_due).toLocaleDateString('ru-RU')}</small></div>
+  <label className="occurrence-complete"><input type="checkbox" checked={task.data?.status==='successful'} disabled={!canToggle||complete.isPending||task.isLoading} onChange={event=>complete.mutate(event.target.checked)}/><span>Выполнено</span></label>
+  <button type="button" className="text-button" onClick={()=>onOpen(occurrence.task_id)}>Открыть задачу</button>
+  <span className="muted">{occurrence.continuation==='pending'?'Ожидает решения':occurrence.continuation==='continued'?'Продолжен':'Пропущен'}</span>
+  {occurrence.continuation==='pending'&&<><button className="text-button" disabled={task.data?.status!=='successful'||decidePending} onClick={onContinue}>Продолжить</button><button className="text-button" onClick={onSkip}>Пропустить</button></>}
+  {complete.error&&<small className="form-error">{complete.error.message}</small>}
+ </div>
+}
 
 export function RecurringPage({user,onOpenTask}:{user:User;onOpenTask:(id:string)=>void}) {
  const qc=useQueryClient()
@@ -54,9 +80,9 @@ export function RecurringPage({user,onOpenTask}:{user:User;onOpenTask:(id:string
   {series.isLoading&&<div className="empty-state">Загружаем серии…</div>}
   {series.error&&<div className="empty-state error-state">Не удалось загрузить повторяющиеся задачи</div>}
   <section className="recurring-list">{filteredSeries.map(s=><article className="panel recurring-card" key={s.id}>
-   <button type="button" className="recurring-card-main recurring-card-open" onClick={()=>{void api.recurringOccurrences(s.id).then(result=>{const occurrence=result.items.find(o=>o.continuation==='pending')??result.items[0];if(occurrence)onOpenTask(occurrence.task_id);else setSelected(s.id)}).catch(()=>setSelected(s.id))}}><span className="template-icon"><CalendarClock size={18}/></span><div><h2>{s.title}</h2><p>{s.description||'Без описания'}</p><small className={s.next_due_date.slice(0,10)<localToday()?'recurring-overdue':''}>Следующее выполнение: {new Date(s.next_due_date).toLocaleDateString('ru-RU')} · Повторять каждые {s.interval_value} {unitLabels[s.interval_unit]}</small></div></button>
+   <button type="button" className="recurring-card-main recurring-card-open" onClick={()=>{void api.recurringOccurrences(s.id).then(result=>{const occurrence=result.items.find(o=>o.continuation==='pending')??result.items[0];if(occurrence)onOpenTask(occurrence.task_id);else setSelected(s.id)}).catch(()=>setSelected(s.id))}}><span className="template-icon"><CalendarClock size={18}/></span><div className="recurring-card-content"><h2>{s.title}</h2><p>{s.description||'Без описания'}</p><div className="recurring-card-details"><div className="recurring-due"><small>Следующее выполнение</small><b className={s.next_due_date.slice(0,10)<localToday()?'recurring-overdue':''}>{new Date(s.next_due_date).toLocaleDateString('ru-RU')}</b></div><div className="recurring-assignees"><small>Ответственные</small><span>{s.assignee_ids.map(id=>{const person=directory.data?.items.find(u=>u.id===id);return <i className="assignee-chip" key={id}>{person?person.first_name+' '+person.last_name:'Сотрудник'}</i>})}</span></div><div className="recurring-interval"><small>Периодичность</small><b>Каждые {s.interval_value} {unitLabels[s.interval_unit]}</b></div></div></div></button>
    <div className="recurring-actions"><span className={'role-pill status-'+s.status}>{s.status==='active'?'Активна':s.status==='paused'?'Приостановлена':'Остановлена'}</span><button className="button secondary" onClick={()=>setSelected(selected===s.id?null:s.id)}><RotateCcw size={15}/>Периоды</button><div className="series-menu-wrap"><button type="button" className="icon-btn" aria-label="Действия с серией" aria-haspopup="menu" aria-expanded={openMenuId===s.id} onClick={()=>setOpenMenuId(openMenuId===s.id?null:s.id)}><MoreHorizontal size={18}/></button>{openMenuId===s.id&&<div className="series-context-menu" role="menu"><button type="button" role="menuitem" onClick={()=>{setEditing(s.id);setTitle(s.title);setDescription(s.description);setIntervalValue(s.interval_value);setIntervalUnit(s.interval_unit);setNextDue(s.next_due_date.slice(0,10));setAssignees(s.assignee_ids);setReminderDays(s.reminder_days_before);setCreateOpen(true);setOpenMenuId(null)}}>Редактировать серию</button>{s.status==='active'?<button type="button" role="menuitem" onClick={()=>{changeStatus.mutate({id:s.id,status:'paused'});setOpenMenuId(null)}}>Приостановить</button>:s.status==='paused'?<button type="button" role="menuitem" onClick={()=>{changeStatus.mutate({id:s.id,status:'active'});setOpenMenuId(null)}}>Возобновить</button>:null}{s.status!=='stopped'&&<button type="button" role="menuitem" className="danger" onClick={()=>{changeStatus.mutate({id:s.id,status:'stopped'});setOpenMenuId(null)}}>Остановить серию</button>}</div>}</div></div>
-   {selected===s.id&&<div className="occurrence-list"><section className="series-comments"><h3>Комментарии к серии</h3>{comments.data?.items.map(c=><article className="comment-item" key={c.id}><p>{c.content}</p><small>{new Date(c.created_at).toLocaleString('ru-RU')}</small></article>)}<form onSubmit={e=>{e.preventDefault();if(commentText.trim())addComment.mutate()}}><textarea rows={2} maxLength={10000} placeholder="Комментарий к серии…" value={commentText} onChange={e=>setCommentText(e.target.value)}/><button className="button secondary" disabled={!commentText.trim()||addComment.isPending}>Добавить комментарий</button></form></section>{occurrences.data?.items.map(o=><div className="occurrence-row" key={o.id}><div><b>Период {o.period_number}</b><small>{new Date(o.period_start).toLocaleDateString('ru-RU')} — {new Date(o.period_due).toLocaleDateString('ru-RU')}</small></div><button type="button" className="text-button" onClick={()=>onOpenTask(o.task_id)}>Открыть задачу и комментарии</button><span className="muted">{o.continuation==='pending'?'Ожидает решения':o.continuation==='continued'?'Продолжен':'Пропущен'}</span>{o.continuation==='pending'&&<><button className="text-button" onClick={()=>decide.mutate({id:o.id,decision:'continued'})}>Продолжить</button><button className="text-button" onClick={()=>decide.mutate({id:o.id,decision:'skipped'})}>Пропустить</button></>}</div>)}</div>}
+   {selected===s.id&&<div className="occurrence-list"><section className="series-comments"><h3>Комментарии к серии</h3>{comments.data?.items.map(c=><article className="comment-item" key={c.id}><p>{c.content}</p><small>{new Date(c.created_at).toLocaleString('ru-RU')}</small></article>)}<form onSubmit={e=>{e.preventDefault();if(commentText.trim())addComment.mutate()}}><textarea rows={2} maxLength={10000} placeholder="Комментарий к серии…" value={commentText} onChange={e=>setCommentText(e.target.value)}/><button className="button secondary" disabled={!commentText.trim()||addComment.isPending}>Добавить комментарий</button></form></section>{occurrences.data?.items.map(o=><OccurrenceRow key={o.id} occurrence={o} onOpen={onOpenTask} onContinue={()=>decide.mutate({id:o.id,decision:'continued'})} onSkip={()=>decide.mutate({id:o.id,decision:'skipped'})}/> )}}</div>}
   </article>)}{!series.isLoading&&filteredSeries.length===0&&<div className="empty-state">Повторяющиеся задачи не найдены.</div>}</section>
  </div>
 }
