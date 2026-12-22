@@ -159,7 +159,7 @@ export function TasksPage(p: {
   }
   return (
     <div className="page-stack">
-      <PageHeading title="Задачи" subtitle="Общий рабочий список команды" action={<button type="button" className="button primary" onClick={p.onCreate}><Plus size={16} />Создать задачу</button>} />
+      <PageHeading title="Задачи" subtitle="Общий рабочий список команды" action={<button type="button" className="button primary" onClick={()=>p.onCreate('planned')}><Plus size={16} />Создать задачу</button>} />
       <div className="stat-strip">
         <div><small>Найдено задач</small><b>{visibleTasks.length}</b></div>
         <div><small>Активные</small><b>{activeCount}</b></div>
