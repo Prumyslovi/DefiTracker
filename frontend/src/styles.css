@@ -913,3 +913,15 @@ button,a,.panel,.kpi-card,.template-card,.nav-link,.profile-link,.task-list-tabl
 .task-calendar-item.segment-middle,.task-calendar-item.segment-end{padding-left:0}
 .task-calendar-item.segment-end{border-right:0}
 @media(prefers-reduced-motion:reduce){.task-view-enter,.report-results{animation:none!important}}
+
+/* Keep the task dialog geometry identical in read and edit modes */
+.task-dialog .dialog-main{min-width:0;min-height:0}
+.task-dialog .dialog-section{min-width:0}
+.task-dialog .dialog-section textarea[maxlength="50000"]{display:block;width:100%;min-height:132px;max-height:320px;resize:vertical;line-height:1.5}
+.task-dialog .task-properties{grid-template-columns:repeat(4,minmax(0,1fr));align-items:start}
+.task-dialog .task-properties label{min-width:0;min-height:64px}
+.task-dialog .task-properties label>select,.task-dialog .task-properties label>.app-date-picker,.task-dialog .task-properties label>span{width:100%;min-width:0}
+.task-calendar-items{gap:0;overflow:visible}
+.task-calendar-item small{min-height:9px}
+@media(max-width:1050px){.task-dialog .task-properties{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.task-dialog .task-properties{grid-template-columns:repeat(2,minmax(0,1fr))}}
