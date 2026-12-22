@@ -889,12 +889,12 @@ button:active:not(:disabled){transform:scale(.985)}
 .settings-page{width:100%;min-width:0}
 .settings-page .settings-panel{max-width:none;width:100%}
 .settings-page .theme-options{max-width:none}
-.theme-preview-kraft{background:#d9c19a;border:1px solid #b89a6b}.theme-preview-kraft:before{background:#9c744b}.theme-preview-kraft i:nth-child(1){background:#b88c5d}.theme-preview-kraft i:nth-child(2){background:#f0dfbd}.theme-preview-kraft i:nth-child(3){background:#52715a}
+
 .theme-preview-creme{background:#f3e7cc;border:1px solid #d6bd91}.theme-preview-creme:before{background:#c9ad7b}.theme-preview-creme i:nth-child(1){background:#e5d2ad}.theme-preview-creme i:nth-child(2){background:#fff7e8}.theme-preview-creme i:nth-child(3){background:#b87842}
-:root[data-theme=kraft]{--bg:#c9b18b;--surface:#d8c29e;--surface-2:#e5d3b4;--surface-3:#bfa27a;--border:#a88b62;--text:#35291d;--text-muted:#5b4935;--accent:#52715a;--accent-hover:#405e49;--danger:#a34e43;--warning:#a16a2e;--blue:#466f91;--shadow:0 20px 70px #46321d33;color-scheme:light}
+
 :root[data-theme=creme]{--bg:#f4ead7;--surface:#fff7e9;--surface-2:#f0e2c8;--surface-3:#e6d2ad;--border:#d7c19a;--text:#3d3024;--text-muted:#75614a;--accent:#b87842;--accent-hover:#995f32;--danger:#b84e49;--warning:#a16c2b;--blue:#477da0;--shadow:0 20px 70px #59442a1f;color-scheme:light}
-:root[data-theme=kraft] .button.primary,:root[data-theme=creme] .button.primary{color:#fff}
-:root[data-theme=kraft] .brand-mark,:root[data-theme=creme] .brand-mark{color:#fff}
+
+
 /* Consistent motion for navigation, controls, cards, and changing views */
 button,a,.panel,.kpi-card,.template-card,.nav-link,.profile-link,.task-list-table tr,.kanban-column{transition:background-color .18s ease,border-color .18s ease,color .18s ease,box-shadow .18s ease,transform .18s ease,opacity .18s ease}
 .page-content>.page-stack{animation:page-enter 240ms var(--ease-ui, ease) both}
@@ -1001,8 +1001,8 @@ input,textarea,select{font-size:14px}
 .kanban-count{min-width:24px;height:24px;font-size:14px!important}
 .task-calendar-item>span{font-size:14px!important}
 .settings-font-size input[type=number]{font-size:16px}
-:root[data-theme=light],:root[data-theme=kraft],:root[data-theme=creme]{--text-muted:#403a32}
-:root[data-theme=light] .muted,:root[data-theme=light] small,:root[data-theme=kraft] .muted,:root[data-theme=kraft] small,:root[data-theme=creme] .muted,:root[data-theme=creme] small{font-weight:550}
+:root[data-theme=light],
+:root[data-theme=light] .muted,:root[data-theme=light] small,
 @media(prefers-reduced-motion:reduce){.modal-backdrop,.task-dialog,.create-dialog,.filter-modal,.shortcut-help-dialog,.action-toast,.notification-toast,.task-view-enter,.report-results,.task-card-shell,.notification-item,.archive-row,.history-item,.comment,.kanban-column,.theme-option,.documentation-item p,.column-context-menu,.task-context-menu{animation:none!important}.documentation-item::details-content{transition:none!important}}
 
 /* Readability floor: interface text never falls below 14 CSS pixels. */
