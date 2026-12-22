@@ -13,8 +13,9 @@ const icons: Record<GlobalSearchResult['type'], typeof Search> = {
   person: UserRound, notification: Bell, history: Activity,
 }
 
-export function GlobalSearch({ query, onOpenTask, onOpenRecurring, onOpenPerson, onOpenNotifications }: {
+export function GlobalSearch({ query, onClose, onOpenTask, onOpenRecurring, onOpenPerson, onOpenNotifications }: {
   query: string
+  onClose: () => void
   onOpenTask: (id: string) => void
   onOpenRecurring: (query: string) => void
   onOpenPerson: (id: string) => void
@@ -45,6 +46,16 @@ export function GlobalSearch({ query, onOpenTask, onOpenRecurring, onOpenPerson,
     if (item.type === 'person') { onOpenPerson(item.id); return }
     if (item.type === 'notification') onOpenNotifications()
   }
+  useEffect(() => {
+    const handleKeys = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { event.preventDefault(); onClose(); return }
+      if (event.key === 'ArrowDown' && grouped.length) { event.preventDefault(); setSelectedIndex(index => Math.min(index + 1, grouped.length - 1)) }
+      if (event.key === 'ArrowUp' && grouped.length) { event.preventDefault(); setSelectedIndex(index => Math.max(index - 1, 0)) }
+      if (event.key === 'Enter' && grouped[selectedIndex]) { event.preventDefault(); openItem(grouped[selectedIndex]) }
+    }
+    document.addEventListener('keydown', handleKeys)
+    return () => document.removeEventListener('keydown', handleKeys)
+  }, [grouped, selectedIndex, onClose])
 
   return <div className="global-search-popover" role="region" aria-label="Результаты поиска">
     <div className="global-search-results">
