@@ -112,10 +112,10 @@ export function AnalyticsPage() {
       </div>
       <div className="analytics-insight-grid">
       <section className="panel analytics-flow">
-        <div className="panel-heading"><div><h2>Поток задач за период</h2><p className="muted">Сравнение созданных и завершённых задач</p></div><span>{data.created_in_period-data.completed_in_period>0?'Рост объёма':data.created_in_period-data.completed_in_period<0?'Снижение объёма':'Баланс'}</span></div>
+        <div className="panel-heading"><div><h2>Поток задач за период</h2><p className="muted">Сравнение созданных и завершённых задач</p></div><span>{data.created_in_period-data.completed_in_period>0?'Создано больше':data.created_in_period-data.completed_in_period<0?'Завершено больше':'Поровну'}</span></div>
         <div className="analytics-flow-row"><span>Создано</span><div className="analytics-flow-track"><i className="flow-created" style={{width:`${data.created_in_period/Math.max(1,data.created_in_period,data.completed_in_period)*100}%`}}/></div><b>{data.created_in_period}</b></div>
         <div className="analytics-flow-row"><span>Завершено</span><div className="analytics-flow-track"><i className="flow-completed" style={{width:`${data.completed_in_period/Math.max(1,data.created_in_period,data.completed_in_period)*100}%`}}/></div><b>{data.completed_in_period}</b></div>
-        <div className="analytics-flow-summary"><div><small>Среднее завершений в день</small><b>{(data.completed_in_period/range).toLocaleString('ru-RU',{maximumFractionDigits:1})}</b></div><div><small>Изменение объёма</small><b>{data.created_in_period-data.completed_in_period>0?'+':''}{data.created_in_period-data.completed_in_period}</b></div></div>
+        <div className="analytics-flow-summary"><div><small>Среднее завершений в день</small><b>{(data.completed_in_period/range).toLocaleString('ru-RU',{maximumFractionDigits:1})}</b></div><div><small>Разница создано/завершено</small><b>{data.created_in_period-data.completed_in_period>0?'+':''}{data.created_in_period-data.completed_in_period}</b></div></div>
       </section>
       <section className="panel analytics-risk">
         <div className="panel-heading"><div><h2>Контроль сроков</h2><p className="muted">Доля просроченных среди открытых задач</p></div><span>{data.open_tasks} открытых</span></div>
