@@ -13,7 +13,7 @@ END $;
 INSERT INTO users(email,password_hash,first_name,last_name,role,is_active)
 VALUES
  ('demo.anna@defitracker.local','$argon2id$v=19$m=65536,t=3,p=2$RGVmaVRyYWNrZXJEZW1vMQ$2ZjpbCWIlJUYDlCeNLsPXQGYmoBl/4yXYORBQbRkugE','Анна','Соколова','user',TRUE),
- ('demo.maxim@defitracker.local','$argon2id$v=19$m=65536,t=3,p=2$RGVmaVRyYWNrZXJEZW1vMQ$2ZjpbCWIlJUYDlCeNLsPXQGYmoBl/4yXYORBQbRkugE','Максим','Орлов','user',TRUE)
+ ('demo.maxim@defitracker.local','$argon2id$v=19$m=65536,t=3,p=2$RGVmaVRyYWNrZXJEZW1vMg$KIEE5uT/mL5909C1LJG/Z5X3zJlmqLPUn9hg3fsBnFc','Максим','Орлов','user',TRUE)
 ON CONFLICT(email) DO NOTHING;
 
 CREATE TEMP TABLE defitracker_seeded_tasks (
