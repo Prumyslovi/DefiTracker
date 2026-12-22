@@ -524,3 +524,553 @@ input[type=date]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.85;f
 :root[data-theme=light] .role-pill,
 :root[data-theme=light] .text-danger,
 :root[data-theme=light] .form-error{color:#000000!important}
+
+
+/* UX overhaul v2: consistent layout, compact board and dialog workspace. */
+:root{--motion-fast:140ms;--motion-normal:200ms;--ease-ui:cubic-bezier(.2,.7,.2,1)}
+button,.panel,.task-card,.nav-link,.icon-btn,.template-card,.recurring-card{transition:background-color var(--motion-normal) var(--ease-ui),border-color var(--motion-normal) var(--ease-ui),color var(--motion-normal) var(--ease-ui),box-shadow var(--motion-normal) var(--ease-ui),transform var(--motion-normal) var(--ease-ui)}
+.modal-backdrop{animation:overlay-in 160ms ease-out}
+.task-dialog,.create-dialog,.filter-modal,.shortcut-help-dialog{animation:dialog-in 190ms var(--ease-ui)}
+@keyframes overlay-in{from{opacity:0}to{opacity:1}}
+@keyframes dialog-in{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+.kanban-board{grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;overflow-x:hidden;align-items:stretch}
+.kanban-column{min-width:0;padding:9px;min-height:220px}
+.kanban-column>header{gap:6px;padding:0 1px 8px}
+.kanban-column h2{font-size:11px;line-height:1.2}
+.kanban-cards{gap:7px}
+.task-card{padding:9px;gap:7px;border-radius:7px}
+.task-card>strong{font-size:11px;line-height:1.35}
+.task-card>p{font-size:10px;-webkit-line-clamp:1}
+.task-card-meta{font-size:9px}
+.task-card-top .priority{font-size:9px}
+.task-card-shell{position:relative;min-width:0}
+.task-toolbar{justify-content:flex-start}
+.task-toolbar .task-sort{margin-left:auto}
+.topbar{position:relative}
+.topbar-actions{flex:1;justify-content:flex-end;gap:10px}
+.topbar-search{position:absolute;left:50%;transform:translateX(-50%);width:min(42vw,520px);max-width:520px}
+.topbar-user{display:none}
+.profile-shortcut{width:auto;padding:0 10px;display:flex;align-items:center;gap:8px;border-color:var(--border);white-space:nowrap}
+.profile-shortcut::after{content:attr(data-user-name);font-size:12px;color:var(--text);font-weight:600}
+.sidebar.collapsed .sidebar-brand{padding-left:7px;padding-right:7px;justify-content:center}
+.sidebar.collapsed .sidebar-brand-title,.sidebar.collapsed .profile-meta,.sidebar.collapsed .profile-link>svg,.sidebar.collapsed .nav-link span{display:none}
+.sidebar.collapsed .side-nav .nav-link{position:relative;justify-content:center;padding:0}
+.sidebar.collapsed .nav-counter{position:absolute;right:2px;top:2px;margin:0;padding:1px 4px;min-width:15px;text-align:center;font-size:9px}
+.sidebar.collapsed .profile-link{justify-content:center;padding:7px}
+.sidebar.collapsed .sidebar-collapse-toggle{right:-12px;top:76px;z-index:2}
+.dialog-layout{grid-template-columns:minmax(150px,190px) minmax(0,1fr) minmax(270px,31%);overflow:hidden;min-height:0;max-height:calc(92vh - 72px)}
+.dialog-main{display:contents}
+.dialog-history{grid-column:1;grid-row:1 / span 30;max-height:none;min-height:0;overflow:auto;padding:16px 13px;background:var(--surface-2);border-right:1px solid var(--border)}
+.dialog-history .section-heading{margin-bottom:12px}
+.dialog-history .section-heading h3{font-size:11px}
+.history-item{gap:7px;padding:0 0 11px;align-items:flex-start}
+.history-item>i{width:6px;height:6px;margin-top:4px}
+.history-item b{font-size:10px;text-transform:none;line-height:1.35}
+.history-item time{font-size:9px;margin-top:3px}
+.dialog-main>.dialog-section:not(.comments-section),.dialog-main>.task-properties,.dialog-main>.task-extra-meta,.dialog-main>.reason-panel,.dialog-main>.edit-task-form{grid-column:2;padding-left:20px;padding-right:20px}
+.dialog-main>.task-properties{padding-top:2px}
+.dialog-main>.task-extra-meta{grid-column:2}
+.dialog-comments{grid-column:3;grid-row:1 / span 30;min-width:0;min-height:0;display:flex;flex-direction:column;border-left:1px solid var(--border);background:var(--surface-2)}
+.dialog-comments .comments-section{display:flex;flex:1;min-height:0;flex-direction:column;overflow:auto;padding:18px 16px;border:0}
+.dialog-comments .comment-composer{grid-template-columns:1fr;gap:8px;margin:12px 0}
+.dialog-comments .comment-composer button{justify-self:end}
+.dialog-comments .comment{align-items:flex-start}
+.dialog-dialog-footer,.task-dialog-footer{display:none!important}
+.dialog-header{align-items:center;flex:none}
+.dialog-header-actions{display:flex;align-items:center;gap:8px}
+.dialog-history .history-item p,.dialog-history .history-item small{display:none}
+.task-dialog{width:min(1420px,98vw);max-height:92vh}
+.task-dialog .dialog-section{padding-top:16px;padding-bottom:16px}
+.task-properties{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.task-extra-meta{grid-template-columns:repeat(3,minmax(0,1fr))}
+.action-toast{position:fixed;z-index:120;right:24px;bottom:24px;display:flex;align-items:center;gap:10px;max-width:min(440px,calc(100vw - 32px));padding:13px 15px;border:1px solid var(--border);border-radius:10px;background:var(--surface);box-shadow:var(--shadow);font-size:12px;animation:toast-in 180ms var(--ease-ui)}
+.action-toast-error{border-color:color-mix(in srgb,var(--danger) 50%,var(--border))}
+.action-toast>svg{color:var(--danger);flex:none}
+.action-toast>span{line-height:1.4}
+.action-toast>button{margin-left:auto;display:grid;place-items:center;border:0;background:transparent;color:var(--text-muted)}
+@keyframes toast-in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+input[type=date]{min-height:40px;border-radius:8px;background:var(--surface-2);color-scheme:dark}
+:root[data-theme=light] input[type=date]{color-scheme:light}
+.settings-font-size{border-bottom:1px solid var(--border)}
+@media(max-width:1250px){.kanban-board{grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible}.task-dialog{width:min(1200px,98vw)}}
+@media(max-width:1050px){.dialog-layout{grid-template-columns:160px minmax(0,1fr) minmax(250px,34%)}.dialog-history{grid-column:1;grid-row:1 / span 30}.dialog-comments{grid-column:3;grid-row:1 / span 30}.dialog-main>.dialog-section:not(.comments-section),.dialog-main>.task-properties,.dialog-main>.task-extra-meta,.dialog-main>.reason-panel,.dialog-main>.edit-task-form{grid-column:2}}
+@media(max-width:900px){.kanban-board{grid-template-columns:repeat(2,minmax(0,1fr))}.topbar-search{position:static;transform:none;width:min(48vw,420px);margin-left:auto}.topbar-actions{flex:1}.profile-shortcut::after{content:none}}
+@media(max-width:700px){.kanban-board{grid-template-columns:1fr}.dialog-layout{display:flex;flex-direction:column;overflow:auto}.dialog-history{order:2;max-height:220px;border-top:1px solid var(--border);border-right:0}.dialog-comments{order:3;min-height:280px;border-left:0;border-top:1px solid var(--border)}.dialog-main>.comments-section{order:3}.dialog-main>.task-properties,.dialog-main>.task-extra-meta,.dialog-main>.dialog-section:not(.comments-section),.dialog-main>.edit-task-form{padding-left:16px;padding-right:16px}.topbar-search{width:min(56vw,360px)}.topbar-actions{gap:4px}.task-dialog{width:100%;max-height:96dvh;border-radius:14px 14px 0 0}}
+@media(prefers-reduced-motion:reduce){.modal-backdrop,.task-dialog,.create-dialog,.filter-modal,.shortcut-help-dialog,.action-toast{animation:none!important}}
+
+
+/* Reports: chart-first visualizations and a discreet builder entry point. */
+.report-builder-launch{min-height:132px}
+.report-chart-type{display:flex;align-items:center;gap:8px;color:var(--text-muted);font-size:11px}
+.report-chart-type select{width:auto;min-width:145px}
+.report-chart-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,.8fr);gap:18px;align-items:center;min-height:180px}
+.report-columns{height:180px;display:flex;align-items:flex-end;justify-content:space-around;gap:10px;padding:12px 8px 0;border-bottom:1px solid var(--border)}
+.report-column{height:100%;min-width:0;flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px}
+.report-column b{font-size:11px}
+.report-column i{width:min(42px,75%);min-height:3px;border-radius:5px 5px 0 0;transition:height .25s ease}
+.report-column small{font-size:9px;color:var(--text-muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.report-donut{width:156px;height:156px;border-radius:50%;display:grid;place-items:center;position:relative;margin:auto}
+.report-donut:after{content:"";position:absolute;inset:27px;border-radius:50%;background:var(--surface)}
+.report-donut span{position:relative;z-index:1;font-size:23px;font-weight:750}
+.report-chart-legend{display:grid;gap:8px}
+.report-chart-legend>div{display:grid;grid-template-columns:9px minmax(0,1fr) auto;align-items:center;gap:7px;font-size:10px;color:var(--text-muted)}
+.report-chart-legend i{width:8px;height:8px;border-radius:2px}
+.report-chart-legend b{color:var(--text);font-size:11px}
+@media(max-width:700px){.report-chart-layout{grid-template-columns:1fr}.report-donut{width:138px;height:138px}.report-columns{height:150px}}
+
+/* Native date inputs: align the picker affordance with the application palette. */
+input[type=date]::-webkit-calendar-picker-indicator{opacity:.78;cursor:pointer;filter:invert(.72);padding:3px;border-radius:4px}
+:root[data-theme=light] input[type=date]::-webkit-calendar-picker-indicator{filter:none;opacity:.72}
+input[type=date]:hover::-webkit-calendar-picker-indicator{opacity:1}
+
+
+/* UX refinement: compact six-stage board, consistent dialog, numeric typography controls. */
+.kanban-board{grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;overflow-x:hidden;padding-bottom:0}
+.kanban-column{min-width:0;padding:9px;min-height:240px}
+.kanban-column>header{gap:6px}
+.kanban-column h2{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.task-card{padding:9px;gap:7px}
+.task-card>p{-webkit-line-clamp:2}
+.task-dialog{width:min(1320px,97vw);max-height:96vh;min-height:min(820px,94vh)}
+.task-dialog .dialog-layout{max-height:calc(96vh - 72px)}
+.task-dialog .dialog-history{max-height:none}
+.settings-font-size{grid-template-columns:minmax(0,1fr) 92px}
+.settings-font-size input[type=number]{grid-column:2;width:92px;height:38px;padding:0 10px;text-align:center;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);color:var(--text);font-variant-numeric:tabular-nums}
+.settings-number-size strong{display:none}
+.report-result-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;min-width:0}
+.report-result-toolbar>div:first-child{min-width:0}
+.report-view-switch{margin-left:auto;justify-content:flex-end;flex-wrap:nowrap;white-space:nowrap}
+.report-chart-type-row{display:flex;justify-content:flex-end;margin:12px 0 18px}
+.report-chart-type{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--text-muted)}
+.report-chart-type select{min-width:210px}
+.profile-shortcut{background:var(--surface-2);color:var(--accent);border-color:var(--border)}
+.profile-shortcut:hover{background:color-mix(in srgb,var(--accent) 12%,var(--surface-2));color:var(--accent)}
+.task-calendar{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;min-width:0}
+.task-calendar-header{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.task-calendar-header h2{font-size:17px;text-transform:capitalize;margin:0 8px;min-width:190px}
+.task-calendar-header .button{margin-left:auto}
+.task-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--border);border-left:1px solid var(--border)}
+.task-calendar-weekday{padding:9px;text-align:center;color:var(--text-muted);font-size:11px;font-weight:650;border-right:1px solid var(--border);border-bottom:1px solid var(--border)}
+.task-calendar-day{min-height:112px;padding:7px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);min-width:0}
+.task-calendar-day.outside{background:var(--surface-2);color:var(--text-muted)}
+.task-calendar-day.today{background:color-mix(in srgb,var(--accent) 7%,var(--surface))}
+.task-calendar-date{font-size:12px;font-weight:650}
+.task-calendar-day.today .task-calendar-date{color:var(--accent)}
+.task-calendar-items{display:grid;gap:4px;margin-top:6px}
+.task-calendar-item{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;border:0;border-left:3px solid var(--accent);border-radius:4px;padding:4px 6px;background:var(--surface-3);color:var(--text);font-size:10px}
+.task-calendar-item:hover{background:color-mix(in srgb,var(--accent) 16%,var(--surface-3))}
+.task-calendar-hint{margin:12px 0 0;color:var(--text-muted);font-size:11px}
+@media(max-width:1250px){.kanban-board{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.kanban-board{grid-template-columns:repeat(2,minmax(0,1fr))}.report-result-toolbar{align-items:flex-start;flex-direction:column}.report-view-switch{margin-left:0;justify-content:flex-start}.task-calendar{overflow-x:auto}.task-calendar-grid{min-width:700px}.task-calendar-header h2{min-width:0;font-size:15px}}
+@media(max-width:520px){.kanban-board{grid-template-columns:1fr}.task-calendar-header{gap:4px}.task-calendar-header .button{padding:7px}}
+
+
+/* Shared application date picker */
+.app-date-picker{position:relative;min-width:0}
+.app-date-trigger{width:100%;min-height:38px;display:flex;align-items:center;gap:9px;padding:8px 11px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);color:var(--text);text-align:left;transition:border-color .16s,background .16s}
+.app-date-trigger:hover,.app-date-trigger[aria-expanded=true]{border-color:var(--accent);background:var(--surface-3)}
+.app-date-trigger svg{flex:none;color:var(--accent)}
+.app-date-trigger span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.app-date-trigger .placeholder{color:var(--text-muted)}
+.app-date-popover{position:absolute;z-index:110;top:calc(100% + 7px);left:0;width:292px;padding:12px;background:var(--surface);border:1px solid var(--border);border-radius:11px;box-shadow:var(--shadow);animation:date-pop-in .14s ease-out}
+.app-date-popover>header{display:grid;grid-template-columns:34px 1fr 34px;align-items:center;gap:6px;margin-bottom:10px}
+.app-date-popover>header strong{text-align:center;text-transform:capitalize;font-size:13px}
+.app-date-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.app-date-weekday{display:grid;place-items:center;height:28px;color:var(--text-muted);font-size:10px;font-weight:650}
+.app-date-day{height:32px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--text);font-size:11px}
+.app-date-day:hover:not(:disabled){background:var(--surface-3);border-color:var(--border)}
+.app-date-day.outside{color:var(--text-muted);opacity:.55}
+.app-date-day.today{border-color:var(--accent);color:var(--accent);font-weight:700}
+.app-date-day.selected{background:var(--accent);color:#08231f;font-weight:750}
+.app-date-day:disabled{opacity:.22;cursor:not-allowed}
+.app-date-popover>footer{display:flex;justify-content:space-between;border-top:1px solid var(--border);margin-top:10px;padding-top:8px}
+.app-date-popover .text-button{font-size:11px}
+@keyframes date-pop-in{from{opacity:0;transform:translateY(-4px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:520px){.app-date-popover{width:min(292px,calc(100vw - 48px))}}
+
+
+.profile-link{background:var(--surface-2);border:1px solid var(--border);color:var(--text);transition:background .16s,border-color .16s}
+.profile-link .avatar{background:color-mix(in srgb,var(--accent) 15%,var(--surface-3));color:var(--accent)}
+.profile-link:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--border))}
+.task-dialog{min-height:min(96vh,900px);max-height:98vh}
+.task-dialog .dialog-layout{max-height:calc(98vh - 72px)}
+.modal-backdrop{animation:overlay-enter .16s ease-out}
+.task-dialog,.create-dialog,.filter-modal{animation:dialog-enter .18s cubic-bezier(.2,.8,.2,1)}
+@keyframes overlay-enter{from{opacity:0}to{opacity:1}}
+@keyframes dialog-enter{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(prefers-reduced-motion:reduce){.modal-backdrop,.task-dialog,.create-dialog,.filter-modal,.app-date-popover{animation:none!important;transition:none!important}}
+
+
+/* Consistent password controls across login, profile and administration. */
+.password-field{display:flex;flex-direction:column;gap:7px;min-width:0;align-self:start}
+.password-field>span{font-size:12px;font-weight:600;color:var(--text)}
+.password-input-wrap{position:relative;display:flex;align-items:center;width:100%;min-width:0}
+.password-input-wrap>input{width:100%;height:40px;min-height:40px;padding:0 42px 0 12px}
+.password-input-wrap .password-visibility{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:var(--text-muted)}
+.password-input-wrap .password-visibility:hover{background:var(--surface-3);color:var(--accent)}
+.password-field>small{font-size:10px;line-height:1.4;color:var(--text-muted)}
+.password-pair{align-items:start}
+.password-pair>.password-field{width:100%;min-width:0}
+.registration-form .password-pair{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.profile-form .password-pair{align-items:start}
+.dialog-title-edit{width:min(620px,65vw);height:38px;padding:5px 9px;border:1px solid var(--accent);border-radius:7px;background:var(--surface-2);color:var(--text);font-size:18px;font-weight:700}
+.task-edit-title-label{display:none!important}
+.task-edit-actions{justify-content:flex-end;margin-top:12px;padding:12px 0 0;border-top:1px solid var(--border)}
+.task-properties label>span,.task-properties label>.app-date-picker{min-height:38px;display:flex;align-items:center}
+.task-properties label>.app-date-picker{display:block}
+.task-properties select option{background:var(--surface);font-weight:600}
+.task-properties select option[value="undefined"]{color:#8290A3}
+.task-properties select option[value="low"]{color:#8290A3}
+.task-properties select option[value="normal"]{color:#4C9BE8}
+.task-properties select option[value="high"]{color:#E4A84F}
+.task-properties select option[value="critical"]{color:#E46D78}
+.registration-form .password-pair .password-input-wrap input{height:40px}
+@media(max-width:640px){.registration-form .password-pair{grid-template-columns:1fr}.dialog-title-edit{width:min(72vw,420px)}}
+
+/* Kanban: six compact status columns fit the available desktop workspace. */
+.kanban-board{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:8px!important;width:100%;min-width:0;overflow:visible!important}
+.kanban-column{width:100%;min-width:0!important;max-width:100%;padding:8px!important;overflow:hidden}
+.kanban-column>header{min-width:0;display:flex;align-items:center;gap:5px}
+.kanban-column>header h2{flex:1;min-width:0;font-size:clamp(9px,.72vw,11px)!important;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kanban-count{flex:none;min-width:19px;height:19px;padding:0 4px;display:grid;place-items:center;font-size:9px}
+.kanban-cards,.task-card-shell,.task-card{min-width:0;width:100%;max-width:100%}
+.task-card{padding:8px!important}
+.task-card-top{min-width:0;gap:3px}
+.task-card-top .task-id{font-size:8px;overflow:hidden;text-overflow:ellipsis}
+.task-card-top .priority{font-size:8px;gap:3px;white-space:nowrap}
+.task-card>strong{font-size:10px!important;overflow-wrap:anywhere}
+.task-card>p{font-size:9px!important;overflow-wrap:anywhere}
+.task-card-meta{display:flex;flex-wrap:wrap;gap:4px;font-size:8px!important}
+.task-card-meta>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:1050px){.kanban-board{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+@media(max-width:650px){.kanban-board{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:440px){.kanban-board{grid-template-columns:1fr!important}}
+
+/* Motion system: page changes, newly mounted records, state changes and chart redraws. */
+:root{--motion-fast:140ms;--motion-normal:220ms;--motion-slow:320ms;--ease-ui:cubic-bezier(.2,.72,.25,1)}
+.page-content>.page-stack{animation:page-enter 240ms var(--ease-ui) both}
+@keyframes page-enter{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+.task-card-shell,.recurring-card,.analytics-kpi,.analytics-distribution,.analytics-load,.stat-strip>div{animation:record-enter 260ms var(--ease-ui) both}
+.task-card-shell:nth-child(2),.analytics-kpi:nth-child(2){animation-delay:25ms}
+.task-card-shell:nth-child(3),.analytics-kpi:nth-child(3){animation-delay:45ms}
+.task-card-shell:nth-child(4),.analytics-kpi:nth-child(4){animation-delay:65ms}
+.task-card-shell:nth-child(5),.analytics-kpi:nth-child(5){animation-delay:85ms}
+.task-card-shell:nth-child(6),.analytics-kpi:nth-child(6){animation-delay:105ms}
+@keyframes record-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.task-card,.recurring-card,.panel,.button,.nav-link,.view-switch button,.quick-filter{transition:background-color 180ms var(--ease-ui),border-color 180ms var(--ease-ui),color 180ms var(--ease-ui),box-shadow 180ms var(--ease-ui),transform 180ms var(--ease-ui)}
+.task-card:hover,.recurring-card:hover{transform:translateY(-1px)}
+.line-chart polyline{stroke-dasharray:1600;stroke-dashoffset:0;animation:chart-line-in 800ms ease-out both}
+@keyframes chart-line-in{from{stroke-dashoffset:1600;opacity:.35}to{stroke-dashoffset:0;opacity:1}}
+.chart-point-created,.chart-point-completed{transform-box:fill-box;transform-origin:center;animation:chart-point-in 260ms ease-out both}
+@keyframes chart-point-in{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:scale(1)}}
+.donut-chart{animation:donut-in 450ms var(--ease-ui) both;transition:background 350ms ease}
+@keyframes donut-in{from{opacity:.5;transform:scale(.88) rotate(-12deg)}to{opacity:1;transform:scale(1) rotate(0)}}
+.report-column i,.load-track i{transition:height 350ms var(--ease-ui),width 350ms var(--ease-ui)}
+.action-toast{animation:toast-enter 220ms var(--ease-ui),toast-exit 180ms ease-in 4.2s forwards}
+@keyframes toast-enter{from{opacity:0;transform:translate(10px,8px)}to{opacity:1;transform:translate(0,0)}}
+@keyframes toast-exit{to{opacity:0;transform:translate(8px,0)}}
+button:active:not(:disabled){transform:scale(.985)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+
+/* Recurring reminders: readable task content, assignees first, cadence below. */
+.recurring-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;padding:16px 18px}
+.recurring-card-main{display:flex;align-items:flex-start;gap:13px;min-width:0;width:100%;text-align:left}
+.recurring-card-content{display:grid;gap:7px;min-width:0;width:100%}
+.recurring-card-content>h2{margin:0;font-size:15px;line-height:1.35}
+.recurring-card-content>p{margin:0;color:var(--text-muted);font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+.recurring-card-details{display:grid;grid-template-columns:minmax(140px,.7fr) minmax(180px,1fr) minmax(130px,.7fr);gap:14px;align-items:start;margin-top:3px}
+.recurring-card-details>div{display:grid;gap:5px;min-width:0}
+.recurring-card-details small{color:var(--text-muted);font-size:10px}
+.recurring-card-details b{font-size:12px;font-weight:650}
+.recurring-assignees>span{display:flex;flex-wrap:wrap;gap:5px}
+.recurring-assignees .assignee-chip{font-style:normal;font-size:10px;padding:4px 7px}
+.recurring-interval{padding-left:12px;border-left:1px solid var(--border)}
+.occurrence-row{display:grid;grid-template-columns:minmax(150px,1fr) auto auto auto auto auto;gap:10px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--border);animation:record-enter 220ms var(--ease-ui) both}
+.occurrence-period{display:grid;gap:3px;min-width:0}
+.occurrence-period b{font-size:11px}
+.occurrence-period small{font-size:10px;color:var(--text-muted)}
+.occurrence-complete{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:11px}
+.occurrence-complete input{width:15px;height:15px;accent-color:var(--accent)}
+.occurrence-complete input:disabled{opacity:.5}
+.occurrence-row>.muted{font-size:10px;white-space:nowrap}
+.occurrence-row>.form-error{grid-column:1/-1}
+@media(max-width:900px){.recurring-card{grid-template-columns:1fr}.recurring-actions{justify-content:flex-end}.occurrence-row{grid-template-columns:1fr auto auto;gap:8px}.occurrence-row>.muted{grid-column:1}.occurrence-row>.form-error{grid-column:1/-1}}
+@media(max-width:560px){.recurring-card-details{grid-template-columns:1fr 1fr}.recurring-interval{grid-column:1/-1;border-left:0;border-top:1px solid var(--border);padding:8px 0 0}.occurrence-row{grid-template-columns:1fr auto}.occurrence-row>.text-button{justify-self:start}.occurrence-row>.muted{grid-column:1/-1}}
+
+
+/* Final layout refinements. */
+.sidebar.collapsed .sidebar-collapse-toggle{right:-12px!important;top:16px!important;z-index:5;width:28px;height:30px;background:var(--surface-2);border:1px solid var(--border);box-shadow:0 2px 8px #0002}
+.task-cycle-note{display:block;margin:8px 0 0 2px;color:var(--text-muted);font-size:10px}
+.analytics-insight-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(260px,.7fr);gap:14px;align-items:stretch}
+.analytics-flow,.analytics-risk{min-width:0}
+.analytics-flow-row{display:grid;grid-template-columns:90px minmax(0,1fr) 35px;align-items:center;gap:10px;margin:15px 0;font-size:11px}
+.analytics-flow-row>span{color:var(--text-muted)}
+.analytics-flow-row>b{text-align:right;font-size:12px}
+.analytics-flow-track,.analytics-risk-track{height:9px;overflow:hidden;border-radius:20px;background:var(--surface-3)}
+.analytics-flow-track i,.analytics-risk-track i{display:block;height:100%;border-radius:20px;transition:width 450ms cubic-bezier(.2,.72,.25,1)}
+.analytics-flow-track .flow-created{background:#4C9BE8}
+.analytics-flow-track .flow-completed{background:#35B58A}
+.analytics-flow-summary{display:flex;gap:28px;margin-top:18px;padding-top:13px;border-top:1px solid var(--border)}
+.analytics-flow-summary>div{display:grid;gap:4px}
+.analytics-flow-summary small{color:var(--text-muted);font-size:10px}
+.analytics-flow-summary b{font-size:16px;font-variant-numeric:tabular-nums}
+.analytics-risk-value{display:flex;align-items:baseline;gap:10px;margin:20px 0 12px}
+.analytics-risk-value strong{font-size:34px;letter-spacing:-.04em}
+.analytics-risk-value span{color:var(--text-muted);font-size:11px}
+.analytics-risk-track{height:12px;margin-bottom:12px}
+.analytics-risk-track i{background:linear-gradient(90deg,#35B58A,#E4A84F,#E46D78)}
+@media(max-width:850px){.analytics-insight-grid{grid-template-columns:1fr}}
+
+
+.recurring-completion{display:flex;align-items:center;gap:6px;margin-top:6px;color:var(--text-muted);font-size:10px;font-weight:500;cursor:pointer}
+.recurring-completion input{width:15px;height:15px;margin:0;accent-color:var(--accent)}
+.recurring-completion input:disabled{opacity:.45;cursor:not-allowed}
+.occurrence-complete{cursor:pointer}
+
+
+.recurring-interval{grid-column:2;grid-row:2;border-left:0;border-top:1px solid var(--border);padding:7px 0 0;margin-top:1px}
+@media(max-width:560px){.recurring-interval{grid-column:1/-1;grid-row:auto}}
+
+
+.recurring-card-main{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0}
+.recurring-card-open{display:flex;align-items:flex-start;gap:12px;width:100%;padding:0;border:0;background:transparent;color:var(--text);text-align:left}
+.recurring-card-open:hover .recurring-card-content>h2{color:var(--accent)}
+.recurring-card-details{width:100%}
+.recurring-actions{align-self:start}
+
+
+.task-calendar-legend{display:flex;flex-wrap:wrap;gap:8px 14px;margin:0 0 12px}
+.task-calendar-legend>span{display:flex;align-items:center;gap:6px;color:var(--text-muted);font-size:10px}
+.task-calendar-legend .status-dot{width:7px;height:7px;flex:none}
+.task-calendar-day.weekend{background:color-mix(in srgb,var(--surface-2) 58%,transparent)}
+.task-calendar-day.outside.weekend{background:var(--surface-2)}
+.task-calendar-day{display:flex;flex-direction:column;min-height:112px;transition:background-color 180ms ease}
+.task-calendar-items{min-width:0}
+.task-calendar-item{display:flex;flex-direction:column;align-items:flex-start;gap:2px;line-height:1.2;transition:transform 150ms ease,background 150ms ease}
+.task-calendar-item span{display:block;width:100%;overflow:hidden;text-overflow:ellipsis}
+.task-calendar-item small{font-size:8px;opacity:.72}
+.task-calendar-item.status-label-planned{border-left-color:#8290A3}
+.task-calendar-item.status-label-in_progress{border-left-color:#4C9BE8}
+.task-calendar-item.status-label-reassessment{border-left-color:#E4A84F}
+.task-calendar-item.status-label-testing{border-left-color:#A78BFA}
+.task-calendar-item.status-label-successful{border-left-color:#35B58A}
+.task-calendar-item.status-label-not_relevant{border-left-color:#697386}
+.task-calendar-more{display:block;padding:3px 5px;color:var(--text-muted);font-size:9px}
+
+
+@keyframes overlay-out{to{opacity:0}}
+@keyframes dialog-out{to{opacity:0;transform:translateY(7px) scale(.99)}}
+.modal-backdrop.closing{animation:overlay-out 180ms ease-in both}
+.task-dialog.closing,.create-dialog.closing{animation:dialog-out 180ms cubic-bezier(.4,0,1,1) both}
+.comment,.history-item{animation:record-enter 220ms var(--ease-ui) both}
+
+/* Calendar timeline, work-free days, and full-width settings */
+.task-calendar-weekday:nth-child(6),.task-calendar-weekday:nth-child(7){background:color-mix(in srgb,var(--danger) 7%,var(--surface-2));color:var(--text-muted)}
+.task-calendar-day.weekend,.task-calendar-day.holiday{background:color-mix(in srgb,var(--danger) 6%,var(--surface))}
+.task-calendar-day.outside.weekend,.task-calendar-day.outside.holiday{background:color-mix(in srgb,var(--danger) 4%,var(--surface-2))}
+.task-calendar-day.holiday .task-calendar-date{color:var(--danger)}
+.task-calendar-item{position:relative;z-index:1;display:flex;justify-content:center;min-height:24px;margin-inline:-7px;width:calc(100% + 14px);padding:4px 7px;border-left:0!important;border-radius:0;gap:0;transition:filter .16s ease,transform .16s ease}
+.task-calendar-item:hover{z-index:2;filter:brightness(1.12);transform:translateY(-1px)}
+.task-calendar-item.segment-start{border-radius:5px 0 0 5px;padding-left:7px}
+.task-calendar-item.segment-middle{border-radius:0}
+.task-calendar-item.segment-end{border-radius:0 5px 5px 0}
+.task-calendar-item.segment-single{border-radius:5px}
+.task-calendar-item.status-label-planned{background:color-mix(in srgb,#8290A3 24%,var(--surface-3));color:var(--text);border-left:3px solid #8290A3!important}
+.task-calendar-item.status-label-in_progress{background:color-mix(in srgb,#4C9BE8 24%,var(--surface-3));color:var(--text);border-left:3px solid #4C9BE8!important}
+.task-calendar-item.status-label-reassessment{background:color-mix(in srgb,#E4A84F 25%,var(--surface-3));color:var(--text);border-left:3px solid #E4A84F!important}
+.task-calendar-item.status-label-testing{background:color-mix(in srgb,#A78BFA 24%,var(--surface-3));color:var(--text);border-left:3px solid #A78BFA!important}
+.task-calendar-item.status-label-successful{background:color-mix(in srgb,#35B58A 24%,var(--surface-3));color:var(--text);border-left:3px solid #35B58A!important}
+.task-calendar-item.status-label-not_relevant{background:color-mix(in srgb,#697386 25%,var(--surface-3));color:var(--text);border-left:3px solid #697386!important}
+.task-calendar-item.segment-middle,.task-calendar-item.segment-end{border-left:0!important}
+.task-calendar-day.today-pulse .task-calendar-date{animation:calendar-today-pulse 620ms ease-in-out 0s 4}
+@keyframes calendar-today-pulse{0%,100%{transform:scale(1);text-shadow:none}50%{transform:scale(1.24);text-shadow:0 0 12px var(--accent);color:var(--accent)}}
+.page-content:has(.settings-page){max-width:none;width:100%}
+.settings-page{width:100%;min-width:0}
+.settings-page .settings-panel{max-width:none;width:100%}
+.settings-page .theme-options{max-width:none}
+
+.theme-preview-creme{background:#f3e7cc;border:1px solid #d6bd91}.theme-preview-creme:before{background:#c9ad7b}.theme-preview-creme i:nth-child(1){background:#e5d2ad}.theme-preview-creme i:nth-child(2){background:#fff7e8}.theme-preview-creme i:nth-child(3){background:#b87842}
+
+:root[data-theme=creme]{--bg:#f4ead7;--surface:#fff7e9;--surface-2:#f0e2c8;--surface-3:#e6d2ad;--border:#d7c19a;--text:#3d3024;--text-muted:#75614a;--accent:#b87842;--accent-hover:#995f32;--danger:#b84e49;--warning:#a16c2b;--blue:#477da0;--shadow:0 20px 70px #59442a1f;color-scheme:light}
+
+
+/* Consistent motion for navigation, controls, cards, and changing views */
+button,a,.panel,.kpi-card,.template-card,.nav-link,.profile-link,.task-list-table tr,.kanban-column{transition:background-color .18s ease,border-color .18s ease,color .18s ease,box-shadow .18s ease,transform .18s ease,opacity .18s ease}
+.page-content>.page-stack{animation:page-enter 240ms var(--ease-ui, ease) both}
+.task-calendar-grid{animation:record-enter 220ms ease both}
+.task-calendar-day{transition:background-color .18s ease,box-shadow .18s ease}
+@media(prefers-reduced-motion:reduce){.task-calendar-day.today-pulse .task-calendar-date{animation:none}}
+
+/* Dense Kanban: six statuses fit without horizontal scrolling on desktop */
+@media(min-width:1251px){.kanban-board{grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;overflow:visible}.kanban-column{min-width:0;padding:9px}.kanban-column>header{gap:6px}.kanban-column h2{font-size:11px}.kanban-count{margin-left:auto}.task-card{padding:9px;gap:7px}.task-card>strong{font-size:11px}.task-card>p{font-size:10px}.task-card-meta{font-size:9px}}
+@media(max-width:1250px) and (min-width:901px){.kanban-board{grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible}.kanban-column{min-width:0}}
+@media(max-width:900px) and (min-width:641px){.kanban-board{grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible}.kanban-column{min-width:0}}
+@media(max-width:640px){.kanban-board{grid-template-columns:1fr;overflow:visible}.kanban-column{min-width:0}}
+.task-view-enter{animation:task-view-enter 220ms cubic-bezier(.2,.8,.2,1) both;transform-origin:top center}
+@keyframes task-view-enter{from{opacity:0;transform:translateY(7px) scale(.995)}to{opacity:1;transform:translateY(0) scale(1)}}
+.report-results{animation:task-view-enter 220ms cubic-bezier(.2,.8,.2,1) both}
+.task-calendar-item.segment-middle,.task-calendar-item.segment-end{padding-left:0}
+.task-calendar-item.segment-end{border-right:0}
+@media(prefers-reduced-motion:reduce){.task-view-enter,.report-results{animation:none!important}}
+
+/* Keep the task dialog geometry identical in read and edit modes */
+.task-dialog .dialog-main{min-width:0;min-height:0}
+.task-dialog .dialog-section{min-width:0}
+.task-dialog .dialog-section textarea[maxlength="50000"]{display:block;width:100%;min-height:132px;max-height:320px;resize:vertical;line-height:1.5}
+.task-dialog .task-properties{grid-template-columns:repeat(4,minmax(0,1fr));align-items:start}
+.task-dialog .task-properties label{min-width:0;min-height:64px}
+.task-dialog .task-properties label>select,.task-dialog .task-properties label>.app-date-picker,.task-dialog .task-properties label>span{width:100%;min-width:0}
+.task-calendar-items{gap:0;overflow:visible}
+.task-calendar-item small{min-height:9px}
+@media(max-width:1050px){.task-dialog .task-properties{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.task-dialog .task-properties{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Enter transitions for content that is replaced after user actions */
+.report-kpi-grid,.report-visual-grid,.report-chart-layout,.table-scroll,.notification-item,.comment,.history-item,.task-card,.kanban-column,.theme-option{animation:record-enter 180ms ease both}
+.report-visual-grid>*:nth-child(2),.report-kpi-grid>*:nth-child(2){animation-delay:25ms}
+.report-visual-grid>*:nth-child(3),.report-kpi-grid>*:nth-child(3){animation-delay:45ms}
+.report-visual-grid>*:nth-child(4),.report-kpi-grid>*:nth-child(4){animation-delay:65ms}
+button:active{transform:translateY(1px)}
+@media(prefers-reduced-motion:reduce){.report-kpi-grid,.report-visual-grid,.report-chart-layout,.table-scroll,.notification-item,.comment,.history-item,.task-card,.kanban-column,.theme-option{animation:none!important}}
+
+
+/* Final UX pass: consistent calendar tracks, readable type, complete menu and motion states. */
+:root{--motion-fast:220ms;--motion-normal:320ms;--motion-slow:420ms;--ease-ui:cubic-bezier(.22,.72,.2,1);interpolate-size:allow-keywords}
+button,a,input,select,textarea,.panel,.task-card,.kanban-column,.notification-item,.archive-row,.documentation-item summary{transition:background-color var(--motion-normal) var(--ease-ui),border-color var(--motion-normal) var(--ease-ui),color var(--motion-normal) var(--ease-ui),box-shadow var(--motion-normal) var(--ease-ui),transform var(--motion-normal) var(--ease-ui),opacity var(--motion-normal) var(--ease-ui)}
+.modal-backdrop{animation:overlay-in 300ms var(--ease-ui) both}
+.task-dialog,.create-dialog,.filter-modal,.shortcut-help-dialog{animation:dialog-in 340ms var(--ease-ui) both}
+@keyframes overlay-in{from{opacity:0}to{opacity:1}}
+@keyframes dialog-in{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+.action-toast,.notification-toast{animation:toast-enter 300ms var(--ease-ui) both}
+.task-view-enter,.report-results{animation:task-view-enter 340ms var(--ease-ui) both}
+.task-card-shell,.notification-item,.archive-row,.history-item,.comment,.kanban-column,.theme-option{animation:record-enter 300ms var(--ease-ui) both}
+
+/* Every status segment of one task has the same height and hover treatment. */
+.task-calendar-items{display:grid;gap:3px;overflow:visible}
+.task-calendar-item{height:28px!important;min-height:28px!important;max-height:28px;box-sizing:border-box;display:flex;align-items:center;justify-content:flex-start;padding:0 8px!important;line-height:1.2;overflow:hidden}
+.task-calendar-item>span{display:block;min-width:0;max-width:100%;font-size:14px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.task-calendar-item.segment-start,.task-calendar-item.segment-middle,.task-calendar-item.segment-end,.task-calendar-item.segment-single{height:28px!important;min-height:28px!important;padding-top:0!important;padding-bottom:0!important}
+.task-calendar-item.is-task-hovered{z-index:4;filter:brightness(1.25) saturate(1.18);box-shadow:inset 0 0 0 2px var(--text),0 2px 8px #0003;transform:translateY(-1px)}
+.task-calendar-day.today-pulse{z-index:3;position:relative;animation:calendar-cell-pulse 680ms var(--ease-ui) 0s 4}
+.task-calendar-day.today-pulse .task-calendar-date{animation:none}
+@keyframes calendar-cell-pulse{0%,100%{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 25%,transparent);background-color:color-mix(in srgb,var(--accent) 8%,var(--surface))}50%{box-shadow:inset 0 0 0 3px var(--accent),0 0 18px color-mix(in srgb,var(--accent) 30%,transparent);background-color:color-mix(in srgb,var(--accent) 23%,var(--surface))}}
+
+/* Kanban context menus are positioned at the pointer and remain above the board. */
+.kanban-column{position:relative}
+.column-context-menu,.task-context-menu{z-index:80;min-width:210px;padding:7px;display:grid;gap:3px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow);animation:menu-enter 180ms var(--ease-ui) both}
+.column-context-menu{position:fixed;max-width:min(280px,calc(100vw - 24px))}
+.column-context-menu>b{padding:7px 9px;color:var(--text-muted);font-size:14px}
+.column-context-menu button,.task-context-menu button{display:flex;align-items:center;gap:8px;width:100%;padding:9px 10px;border:0;border-radius:7px;background:transparent;color:var(--text);text-align:left;font-size:14px}
+.column-context-menu button:hover,.task-context-menu button:hover{background:var(--surface-3)}
+@keyframes menu-enter{from{opacity:0;transform:translateY(5px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+
+/* Archive: aligned rows, readable metadata and a useful empty state. */
+.archive-panel{padding:0;overflow:hidden}
+.archive-list{display:grid}
+.archive-row{display:grid;grid-template-columns:38px minmax(0,1fr) auto minmax(100px,140px) auto;gap:14px;align-items:center;width:100%;min-height:76px;padding:13px 18px;border:0;border-bottom:1px solid var(--border);background:var(--surface);color:var(--text);text-align:left}
+.archive-row:last-child{border-bottom:0}
+.archive-row:hover{background:var(--surface-2)}
+.archive-row-icon{width:36px;height:36px;display:grid;place-items:center;border-radius:9px;background:var(--surface-3);color:var(--text-muted)}
+.archive-row-main{display:grid;gap:5px;min-width:0}
+.archive-row-main b{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.archive-row-main small,.archive-row-date small{font-size:14px;color:var(--text-muted)}
+.archive-row-date{display:grid;gap:4px}
+.archive-row-date b{font-size:14px;font-variant-numeric:tabular-nums}
+.archive-row-action{display:flex;align-items:center;gap:6px;color:var(--accent);font-size:14px;font-weight:650}
+.archive-empty{min-height:260px;display:grid;place-content:center;justify-items:center;gap:10px;padding:28px;text-align:center;color:var(--text-muted)}
+.archive-empty b{font-size:18px;color:var(--text)}
+.archive-empty p{max-width:420px;margin:0;font-size:14px;line-height:1.5}
+@media(max-width:760px){.archive-row{grid-template-columns:36px minmax(0,1fr) auto;gap:10px}.archive-row-date{grid-column:2}.archive-row-action{grid-column:3;grid-row:1/3}.archive-row>.priority{grid-column:2}}
+
+/* Documentation disclosure animation. Native details remains keyboard and screen-reader accessible. */
+.documentation-item summary{transition:color 260ms var(--ease-ui),background-color 260ms var(--ease-ui)}
+.documentation-item summary:after{transition:transform 300ms var(--ease-ui)}
+.documentation-item[open] summary:after{transform:rotate(180deg)}
+.documentation-item::details-content{height:0;overflow:clip;transition:height 340ms var(--ease-ui),content-visibility 340ms allow-discrete}
+.documentation-item[open]::details-content{height:auto}
+.documentation-item p{animation:record-enter 260ms var(--ease-ui) both}
+
+/* Keep the smallest text readable in every theme and preserve user-selected card sizes. */
+body{font-size:14px}
+small,time,.muted,.eyebrow,label,th,td,.priority,.task-id,.task-card-meta,.column-empty,.kanban-count,.notification-body p,.notification-body time,.documentation-item summary,.documentation-item p,.settings-note,.settings-info-row,.archive-row small,.field-hint,.task-calendar-legend>span,.task-calendar-hint,.task-shortcut-hint,.task-cycle-note{font-size:max(14px,1em)!important}
+input,textarea,select{font-size:14px}
+.task-card-top .task-id,.task-card-top .priority,.task-card-meta{font-size:14px!important}
+.task-card>strong{font-size:var(--heading-card-size,16px)!important}
+.task-card>p{font-size:14px!important}
+.kanban-count{min-width:24px;height:24px;font-size:14px!important}
+.task-calendar-item>span{font-size:14px!important}
+.settings-font-size input[type=number]{font-size:16px}
+:root[data-theme=light],
+:root[data-theme=light] .muted,:root[data-theme=light] small,
+@media(prefers-reduced-motion:reduce){.modal-backdrop,.task-dialog,.create-dialog,.filter-modal,.shortcut-help-dialog,.action-toast,.notification-toast,.task-view-enter,.report-results,.task-card-shell,.notification-item,.archive-row,.history-item,.comment,.kanban-column,.theme-option,.documentation-item p,.column-context-menu,.task-context-menu{animation:none!important}.documentation-item::details-content{transition:none!important}}
+
+/* Readability floor: interface text never falls below 14 CSS pixels. */
+.button,.text-button,.nav-link,.profile-meta b,.profile-meta small,.topbar-user,.task-toolbar,.task-sort,.view-switch button,.quick-filter,.task-list-table,.dialog-header h2,.dialog-section h3,.section-heading h3,.kanban-column h2,.task-card,.task-card>strong,.task-card>p,.task-card-meta,.notification-body b,.notification-actions .text-button,.task-properties label>span,.dialog-history b,.comment p,.comment-meta b,.task-calendar-date,.task-calendar-item>span,.task-calendar-legend>span,.task-calendar-hint,.archive-row-main b,.documentation-item summary,.documentation-item p,.settings-info-row,.settings-note{font-size:max(14px,1em)!important}
+.task-card{gap:8px}
+.kanban-column>header h2{line-height:1.25}
+.notification-item{cursor:default}
+.notification-item[title^="Дважды"]{cursor:pointer}
+.notification-item[title^="Дважды"]:hover{background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+
+
+/* Final task-dialog geometry: all three columns stretch to the same bottom edge. */
+@media(min-width:1151px){
+ .task-dialog{min-height:min(96vh,900px);max-height:98vh}
+ .task-dialog .dialog-layout{display:grid;grid-template-columns:minmax(190px,220px) minmax(0,1fr) minmax(285px,320px);grid-template-areas:"history main comments";align-items:stretch;min-height:0;max-height:none;flex:1}
+ .task-dialog .dialog-history{grid-area:history;min-height:0;height:100%;max-height:none;overflow:auto;border-left:0;border-right:1px solid var(--border)}
+ .task-dialog .dialog-main{grid-area:main;display:flex;flex-direction:column;min-height:0;height:100%;overflow:auto}
+ .task-dialog .dialog-comments{grid-area:comments;display:flex;flex-direction:column;min-height:0;height:100%;max-height:none;overflow:auto}
+ .task-dialog .comments-section{display:flex;flex:1;flex-direction:column;min-height:100%;border-bottom:0}
+ .task-dialog .task-edit-actions{margin-top:auto;padding-top:16px}
+}
+.task-dialog .task-properties{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:12px}
+.task-dialog .task-properties label{min-width:0;min-height:72px;align-content:start}
+.task-dialog .task-properties label>select,.task-dialog .task-properties label>.app-date-picker,.task-dialog .task-properties label>span{width:100%;min-width:0;min-height:40px}
+.task-dialog .task-properties label>.app-date-picker{display:block}
+.task-dialog .task-properties label>span{display:flex;align-items:center}
+.task-dialog .task-properties select,.task-dialog .task-properties .app-date-picker button{min-height:40px}
+.task-dialog .dialog-title-edit{min-width:min(620px,65vw);height:40px}
+@media(max-width:1050px){.task-dialog .task-properties{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.task-dialog .task-properties{grid-template-columns:1fr}}
+/* Archive rows use one consistent grid at every viewport. */
+.archive-panel{padding:0;overflow:hidden}
+.archive-list{display:grid;gap:0}
+.archive-row{display:grid!important;grid-template-columns:40px minmax(0,1fr) minmax(110px,auto) minmax(110px,140px) auto!important;align-items:center;gap:14px;min-height:76px;padding:14px 20px;border-bottom:1px solid var(--border);border-radius:0}
+.archive-row-main{display:grid;gap:5px;min-width:0}
+.archive-row-main b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+.archive-row-main small,.archive-row-date small{font-size:14px;color:var(--text-muted)}
+.archive-row-date{display:grid;gap:4px;justify-items:end}
+.archive-row-action{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;font-size:14px;color:var(--accent)}
+.notification-item{cursor:pointer}
+.notification-item:focus-visible,.archive-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+/* Telegram dark palette. */
+.theme-preview-telegram{background:#17212b;border:1px solid #2b3a4a}
+.theme-preview-telegram:before{background:#5aa7e8}
+.theme-preview-telegram i:nth-child(1){background:#243447}
+.theme-preview-telegram i:nth-child(2){background:#31465a}
+.theme-preview-telegram i:nth-child(3){background:#5aa7e8}
+:root[data-theme=telegram]{--bg:#0e1621;--surface:#17212b;--surface-2:#1d2a37;--surface-3:#263747;--border:#2b3a4a;--text:#f2f5f8;--text-muted:#b2c1cf;--accent:#5aa7e8;--accent-hover:#4295d1;--danger:#ed6b78;--warning:#e5ad5d;--blue:#5aa7e8;--shadow:0 20px 70px #0007;color-scheme:dark}
+:root[data-theme=telegram] .button.primary{color:#10202e}
+:root[data-theme=telegram] .brand-mark{color:#10202e}
+/* Expand/collapse documentation content smoothly. */
+.documentation-item::details-content{height:0;overflow:clip;transition:height 320ms var(--ease-ui),content-visibility 320ms allow-discrete}
+.documentation-item[open]::details-content{height:auto}
+@media(prefers-reduced-motion:reduce){.documentation-item::details-content{transition:none!important}}
+
+/* Inline global search: input remains in the top bar, results open directly below it. */
+.topbar-search-wrap{position:relative;display:flex;align-items:center;width:min(460px,38vw);min-width:240px}
+.topbar-search-wrap .topbar-search{width:100%;max-width:none}
+.global-search-popover{position:absolute;z-index:110;top:calc(100% + 8px);left:0;right:0;max-height:min(68vh,560px);overflow:auto;border:1px solid var(--border);border-radius:12px;background:var(--surface);box-shadow:var(--shadow);animation:dialog-in 260ms var(--ease-ui) both}
+.global-search-results{display:grid;gap:2px;padding:7px}
+.global-search-empty{padding:18px;color:var(--text-muted);font-size:14px;line-height:1.5}
+.global-search-result{display:flex;align-items:center;gap:11px;width:100%;padding:11px;border:0;border-radius:8px;background:transparent;color:var(--text);text-align:left;transition:background-color 220ms var(--ease-ui),transform 220ms var(--ease-ui)}
+.global-search-result:hover,.global-search-result.selected{background:var(--surface-2)}
+.global-search-result-icon{width:34px;height:34px;display:grid;place-items:center;flex:none;border-radius:8px;background:var(--surface-3);color:var(--accent)}
+.global-search-result-copy{display:grid;gap:4px;min-width:0;flex:1}
+.global-search-result-copy b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.global-search-result-copy small,.global-search-result-type{font-size:14px;color:var(--text-muted)}
+.global-search-result-type{white-space:nowrap}
+@media(max-width:900px){.topbar-search-wrap{width:min(420px,50vw);min-width:180px}}
+@media(max-width:640px){.topbar-search-wrap{width:100%;min-width:0}.global-search-result-type{display:none}}
+@media(prefers-reduced-motion:reduce){.global-search-popover,.global-search-result{animation:none!important;transition:none!important}}

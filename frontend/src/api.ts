@@ -67,7 +67,7 @@ async function request<T>(path:string, init:RequestInit = {}, retry=true):Promis
       message: `Network request failed: ${init.method ?? 'GET'} ${path}`,
       details: { method: init.method ?? 'GET', path, cause: cause instanceof Error ? cause.message : String(cause) },
     })
-    throw new Error('Не удалось связаться с сервером. Проверьте, запущен ли DefiTracker.')
+    const message='Не удалось связаться с сервером. Проверьте, запущен ли DefiTracker.'; if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('defitracker:toast',{detail:{message}})); throw new Error(message)
   }
   if (response.status===401 && retry && refreshToken && await refreshSession()) {
     return request<T>(path,init,false)
@@ -89,7 +89,7 @@ async function request<T>(path:string, init:RequestInit = {}, retry=true):Promis
     })
     const message = typeof body.error === 'string' ? (ERROR_TRANSLATIONS[body.error] ?? 'Не удалось выполнить запрос. Проверьте данные и повторите попытку.') : 'Не удалось выполнить запрос. Проверьте подключение и повторите попытку.'
     const error = new Error(message) as Error & {status:number; requestId?:string}
-    error.status=response.status; error.requestId=requestId; throw error
+    error.status=response.status; error.requestId=requestId; if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('defitracker:toast',{detail:{message}})); throw error
   }
   if (response.status===204) return undefined as T
   return response.json() as Promise<T>

@@ -1,18 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarDays, CircleAlert, LayoutGrid, List, MoreHorizontal, Pencil, Plus, SlidersHorizontal, Users, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { CalendarDays, ChevronLeft, ChevronRight, CircleAlert, LayoutGrid, List, MoreHorizontal, Pencil, Plus, SlidersHorizontal, Users, X } from 'lucide-react'
 import { api } from '../../api'
 import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type HistoryItem, type Priority, type Task, type TaskStatus, type User } from '../../types'
 import { PageHeading } from '../../shared/ui/PageHeading'
+import { DatePicker } from '../../shared/ui/DatePicker'
 
 export const priorityClass: Record<Priority, string> = {
   undefined: 'priority-undefined', low: 'priority-low', normal: 'priority-normal', high: 'priority-high', critical: 'priority-critical',
 }
 
 const BOARD_STATUSES = STATUSES
+const PRIORITY_OPTION_COLORS: Record<Priority,string> = { undefined:'#8290A3', low:'#8290A3', normal:'#4C9BE8', high:'#E4A84F', critical:'#E46D78' }
 const ALLOWED_TRANSITIONS: Record<TaskStatus, TaskStatus[]> = {
   planned: ['in_progress', 'not_relevant'],
-  in_progress: ['reassessment', 'testing', 'not_relevant'],
+  in_progress: ['planned', 'reassessment', 'testing', 'not_relevant'],
   reassessment: ['in_progress', 'testing', 'not_relevant'],
   testing: ['in_progress', 'reassessment', 'successful', 'not_relevant'],
   successful: ['in_progress'],
@@ -29,6 +31,9 @@ function historyEventLabel(value: string) {
   const labels: Record<string, string> = { created: 'Задача создана', updated: 'Изменены данные задачи', status_changed: 'Изменён статус', archived: 'Задача отправлена в архив', unarchived: 'Задача восстановлена из архива', comment_added: 'Добавлен комментарий', comment_edited: 'Изменён комментарий' }
   return labels[value] ?? 'Изменение задачи'
 }
+function localDateKey(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
+function historyStatusValue(raw?:string){if(!raw)return null;try{const value=JSON.parse(raw) as unknown;if(typeof value==='string')return value;if(value&&typeof value==='object'&&'status' in value&&typeof (value as {status?:unknown}).status==='string')return (value as {status:string}).status}catch{return raw}return null}
+const RU_2027_DAYS_OFF=new Set(['2027-01-01','2027-01-02','2027-01-03','2027-01-04','2027-01-05','2027-01-06','2027-01-07','2027-01-08','2027-01-09','2027-01-10','2027-02-21','2027-02-22','2027-02-23','2027-03-06','2027-03-07','2027-03-08','2027-05-01','2027-05-02','2027-05-03','2027-05-08','2027-05-09','2027-05-10','2027-06-12','2027-06-13','2027-06-14','2027-11-04','2027-11-05','2027-11-06','2027-11-07','2027-12-31'])
 function displayDate(value?: string | null) {
   if (!value) return 'Без срока'
   const date = new Date(dateValue(value) + 'T00:00:00')
@@ -74,7 +79,7 @@ function historyDetails(item: HistoryItem) {
 }
 
 export function TasksPage(p: {
-  tasks: Task[]; loading: boolean; error: unknown; onOpen: (task: Task) => void; onCreate: () => void
+  tasks: Task[]; loading: boolean; error: unknown; onOpen: (task: Task) => void; onCreate: (status?:TaskStatus) => void
   search: string; setSearch: (value: string) => void; status: string; setStatus: (value: string) => void
   priority: string; setPriority: (value: string) => void
   assignee: string; setAssignee: (value: string) => void; creator: string; setCreator: (value: string) => void
@@ -91,11 +96,18 @@ export function TasksPage(p: {
     const saved = localStorage.getItem('defitracker.tasks.sort')
     return saved === 'oldest' || saved === 'due' || saved === 'priority' || saved === 'title' || saved === 'updated' ? saved : 'newest'
   })
-  const [view, setView] = useState<'board' | 'list' | 'grid'>(() => { const saved=localStorage.getItem('defitracker.tasks.view'); return saved==='list'||saved==='grid'?saved:'board' })
+  const [view, setView] = useState<'board' | 'list' | 'calendar'>(() => { const saved=localStorage.getItem('defitracker.tasks.view'); return saved==='list'||saved==='calendar'?saved:'board' })
+  const [calendarMonth,setCalendarMonth]=useState(()=>{const now=new Date();return new Date(now.getFullYear(),now.getMonth(),1)})
+  const [todayPulse,setTodayPulse]=useState(false)
+  const [hoveredCalendarTask,setHoveredCalendarTask]=useState<string|null>(null)
+  const [columnMenu,setColumnMenu]=useState<{status:TaskStatus;x:number;y:number}|null>(null)
+  useEffect(()=>{if(!todayPulse)return;const timer=window.setTimeout(()=>setTodayPulse(false),2700);return()=>window.clearTimeout(timer)},[todayPulse])
+  useEffect(()=>{if(!columnMenu)return;const close=()=>setColumnMenu(null);const escape=(event:KeyboardEvent)=>{if(event.key==='Escape')close()};window.addEventListener('click',close);window.addEventListener('keydown',escape);return()=>{window.removeEventListener('click',close);window.removeEventListener('keydown',escape)}},[columnMenu])
   const queryClient=useQueryClient()
   const [draggedTask,setDraggedTask]=useState<string|null>(null)
-  const moveTask=useMutation({mutationFn:({id,status,reason}:{id:string;status:TaskStatus;reason?:string})=>api.transition(id,status,reason??''),onSuccess:()=>queryClient.invalidateQueries({queryKey:['tasks']}),onError:()=>setMoveError('Не удалось изменить статус. Проверьте права и допустимость перехода.')})
+  const moveTask=useMutation({mutationFn:({id,status,reason}:{id:string;status:TaskStatus;reason?:string})=>api.transition(id,status,reason??''),onSuccess:()=>queryClient.invalidateQueries({queryKey:['tasks']}),onError:(error:Error)=>setMoveError(error.message || 'Не удалось изменить статус.')})
   const [moveError,setMoveError]=useState('')
+  useEffect(()=>{if(!moveError)return;const timer=window.setTimeout(()=>setMoveError(''),4200);return()=>window.clearTimeout(timer)},[moveError])
   const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
   const users = directory.data?.items ?? []
   const visibleTasks = useMemo(() => {
@@ -119,7 +131,12 @@ export function TasksPage(p: {
   const overdueCount = visibleTasks.filter(isOverdue).length
   const activeCount = visibleTasks.filter(task => !['successful', 'not_relevant'].includes(task.status)).length
   const activeFilters = [p.status, p.priority, p.assignee, p.creator, p.createdFrom, p.createdTo, dueFrom, dueTo, p.overdueOnly ? 'overdue' : ''].filter(Boolean).length
-  const setViewMode = (next: 'board' | 'list' | 'grid') => { setView(next); localStorage.setItem('defitracker.tasks.view', next) }
+  const setViewMode = (next: 'board' | 'list' | 'calendar') => { setView(next); localStorage.setItem('defitracker.tasks.view', next) }
+  const calendarOffset=(calendarMonth.getDay()+6)%7
+  const calendarDays=Array.from({length:42},(_,index)=>new Date(calendarMonth.getFullYear(),calendarMonth.getMonth(),index-calendarOffset+1))
+  const calendarTasks=visibleTasks.filter(task=>Boolean(task.planned_start_date))
+  const calendarHistories=useQueries({queries:view==='calendar'?calendarTasks.map(task=>({queryKey:['history',task.id],queryFn:()=>api.history(task.id),staleTime:60_000})):[]})
+  const historyByTask=new Map(calendarTasks.map((task,index)=>[task.id,calendarHistories[index]?.data?.items??[]]))
   const setSortMode = (next: typeof sort) => { setSort(next); localStorage.setItem('defitracker.tasks.sort', next) }
   // Локальные сочетания доски не перехватывают ввод текста и отключаются вместе с общей настройкой.
   useEffect(() => {
@@ -142,7 +159,7 @@ export function TasksPage(p: {
   }
   return (
     <div className="page-stack">
-      <PageHeading title="Задачи" subtitle="Общий рабочий список команды" action={<button type="button" className="button primary" onClick={p.onCreate}><Plus size={16} />Создать задачу</button>} />
+      <PageHeading title="Задачи" subtitle="Общий рабочий список команды" action={<button type="button" className="button primary" onClick={()=>p.onCreate('planned')}><Plus size={16} />Создать задачу</button>} />
       <div className="stat-strip">
         <div><small>Найдено задач</small><b>{visibleTasks.length}</b></div>
         <div><small>Активные</small><b>{activeCount}</b></div>
@@ -155,7 +172,7 @@ export function TasksPage(p: {
         <div className="view-switch" role="group" aria-label="Представление задач">
           <button type="button" className={view === 'board' ? 'button secondary selected-view' : 'button secondary'} onClick={() => setViewMode('board')} title="Канбан-доска"><LayoutGrid size={15} />Доска</button>
           <button type="button" className={view === 'list' ? 'button secondary selected-view' : 'button secondary'} onClick={() => setViewMode('list')} title="Список"><List size={15} />Список</button>
-          <button type="button" className={view === 'grid' ? 'button secondary selected-view' : 'button secondary'} onClick={() => setViewMode('grid')} title="Карточки"><LayoutGrid size={15} />Карточки</button>
+          <button type="button" className={view === 'calendar' ? 'button secondary selected-view' : 'button secondary'} onClick={() => setViewMode('calendar')} title="Календарь"><CalendarDays size={15} />Календарь</button>
         </div>
       </div>
       <div className="task-shortcut-hint">Быстрые клавиши: <kbd>N</kbd> — новая задача, <kbd>/</kbd> — поиск</div>
@@ -165,31 +182,38 @@ export function TasksPage(p: {
       </div>
       {filtersOpen && <div className="modal-backdrop filter-modal-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)setFiltersOpen(false)}}><section className="filter-modal" role="dialog" aria-modal="true"><header className="dialog-header"><div><div className="eyebrow">НАСТРОЙКА СПИСКА</div><h2>Фильтры задач</h2></div><button type="button" className="icon-btn" onClick={()=>setFiltersOpen(false)} aria-label="Закрыть"><X size={18}/></button></header><div className="task-filter-panel task-filter-extended">
         <label>Статус<select value={p.status} onChange={event => p.setStatus(event.target.value)}><option value="">Все статусы</option>{STATUSES.map(status => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}</select></label>
-        <label>Приоритет<select value={p.priority} onChange={event => p.setPriority(event.target.value)}><option value="">Все приоритеты</option>{Object.entries(PRIORITY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        <label>Приоритет<select value={p.priority} onChange={event => p.setPriority(event.target.value)}><option value="">Все приоритеты</option>{Object.entries(PRIORITY_LABELS).map(([value, label]) => <option key={value} value={value} style={{color:PRIORITY_OPTION_COLORS[value as Priority],fontWeight:650}}>{label}</option>)}</select></label>
         <label>Исполнитель<select value={p.assignee} onChange={event => p.setAssignee(event.target.value)}><option value="">Все исполнители</option>{users.map(item => <option key={item.id} value={item.id}>{item.first_name} {item.last_name}</option>)}</select></label>
         <label>Создатель<select value={p.creator} onChange={event => p.setCreator(event.target.value)}><option value="">Все создатели</option>{users.map(item => <option key={item.id} value={item.id}>{item.first_name} {item.last_name}</option>)}</select></label>
-        <label>Созданы с<input type="date" value={p.createdFrom} max={p.createdTo || undefined} onChange={event => p.setCreatedFrom(event.target.value)} /></label>
-        <label>Созданы по<input type="date" value={p.createdTo} min={p.createdFrom || undefined} onChange={event => p.setCreatedTo(event.target.value)} /></label>
-        <label>Срок с<input type="date" value={dueFrom} max={dueTo || undefined} onChange={event => setDueFrom(event.target.value)} /></label>
-        <label>Срок по<input type="date" value={dueTo} min={dueFrom || undefined} onChange={event => setDueTo(event.target.value)} /></label>
+        <label>Созданы с<DatePicker value={p.createdFrom} max={p.createdTo || undefined} onChange={p.setCreatedFrom} /></label>
+        <label>Созданы по<DatePicker value={p.createdTo} min={p.createdFrom || undefined} onChange={p.setCreatedTo} /></label>
+        <label>Срок с<DatePicker value={dueFrom} max={dueTo || undefined} onChange={setDueFrom} /></label>
+        <label>Срок по<DatePicker value={dueTo} min={dueFrom || undefined} onChange={setDueTo} /></label>
         <label className="overdue-filter"><input type="checkbox" checked={p.overdueOnly} onChange={event => p.setOverdueOnly(event.target.checked)} />Только просроченные</label>
         <button type="button" className="text-button filter-reset" onClick={() => { p.setStatus(''); p.setPriority(''); p.setAssignee(''); p.setCreator(''); p.setCreatedFrom(''); p.setCreatedTo(''); setDueFrom(''); setDueTo(''); p.setOverdueOnly(false) }}>Сбросить фильтры</button>
       </div><footer className="dialog-footer"><button type="button" className="button primary" onClick={()=>setFiltersOpen(false)}>Показать задачи</button></footer></section></div>}
-      {moveError&&<p className="form-error task-move-error">{moveError}</p>}
-      {p.loading ? <div className="empty-state">Загружаем задачи…</div> : p.error ? <div className="empty-state error-state">Не удалось загрузить задачи. Обновите страницу.</div> : visibleTasks.length === 0 ? <div className="empty-state">По заданным условиям задачи не найдены.</div> : view === 'board' ? (
-        <div className="kanban-board">{BOARD_STATUSES.map(status => {
+      {moveError&&<div className="action-toast action-toast-error" role="alert"><CircleAlert size={16}/><span>{moveError}</span><button type="button" aria-label="Закрыть" onClick={()=>setMoveError('')}><X size={14}/></button></div>}
+      {p.loading ? <div className="empty-state">Загружаем задачи…</div> : p.error ? <div className="empty-state error-state">Не удалось загрузить задачи. Обновите страницу.</div> : visibleTasks.length === 0 && view !== 'board' ? <div className="empty-state">По заданным условиям задачи не найдены.</div> : view === 'board' ? (
+        <div className="kanban-board task-view-enter">{BOARD_STATUSES.map(status => {
           const items = visibleTasks.filter(task => task.status === status)
           return <section className={'kanban-column'+(draggedTask?' drop-ready':'')} key={status}
+            onContextMenu={event=>{event.preventDefault();setColumnMenu({status,x:Math.min(event.clientX,window.innerWidth-240),y:Math.min(event.clientY,window.innerHeight-150)})}}
+            onClick={()=>{if(columnMenu)setColumnMenu(null)}}
             onDragOver={event=>{event.preventDefault();event.dataTransfer.dropEffect='move'}}
             onDrop={event=>{event.preventDefault();const id=event.dataTransfer.getData('text/plain')||draggedTask||'';const task=visibleTasks.find(item=>item.id===id);setDraggedTask(null);if(task&&task.status!==status&&ALLOWED_TRANSITIONS[task.status].includes(status)){const needsReason=status==='not_relevant'||task.status==='successful';const reason=needsReason?window.prompt('Укажите причину перехода статуса:'):'';if(needsReason&&!reason?.trim())return;setMoveError('');moveTask.mutate({id,status,reason:reason??''})}else if(task&&task.status!==status){setMoveError('Для этой задачи такой переход статуса недоступен.')}}}>
             <header><i className={'status-dot status-' + status} /><h2>{STATUS_LABELS[status]}</h2><span className="kanban-count">{items.length}</span></header>
-            <div className="kanban-cards">{items.length === 0 ? <div className="column-empty">Перетащите задачу сюда</div> : items.map(task => <TaskCard key={task.id} task={task} onClick={() => p.onOpen(task)} onDragStart={id=>{setDraggedTask(id)}} />)}</div>
+            <div className="kanban-cards">{items.length === 0 ? <div className="column-empty">Перетащите задачу сюда</div> : items.map(task => <TaskCard key={task.id+"-"+task.status} task={task} onClick={() => p.onOpen(task)} onMove={next=>{if(ALLOWED_TRANSITIONS[task.status].includes(next)){const needsReason=next==='not_relevant'||task.status==='successful';const reason=needsReason?window.prompt('Укажите причину перехода статуса:'):'';if(needsReason&&!reason?.trim())return;setMoveError('');moveTask.mutate({id:task.id,status:next,reason:reason??''})}else setMoveError('Для этой задачи такой переход статуса недоступен.')}} onDragStart={id=>{setDraggedTask(id)}} />)}</div>
           </section>
-        })}</div>
-      ) : view === 'grid' ? (
-        <div className="task-card-grid">{visibleTasks.map(task=><TaskCard key={task.id} task={task} onClick={()=>p.onOpen(task)}/>)}</div>
+        })}{columnMenu&&<div className="column-context-menu" role="menu" style={{left:columnMenu.x,top:columnMenu.y}} onClick={event=>event.stopPropagation()} onContextMenu={event=>event.preventDefault()}><b>{STATUS_LABELS[columnMenu.status]}</b><button type="button" role="menuitem" onClick={()=>{const status=columnMenu.status;setColumnMenu(null);p.onCreate(status)}}><Plus size={14}/>Создать задачу в колонке</button><button type="button" role="menuitem" onClick={()=>{p.setStatus(columnMenu.status);setColumnMenu(null)}}>Показать задачи этого статуса</button></div>}</div>
+      ) : view === 'calendar' ? (
+        <section className="task-calendar task-view-enter">
+          <header className="task-calendar-header"><button type="button" className="icon-btn" onClick={()=>setCalendarMonth(value=>new Date(value.getFullYear(),value.getMonth()-1,1))} aria-label="Предыдущий месяц"><ChevronLeft size={18}/></button><h2>{calendarMonth.toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</h2><button type="button" className="icon-btn" onClick={()=>setCalendarMonth(value=>new Date(value.getFullYear(),value.getMonth()+1,1))} aria-label="Следующий месяц"><ChevronRight size={18}/></button><button type="button" className="button secondary" onClick={()=>{setCalendarMonth(new Date(new Date().getFullYear(),new Date().getMonth(),1));setTodayPulse(true)}}>Сегодня</button></header>
+          <div className="task-calendar-legend">{STATUSES.map(status=><span key={status}><i className={"status-dot status-"+status}/>{STATUS_LABELS[status]}</span>)}</div>
+          <div className="task-calendar-grid">{['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(day=><div className="task-calendar-weekday" key={day}>{day}</div>)}{calendarDays.map(day=>{const key=[day.getFullYear(),String(day.getMonth()+1).padStart(2,'0'),String(day.getDate()).padStart(2,'0')].join('-');const dayTasks=calendarTasks.flatMap(task=>{const start=dateValue(task.planned_start_date),end=dateValue(task.planned_due_date)||start;if(!start||key<start||key>end)return [];const changes=(historyByTask.get(task.id)??[]).filter(item=>item.type==='status_changed').sort((a,b)=>a.created_at.localeCompare(b.created_at));const first=changes[0];let status=(historyStatusValue(first?.old_value) as TaskStatus)||'planned';for(const item of changes){if(dateValue(item.created_at)<=key){const next=historyStatusValue(item.new_value);if(next&&STATUSES.includes(next as TaskStatus))status=next as TaskStatus}}const part=start===end?'single':key===start?'start':key===end?'end':'middle';return [{task,status,part}]});const weekend=day.getDay()===0||day.getDay()===6;const holiday=RU_2027_DAYS_OFF.has(key);const workingSaturday=key==='2027-02-20';return <div className={'task-calendar-day'+(day.getMonth()!==calendarMonth.getMonth()?' outside':'')+(key===localDateKey()?' today':'')+(weekend&&!workingSaturday||holiday?' weekend':'')+(holiday?' holiday':'')+(key===localDateKey()&&todayPulse?' today-pulse':'')} key={key}><span className="task-calendar-date">{day.getDate()}</span><div className="task-calendar-items">{dayTasks.slice(0,3).map(({task,status,part})=><button type="button" key={task.id} data-task-id={task.id} className={'task-calendar-item status-label-'+status+' segment-'+part+(hoveredCalendarTask===task.id?' is-task-hovered':'')} title={task.title+' · '+STATUS_LABELS[status]+' · '+displayDate(task.planned_start_date)+' — '+displayDate(task.planned_due_date)} onMouseEnter={()=>setHoveredCalendarTask(task.id)} onMouseLeave={()=>setHoveredCalendarTask(null)} onClick={()=>p.onOpen(task)}><span>{part==='start'||part==='single'?task.title:'\u00a0'}</span></button>)}{dayTasks.length>3&&<span className="task-calendar-more">+{dayTasks.length-3} ещё</span>}</div></div>})}</div>
+          <p className="task-calendar-hint">Полоса показывает весь период задачи. Цвет меняется по истории статусов. Выходные и праздники РФ отмечены отдельно; 20 февраля 2027 года — рабочая суббота.</p>
+        </section>
       ) : (
-        <div className="task-list-wrap"><table className="task-list-table">
+        <div className="task-list-wrap task-view-enter"><table className="task-list-table">
           <thead><tr><th>Задача</th><th>Статус</th><th>Приоритет</th><th>Исполнители</th><th>Создатель</th><th>Создана</th><th>Изменена</th><th>Срок</th></tr></thead>
           <tbody>{visibleTasks.map(task => <tr key={task.id} onClick={() => p.onOpen(task)} tabIndex={0} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); p.onOpen(task) } }}>
             <td><div className="list-task-title"><b>{task.title}</b><small>#{task.id.slice(0, 8).toUpperCase()}</small></div></td>
@@ -219,7 +243,7 @@ export function TasksPage(p: {
     </div>
   )
 }
-export function TaskCard({ task, onClick, onDragStart }: { task: Task; onClick: () => void; onDragStart?: (id:string)=>void }) {
+export function TaskCard({ task, onClick, onDragStart, onMove }: { task: Task; onClick: () => void; onDragStart?: (id:string)=>void; onMove?:(status:TaskStatus)=>void }) {
   const overdue = isOverdue(task)
   const [menuOpen, setMenuOpen] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -255,7 +279,7 @@ export function TaskCard({ task, onClick, onDragStart }: { task: Task; onClick: 
       setMenuOpen(false)
     }
   }
-  return <div ref={menuRef} className="task-card-shell" draggable={Boolean(onDragStart)} onDragStart={event=>{if(onDragStart){event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',task.id);onDragStart(task.id)}}} onDragEnd={()=>onDragStart?.('')} onContextMenu={event => { event.preventDefault(); setMenuOpen(true) }}>
+  return <div ref={menuRef} className="task-card-shell" draggable={Boolean(onDragStart)} onDragStart={event=>{if(onDragStart){event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',task.id);onDragStart(task.id)}}} onDragEnd={()=>onDragStart?.('')} onContextMenu={event => { event.preventDefault(); event.stopPropagation(); setMenuOpen(true) }}>
     <button type="button" className="task-card" onClick={onClick}>
       <div className="task-card-top"><span className="task-id">#{task.id.slice(0, 8).toUpperCase()}</span><span className={'priority ' + priorityClass[task.priority]}><i />{PRIORITY_LABELS[task.priority]}</span></div>
       <strong>{task.title}</strong>
@@ -268,6 +292,7 @@ export function TaskCard({ task, onClick, onDragStart }: { task: Task; onClick: 
     <button type="button" className="task-card-menu-trigger" aria-label="Действия с задачей" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}><MoreHorizontal size={16}/></button>
     {menuOpen && <div className="task-context-menu" role="menu">
       <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onClick() }}>Открыть карточку</button>
+      {ALLOWED_TRANSITIONS[task.status].map(status=><button type="button" role="menuitem" key={status} onClick={()=>{setMenuOpen(false);onMove?.(status)}}>Перенести: {STATUS_LABELS[status]}</button>)}
       <button type="button" role="menuitem" onClick={copyId}>{copied?'Номер скопирован':'Копировать номер'}</button><div className="task-context-shortcuts">Если включены:<br/>T — создать задачу<br/>Ctrl + K — глобальный поиск<br/>E — редактировать при наличии прав</div>
     </div>}
   </div>
@@ -292,6 +317,8 @@ function AssigneePicker({ selected, users, onChange }: {
 
 export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }: { task: Task; user: User; onClose: () => void; onChanged: () => void; shortcutsEnabled: boolean }) {
   const queryClient = useQueryClient()
+  const [closing,setClosing]=useState(false)
+  const requestClose=useCallback(()=>{if(closing)return;setClosing(true);window.setTimeout(onClose,180)},[closing,onClose])
   const [currentTask, setCurrentTask] = useState(task)
   const [comment, setComment] = useState('')
   const [reason, setReason] = useState('')
@@ -315,7 +342,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
     const previousOverflow = document.body.style.overflow
     const handleKeyDown = (event: KeyboardEvent) => {
       if (document.querySelector('.global-search-dialog')) return
-      if (event.key === 'Escape') { onClose(); return }
+      if (event.key === 'Escape') { requestClose(); return }
       const target = event.target as HTMLElement | null
       const typing = Boolean(target && (target.isContentEditable || ['INPUT','TEXTAREA','SELECT'].includes(target.tagName)))
       if (shortcutsEnabled && !typing && !event.ctrlKey && !event.metaKey && !event.altKey && event.key.toLowerCase() === 'e' && (user.role === 'admin' || currentTask.created_by === user.id)) { event.preventDefault(); setEditing(value => !value); return }
@@ -329,7 +356,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
     document.body.style.overflow = 'hidden'
     document.addEventListener('keydown', handleKeyDown)
     return () => { document.body.style.overflow = previousOverflow; document.removeEventListener('keydown', handleKeyDown) }
-  }, [onClose, editing, user.role, currentTask.created_by, user.id, shortcutsEnabled, comment])
+  }, [requestClose, editing, user.role, currentTask.created_by, user.id, shortcutsEnabled, comment])
 
   const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
   const history = useQuery({ queryKey: ['history', currentTask.id], queryFn: () => api.history(currentTask.id) })
@@ -366,8 +393,8 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
       queryClient.invalidateQueries({ queryKey: ['comments', currentTask.id] })
     },
   })
-  const archive = useMutation({ mutationFn: () => api.archive(currentTask.id, true), onSuccess: () => { onChanged(); onClose() } })
-  const unarchive = useMutation({ mutationFn: () => api.archive(currentTask.id, false), onSuccess: () => { onChanged(); onClose() } })
+  const archive = useMutation({ mutationFn: () => api.archive(currentTask.id, true), onSuccess: () => { onChanged(); requestClose() } })
+  const unarchive = useMutation({ mutationFn: () => api.archive(currentTask.id, false), onSuccess: () => { onChanged(); requestClose() } })
   const priorityUpdate=useMutation({mutationFn:(priority:Priority)=>api.updateTask(currentTask.id,{priority}),onSuccess:updated=>{setCurrentTask(updated);onChanged()}})
 
   function beginEditing() {
@@ -388,54 +415,34 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
     transition.mutate({ status: next, transitionReason: '' })
   }
 
-  return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
-    <section className="task-dialog" role="dialog" aria-modal="true" aria-label="Карточка задачи">
+  return <div className={"modal-backdrop"+(closing?" closing":"")} onMouseDown={event => { if (event.target === event.currentTarget) requestClose() }}>
+    <section className={"task-dialog"+(closing?" closing":"")} role="dialog" aria-modal="true" aria-label="Карточка задачи">
       <header className="dialog-header">
-        <div className="dialog-title"><div className="eyebrow">ЗАДАЧА / {currentTask.id.slice(0, 8).toUpperCase()}</div><h2>{currentTask.title}</h2></div>
-        <div className="dialog-header-actions">{canEdit && !editing && <button type="button" className="button secondary" onClick={beginEditing}>Изменить</button>}<button type="button" className="icon-btn" onClick={onClose} aria-label="Закрыть"><X /></button></div>
+        <div className="dialog-title"><div className="eyebrow">ЗАДАЧА / {currentTask.id.slice(0, 8).toUpperCase()}</div>{editing?<input className="dialog-title-edit" aria-label="Название задачи" autoFocus maxLength={255} value={draftTitle} onChange={event=>setDraftTitle(event.target.value)}/>:<h2>{currentTask.title}</h2>}</div>
+        <div className="dialog-header-actions">{canEdit && !editing && <button type="button" className="button secondary" onClick={beginEditing}>Изменить</button>}{canEdit && !editing && !currentTask.archived_at && (archiveConfirm ? <><button type="button" className="button secondary" onClick={()=>setArchiveConfirm(false)}>Отмена</button><button type="button" className="button danger-ghost" disabled={!archiveReady||archive.isPending} onClick={()=>archive.mutate()}>{archiveReady?'Подтвердить':'Подтвердите через 3 с'}</button></> : <button type="button" className="button danger-ghost" disabled={archive.isPending} onClick={()=>setArchiveConfirm(true)}>Архивировать</button>)}{currentTask.archived_at && canEdit && <button type="button" className="button secondary" disabled={unarchive.isPending} onClick={()=>unarchive.mutate()}>Восстановить</button>}<button type="button" className="icon-btn" onClick={requestClose} aria-label="Закрыть"><X /></button></div>
       </header>
       <div className="dialog-layout">
         <div className="dialog-main">
-          {editing ? <section className="dialog-section edit-task-form">
-            <label>Название<input autoFocus required maxLength={255} value={draftTitle} onChange={event => setDraftTitle(event.target.value)} /></label>
-            <label>Описание<textarea rows={6} maxLength={50000} value={draftDescription} onChange={event => setDraftDescription(event.target.value)} /><small className="field-hint">{draftDescription.length.toLocaleString('ru-RU')} / 50 000</small></label>
-            <div className="form-row">
-              <label>Приоритет<select value={draftPriority} onChange={event => setDraftPriority(event.target.value as Priority)}>{Object.entries(PRIORITY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-              <label><span><CalendarDays size={13} />Плановое начало</span><input type="date" value={draftStart} max={draftDue || undefined} onChange={event => setDraftStart(event.target.value)} /></label>
-              <label><span><CalendarDays size={13} />Дедлайн</span><input type="date" value={draftDue} min={draftStart || undefined} onChange={event => setDraftDue(event.target.value)} /></label>
-            </div>
-            <label>Исполнители</label>
-            {directory.isLoading ? <p className="muted">Загружаем список сотрудников…</p> : <AssigneePicker selected={draftAssignees} users={directory.data?.items ?? []} onChange={setDraftAssignees} />}
-            {(formError || update.error) && <p className="form-error">{formError || update.error?.message}</p>}
-            <div className="dialog-footer"><button type="button" className="button secondary" onClick={() => setEditing(false)}>Отмена</button><button type="button" className="button primary" disabled={!draftTitle.trim() || update.isPending} onClick={saveChanges}>Сохранить</button></div>
-          </section> : <>
-            <div className="task-properties">
-              <label>Статус<select disabled={!canTransition || nextStatuses.length === 0} value={currentTask.status} onChange={event => chooseStatus(event.target.value)}><option value={currentTask.status}>{STATUS_LABELS[currentTask.status]}</option>{nextStatuses.map(status => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}</select></label>
-              <label>Приоритет{canEdit?<select value={currentTask.priority} onChange={event=>priorityUpdate.mutate(event.target.value as Priority)}>{Object.entries(PRIORITY_LABELS).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>:<span className={'priority ' + priorityClass[currentTask.priority]}><i />{PRIORITY_LABELS[currentTask.priority]}</span>}{priorityUpdate.error&&<small className="form-error">Не удалось изменить приоритет.</small>}</label>
-              <label>Плановое начало<span>{displayDate(currentTask.planned_start_date)}</span></label>
-              <label>Фактическое начало<span>{currentTask.working_started_date ? displayDate(currentTask.working_started_date) : 'Не начаты'}</span></label>
-              <label>Срок выполнения<span className={isOverdue(currentTask) ? 'due overdue' : 'due'}>{displayDate(currentTask.planned_due_date)}</span></label>
-            </div>
-            <div className="task-extra-meta">
-              <div><small>Создатель</small><b>{usersById.has(currentTask.created_by) ? `${usersById.get(currentTask.created_by)?.first_name ?? ''} ${usersById.get(currentTask.created_by)?.last_name ?? ''}`.trim() : 'Загрузка…'}</b></div>
-              <div><small>Создана</small><b>{new Date(currentTask.created_at).toLocaleString('ru-RU')}</b></div>
-              <div><small>Текущий цикл</small><b>№ {currentTask.cycle_number}</b></div>
-              <div><small>Тип</small><b>{currentTask.type === 'regular' ? 'Повторяющаяся' : 'Обычная'}</b></div>
-            </div>
-            {pendingStatus && <section className="reason-panel"><label>Причина перехода<input required maxLength={2000} value={reason} onChange={event => setReason(event.target.value)} placeholder="Укажите причину" /></label>
-              <div className="dialog-footer"><button type="button" className="button secondary" onClick={() => { setPendingStatus(null); setReason('') }}>Отмена</button><button type="button" className="button primary" disabled={!reason.trim() || transition.isPending} onClick={() => transition.mutate({ status: pendingStatus, transitionReason: reason.trim() })}>Подтвердить</button></div>
-            </section>}
-            {(transition.error || archive.error || unarchive.error) && <p className="form-error">{transition.error?.message || archive.error?.message}</p>}
-            <section className="dialog-section"><h3>Описание</h3><p className="description-text">{currentTask.description || 'Описание не добавлено.'}</p></section>
-            <section className="dialog-section"><div className="section-heading"><h3>Исполнители</h3><span>{currentTask.assignee_ids.length}</span></div>
-              <div className="task-assignee-list">{currentTask.assignee_ids.length ? currentTask.assignee_ids.map(id => {
-                const assignee = usersById.get(id)
-                return <span className="assignee-chip" key={id}><span className="avatar small-avatar">{assignee?.first_name?.[0] ?? 'U'}{assignee?.last_name?.[0] ?? ''}</span>{assignee ? assignee.first_name + ' ' + assignee.last_name : id.slice(0, 8)}</span>
-              }) : <span className="muted">Исполнители не назначены.</span>}</div>
-            </section>
-          </>}
+          <div className="task-properties">
+            <label>Статус<select disabled={!canTransition || nextStatuses.length === 0} value={currentTask.status} onChange={event => chooseStatus(event.target.value)}><option value={currentTask.status}>{STATUS_LABELS[currentTask.status]}</option>{nextStatuses.map(status => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}</select></label>
+            <label>Приоритет{editing?<select value={draftPriority} onChange={event=>setDraftPriority(event.target.value as Priority)}>{Object.entries(PRIORITY_LABELS).map(([value,label])=><option key={value} value={value} style={{color:PRIORITY_OPTION_COLORS[value as Priority],fontWeight:650}}>{label}</option>)}</select>:canEdit?<select value={currentTask.priority} onChange={event=>priorityUpdate.mutate(event.target.value as Priority)}>{Object.entries(PRIORITY_LABELS).map(([value,label])=><option key={value} value={value} style={{color:PRIORITY_OPTION_COLORS[value as Priority],fontWeight:650}}>{label}</option>)}</select>:<span className={'priority '+priorityClass[currentTask.priority]}><i/>{PRIORITY_LABELS[currentTask.priority]}</span>}{priorityUpdate.error&&<small className="form-error">Не удалось изменить приоритет.</small>}</label>
+            <label>Плановое начало{editing?<DatePicker value={draftStart} max={draftDue||undefined} onChange={setDraftStart}/>:<span>{displayDate(currentTask.planned_start_date)}</span>}</label>
+            <label>Фактическое начало<span>{currentTask.working_started_date?displayDate(currentTask.working_started_date):'Не начаты'}</span></label>
+            <label>Срок выполнения{editing?<DatePicker value={draftDue} min={draftStart||undefined} onChange={setDraftDue}/>:<span className={isOverdue(currentTask)?'due overdue':'due'}>{displayDate(currentTask.planned_due_date)}</span>}</label>
+          </div>
+          <div className="task-extra-meta">
+            <div><small>Создатель</small><b>{usersById.has(currentTask.created_by)?`${usersById.get(currentTask.created_by)?.first_name??''} ${usersById.get(currentTask.created_by)?.last_name??''}`.trim():'Загрузка…'}</b></div>
+            <div><small>Создана</small><b>{new Date(currentTask.created_at).toLocaleString('ru-RU')}</b></div>
+            <div><small>Тип</small><b>{currentTask.type==='regular'?'Повторяющаяся':'Обычная'}</b></div>
+          </div>
+          {pendingStatus&&<section className="reason-panel"><label>Причина перехода<input required maxLength={2000} value={reason} onChange={event=>setReason(event.target.value)} placeholder="Укажите причину"/></label><div className="dialog-footer"><button type="button" className="button secondary" onClick={()=>{setPendingStatus(null);setReason('')}}>Отмена</button><button type="button" className="button primary" disabled={!reason.trim()||transition.isPending} onClick={()=>transition.mutate({status:pendingStatus,transitionReason:reason.trim()})}>Подтвердить</button></div></section>}
+          <section className="dialog-section"><h3>Описание</h3>{editing?<><textarea rows={6} maxLength={50000} value={draftDescription} onChange={event=>setDraftDescription(event.target.value)}/><small className="field-hint">{draftDescription.length.toLocaleString('ru-RU')} / 50 000</small></>:<p className="description-text">{currentTask.description||'Описание не добавлено.'}</p>}</section>
+          <section className="dialog-section"><div className="section-heading"><h3>Исполнители</h3><span>{editing?draftAssignees.length:currentTask.assignee_ids.length}</span></div>
+            {editing?<AssigneePicker selected={draftAssignees} users={directory.data?.items??[]} onChange={setDraftAssignees}/>:<div className="task-assignee-list">{currentTask.assignee_ids.length?currentTask.assignee_ids.map(id=>{const assignee=usersById.get(id);return <span className="assignee-chip" key={id}><span className="avatar small-avatar">{assignee?.first_name?.[0]??'U'}{assignee?.last_name?.[0]??''}</span>{assignee?assignee.first_name+' '+assignee.last_name:id.slice(0,8)}</span>}):<span className="muted">Исполнители не назначены.</span>}</div>}{currentTask.type==='regular'&&<small className="task-cycle-note">Период серии · № {currentTask.cycle_number}</small>}
+          </section>
+          {editing&&<>{(formError||update.error)&&<p className="form-error">{formError||update.error?.message}</p>}<div className="dialog-footer task-edit-actions"><button type="button" className="button secondary" onClick={()=>setEditing(false)}>Отмена</button><button type="button" className="button primary" disabled={!draftTitle.trim()||update.isPending} onClick={saveChanges}>Сохранить</button></div></>}
 
-          <div className="dialog-footer task-dialog-footer">{canEdit ? (currentTask.archived_at ? <button type="button" className="button primary" disabled={unarchive.isPending} onClick={()=>unarchive.mutate()}>Восстановить из архива</button> : archiveConfirm?<div className="archive-confirm-inline"><span>Архивировать задачу?</span><button type="button" className="button secondary" onClick={()=>setArchiveConfirm(false)}>Отмена</button><button type="button" className="button danger-ghost" disabled={!archiveReady||archive.isPending} onClick={()=>archive.mutate()}>{archiveReady?'Подтвердить':'Подтвердите через 3 с'}</button></div>:<button type="button" className="button danger-ghost" disabled={archive.isPending} onClick={()=>setArchiveConfirm(true)}>Архивировать</button>) : <span />}<button type="button" className="button secondary" onClick={onClose}>Закрыть</button></div>
+
         </div>
         <aside className="dialog-comments">
           <section className="dialog-section comments-section">
@@ -456,8 +463,8 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
           </section>
         </aside>
         <aside className="dialog-history"><div className="section-heading"><h3>История изменений</h3></div>
-          {history.isLoading ? <p className="muted">Загружаем историю…</p> : history.error ? <p className="form-error">Не удалось загрузить историю.</p> : history.data?.items.length ? history.data.items.map(item => (
-            <div className="history-item" key={item.id}><i /><div><b>{historyEventLabel(item.type)}</b><p>{historyDetails(item)}{item.reason && item.type !== 'status_changed' ? ' · ' + item.reason : ''}</p><small>{item.actor_id ? (() => { const actor = usersById.get(item.actor_id); return actor ? actor.first_name + ' ' + actor.last_name : 'Участник команды' })() : 'Система'}</small><time>{new Date(item.created_at).toLocaleString('ru-RU')}</time></div></div>
+          {history.isLoading ? <p className="muted">Загружаем историю…</p> : history.error ? <p className="form-error">Не удалось загрузить историю.</p> : history.data?.items.some(item=>item.type !== 'created') ? history.data.items.filter(item=>item.type !== 'created').map(item => (
+            <div className="history-item" key={item.id} title={`${historyDetails(item)}${item.reason ? ' · Причина: '+item.reason : ''}`}><i /><div><b>{item.type==='status_changed'?'Статус изменён':item.type==='updated'?'Данные изменены':historyEventLabel(item.type)}</b><time>{new Date(item.created_at).toLocaleString('ru-RU')}</time></div></div>
           )) : <p className="muted">Изменений пока нет.</p>}
         </aside>
       </div>
@@ -465,13 +472,15 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
   </div>
 }
 
-export function CreateTask({ onClose, onCreated, userIdForCreate }: { onClose: () => void; onCreated: () => void; userIdForCreate: string }) {
+export function CreateTask({ onClose, onCreated, userIdForCreate, initialStatus='planned' }: { onClose: () => void; onCreated: () => void; userIdForCreate: string; initialStatus?:TaskStatus }) {
   // Escape закрывает окно даже тогда, когда курсор находится в поле ввода.
   useEffect(() => {
-    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); onClose() } }
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); requestClose() } }
     window.addEventListener('keydown', closeOnEscape)
     return () => window.removeEventListener('keydown', closeOnEscape)
   }, [onClose])
+  const [closing,setClosing]=useState(false)
+  const requestClose=()=>{if(closing)return;setClosing(true);window.setTimeout(onClose,180)}
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [priority, setPriority] = useState<Priority>('normal')
@@ -482,8 +491,15 @@ export function CreateTask({ onClose, onCreated, userIdForCreate }: { onClose: (
   const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
   useEffect(()=>{if(directory.data?.items.some(item=>item.id===userIdForCreate)&&assignees.length===0)setAssignees([userIdForCreate])},[directory.data,userIdForCreate])
   const mutation = useMutation({
-    mutationFn: () => api.createTask({ title: title.trim(), description, priority, planned_start_date: start, planned_due_date: due, assignee_ids: assignees.length ? assignees : directory.data?.items.some(item=>item.id===userIdForCreate) ? [userIdForCreate] : [] }),
-    onSuccess: onCreated,
+    mutationFn: async () => {
+      const reason=initialStatus==='not_relevant'?window.prompt('Укажите причину, по которой задача неактуальна:')||'':''
+      if(initialStatus==='not_relevant'&&!reason.trim())throw new Error('Создание отменено: для статуса «Неактуально» требуется причина.')
+      const created = await api.createTask({ title: title.trim(), description, priority, planned_start_date: start, planned_due_date: due, assignee_ids: assignees.length ? assignees : directory.data?.items.some(item=>item.id===userIdForCreate) ? [userIdForCreate] : [] })
+      const paths:Record<TaskStatus,TaskStatus[]>={planned:[],in_progress:['in_progress'],reassessment:['in_progress','reassessment'],testing:['in_progress','testing'],successful:['in_progress','testing','successful'],not_relevant:['not_relevant']}
+      for(const status of paths[initialStatus]) await api.transition(created.id,status,reason)
+      return created
+    },
+    onSuccess: () => { setClosing(true); window.setTimeout(onCreated,180) },
   })
   function submit() {
     if (!title.trim()) { setFormError('Укажите название задачи.'); return }
@@ -491,17 +507,17 @@ export function CreateTask({ onClose, onCreated, userIdForCreate }: { onClose: (
     if (start && due && due < start) { setFormError('Дедлайн не может быть раньше планового начала.'); return }
     setFormError(''); mutation.mutate()
   }
-  return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
-    <form className="create-dialog task-form-dialog" role="dialog" aria-modal="true" onSubmit={event => { event.preventDefault(); submit() }}>
-      <header className="dialog-header"><div><div className="eyebrow">НОВАЯ ЗАДАЧА</div><h2>Создать задачу</h2></div><button type="button" className="icon-btn" onClick={onClose} aria-label="Закрыть"><X /></button></header>
+  return <div className={"modal-backdrop"+(closing?" closing":"")} onMouseDown={event => { if (event.target === event.currentTarget) requestClose() }}>
+    <form className={"create-dialog task-form-dialog"+(closing?" closing":"")} role="dialog" aria-modal="true" onSubmit={event => { event.preventDefault(); submit() }}>
+      <header className="dialog-header"><div><div className="eyebrow">НОВАЯ ЗАДАЧА</div><h2>Создать задачу</h2></div><button type="button" className="icon-btn" onClick={requestClose} aria-label="Закрыть"><X /></button></header>
       <div className="create-dialog-body">
-        <p className="task-skeleton-hint">Можно начать с одной строки — название обязательно, остальные сведения добавите позже.</p>
+        <p className="task-skeleton-hint">Можно начать с одной строки — название обязательно, остальные сведения добавите позже. {initialStatus!=='planned'&&<>Новая задача будет добавлена в колонку «{STATUS_LABELS[initialStatus]}».</>}</p>
         <label>Название<input autoFocus required maxLength={255} placeholder="Например, подготовить отчёт" value={title} onChange={event => setTitle(event.target.value)} /></label>
         <label>Описание<textarea rows={5} maxLength={50000} placeholder="Добавьте подробности и ожидаемый результат…" value={description} onChange={event => setDescription(event.target.value)} /><small className="field-hint">{description.length.toLocaleString('ru-RU')} / 50 000</small></label>
         <div className="form-row">
-          <label>Приоритет<select value={priority} onChange={event => setPriority(event.target.value as Priority)}>{Object.entries(PRIORITY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-          <label><span><CalendarDays size={13} />Плановое начало</span><input type="date" value={start} max={due || undefined} onChange={event => setStart(event.target.value)} /></label>
-          <label><span><CalendarDays size={13} />Дедлайн</span><input type="date" value={due} min={start || undefined} onChange={event => setDue(event.target.value)} /></label>
+          <label>Приоритет<select value={priority} onChange={event => setPriority(event.target.value as Priority)}>{Object.entries(PRIORITY_LABELS).map(([value, label]) => <option key={value} value={value} style={{color:PRIORITY_OPTION_COLORS[value as Priority],fontWeight:650}}>{label}</option>)}</select></label>
+          <label><span><CalendarDays size={13} />Плановое начало</span><DatePicker value={start} max={due || undefined} onChange={setStart} /></label>
+          <label><span><CalendarDays size={13} />Дедлайн</span><DatePicker value={due} min={start || undefined} onChange={setDue} /></label>
         </div>
         <div className="assignee-field"><div className="field-label">Исполнители <small>Можно выбрать нескольких</small></div>
           {directory.isLoading ? <p className="muted">Загружаем список сотрудников…</p> : <AssigneePicker selected={assignees} users={directory.data?.items ?? []} onChange={setAssignees} />}
@@ -509,7 +525,7 @@ export function CreateTask({ onClose, onCreated, userIdForCreate }: { onClose: (
         </div>
         {(formError || mutation.error) && <p className="form-error">{formError || mutation.error?.message}</p>}
       </div>
-      <div className="dialog-footer create-dialog-actions"><button type="button" className="button secondary" onClick={onClose}>Отмена</button><button type="submit" className="button primary" disabled={!title.trim() || mutation.isPending}>Создать задачу</button></div>
+      <div className="dialog-footer create-dialog-actions"><button type="button" className="button secondary" onClick={requestClose}>Отмена</button><button type="submit" className="button primary" disabled={!title.trim() || mutation.isPending}>Создать задачу</button></div>
     </form>
   </div>
 }
