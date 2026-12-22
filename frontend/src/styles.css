@@ -1004,3 +1004,11 @@ input,textarea,select{font-size:14px}
 :root[data-theme=light],:root[data-theme=kraft],:root[data-theme=creme]{--text-muted:#403a32}
 :root[data-theme=light] .muted,:root[data-theme=light] small,:root[data-theme=kraft] .muted,:root[data-theme=kraft] small,:root[data-theme=creme] .muted,:root[data-theme=creme] small{font-weight:550}
 @media(prefers-reduced-motion:reduce){.modal-backdrop,.task-dialog,.create-dialog,.filter-modal,.shortcut-help-dialog,.action-toast,.notification-toast,.task-view-enter,.report-results,.task-card-shell,.notification-item,.archive-row,.history-item,.comment,.kanban-column,.theme-option,.documentation-item p,.column-context-menu,.task-context-menu{animation:none!important}.documentation-item::details-content{transition:none!important}}
+
+/* Readability floor: interface text never falls below 14 CSS pixels. */
+.button,.text-button,.nav-link,.profile-meta b,.profile-meta small,.topbar-user,.task-toolbar,.task-sort,.view-switch button,.quick-filter,.task-list-table,.dialog-header h2,.dialog-section h3,.section-heading h3,.kanban-column h2,.task-card,.task-card>strong,.task-card>p,.task-card-meta,.notification-body b,.notification-actions .text-button,.task-properties label>span,.dialog-history b,.comment p,.comment-meta b,.task-calendar-date,.task-calendar-item>span,.task-calendar-legend>span,.task-calendar-hint,.archive-row-main b,.documentation-item summary,.documentation-item p,.settings-info-row,.settings-note{font-size:max(14px,1em)!important}
+.task-card{gap:8px}
+.kanban-column>header h2{line-height:1.25}
+.notification-item{cursor:default}
+.notification-item[title^="Дважды"]{cursor:pointer}
+.notification-item[title^="Дважды"]:hover{background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
