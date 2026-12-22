@@ -1057,3 +1057,20 @@ input,textarea,select{font-size:14px}
 .documentation-item::details-content{height:0;overflow:clip;transition:height 320ms var(--ease-ui),content-visibility 320ms allow-discrete}
 .documentation-item[open]::details-content{height:auto}
 @media(prefers-reduced-motion:reduce){.documentation-item::details-content{transition:none!important}}
+
+/* Inline global search: input remains in the top bar, results open directly below it. */
+.topbar-search-wrap{position:relative;display:flex;align-items:center;width:min(460px,38vw);min-width:240px}
+.topbar-search-wrap .topbar-search{width:100%;max-width:none}
+.global-search-popover{position:absolute;z-index:110;top:calc(100% + 8px);left:0;right:0;max-height:min(68vh,560px);overflow:auto;border:1px solid var(--border);border-radius:12px;background:var(--surface);box-shadow:var(--shadow);animation:dialog-in 260ms var(--ease-ui) both}
+.global-search-results{display:grid;gap:2px;padding:7px}
+.global-search-empty{padding:18px;color:var(--text-muted);font-size:14px;line-height:1.5}
+.global-search-result{display:flex;align-items:center;gap:11px;width:100%;padding:11px;border:0;border-radius:8px;background:transparent;color:var(--text);text-align:left;transition:background-color 220ms var(--ease-ui),transform 220ms var(--ease-ui)}
+.global-search-result:hover,.global-search-result.selected{background:var(--surface-2)}
+.global-search-result-icon{width:34px;height:34px;display:grid;place-items:center;flex:none;border-radius:8px;background:var(--surface-3);color:var(--accent)}
+.global-search-result-copy{display:grid;gap:4px;min-width:0;flex:1}
+.global-search-result-copy b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.global-search-result-copy small,.global-search-result-type{font-size:14px;color:var(--text-muted)}
+.global-search-result-type{white-space:nowrap}
+@media(max-width:900px){.topbar-search-wrap{width:min(420px,50vw);min-width:180px}}
+@media(max-width:640px){.topbar-search-wrap{width:100%;min-width:0}.global-search-result-type{display:none}}
+@media(prefers-reduced-motion:reduce){.global-search-popover,.global-search-result{animation:none!important;transition:none!important}}
