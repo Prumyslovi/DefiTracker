@@ -821,3 +821,9 @@ button:active:not(:disabled){transform:scale(.985)}
 .analytics-risk-track{height:12px;margin-bottom:12px}
 .analytics-risk-track i{background:linear-gradient(90deg,#35B58A,#E4A84F,#E46D78)}
 @media(max-width:850px){.analytics-insight-grid{grid-template-columns:1fr}}
+
+
+.recurring-completion{display:flex;align-items:center;gap:6px;margin-top:6px;color:var(--text-muted);font-size:10px;font-weight:500;cursor:pointer}
+.recurring-completion input{width:15px;height:15px;margin:0;accent-color:var(--accent)}
+.recurring-completion input:disabled{opacity:.45;cursor:not-allowed}
+.occurrence-complete{cursor:pointer}
