@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarDays, ChevronLeft, ChevronRight, CircleAlert, LayoutGrid, List, MoreHorizontal, Pencil, Plus, SlidersHorizontal, Users, X } from 'lucide-react'
 import { api } from '../../api'
@@ -303,6 +303,8 @@ function AssigneePicker({ selected, users, onChange }: {
 
 export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }: { task: Task; user: User; onClose: () => void; onChanged: () => void; shortcutsEnabled: boolean }) {
   const queryClient = useQueryClient()
+  const [closing,setClosing]=useState(false)
+  const requestClose=useCallback(()=>{if(closing)return;setClosing(true);window.setTimeout(onClose,180)},[closing,onClose])
   const [currentTask, setCurrentTask] = useState(task)
   const [comment, setComment] = useState('')
   const [reason, setReason] = useState('')
@@ -326,7 +328,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
     const previousOverflow = document.body.style.overflow
     const handleKeyDown = (event: KeyboardEvent) => {
       if (document.querySelector('.global-search-dialog')) return
-      if (event.key === 'Escape') { onClose(); return }
+      if (event.key === 'Escape') { requestClose(); return }
       const target = event.target as HTMLElement | null
       const typing = Boolean(target && (target.isContentEditable || ['INPUT','TEXTAREA','SELECT'].includes(target.tagName)))
       if (shortcutsEnabled && !typing && !event.ctrlKey && !event.metaKey && !event.altKey && event.key.toLowerCase() === 'e' && (user.role === 'admin' || currentTask.created_by === user.id)) { event.preventDefault(); setEditing(value => !value); return }
@@ -340,7 +342,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
     document.body.style.overflow = 'hidden'
     document.addEventListener('keydown', handleKeyDown)
     return () => { document.body.style.overflow = previousOverflow; document.removeEventListener('keydown', handleKeyDown) }
-  }, [onClose, editing, user.role, currentTask.created_by, user.id, shortcutsEnabled, comment])
+  }, [requestClose, editing, user.role, currentTask.created_by, user.id, shortcutsEnabled, comment])
 
   const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
   const history = useQuery({ queryKey: ['history', currentTask.id], queryFn: () => api.history(currentTask.id) })
@@ -377,8 +379,8 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
       queryClient.invalidateQueries({ queryKey: ['comments', currentTask.id] })
     },
   })
-  const archive = useMutation({ mutationFn: () => api.archive(currentTask.id, true), onSuccess: () => { onChanged(); onClose() } })
-  const unarchive = useMutation({ mutationFn: () => api.archive(currentTask.id, false), onSuccess: () => { onChanged(); onClose() } })
+  const archive = useMutation({ mutationFn: () => api.archive(currentTask.id, true), onSuccess: () => { onChanged(); requestClose() } })
+  const unarchive = useMutation({ mutationFn: () => api.archive(currentTask.id, false), onSuccess: () => { onChanged(); requestClose() } })
   const priorityUpdate=useMutation({mutationFn:(priority:Priority)=>api.updateTask(currentTask.id,{priority}),onSuccess:updated=>{setCurrentTask(updated);onChanged()}})
 
   function beginEditing() {
@@ -399,11 +401,11 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
     transition.mutate({ status: next, transitionReason: '' })
   }
 
-  return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
-    <section className="task-dialog" role="dialog" aria-modal="true" aria-label="Карточка задачи">
+  return <div className={"modal-backdrop"+(closing?" closing":"")} onMouseDown={event => { if (event.target === event.currentTarget) requestClose() }}>
+    <section className={"task-dialog"+(closing?" closing":"")} role="dialog" aria-modal="true" aria-label="Карточка задачи">
       <header className="dialog-header">
         <div className="dialog-title"><div className="eyebrow">ЗАДАЧА / {currentTask.id.slice(0, 8).toUpperCase()}</div>{editing?<input className="dialog-title-edit" aria-label="Название задачи" autoFocus maxLength={255} value={draftTitle} onChange={event=>setDraftTitle(event.target.value)}/>:<h2>{currentTask.title}</h2>}</div>
-        <div className="dialog-header-actions">{canEdit && !editing && <button type="button" className="button secondary" onClick={beginEditing}>Изменить</button>}{canEdit && !editing && !currentTask.archived_at && (archiveConfirm ? <><button type="button" className="button secondary" onClick={()=>setArchiveConfirm(false)}>Отмена</button><button type="button" className="button danger-ghost" disabled={!archiveReady||archive.isPending} onClick={()=>archive.mutate()}>{archiveReady?'Подтвердить':'Подтвердите через 3 с'}</button></> : <button type="button" className="button danger-ghost" disabled={archive.isPending} onClick={()=>setArchiveConfirm(true)}>Архивировать</button>)}{currentTask.archived_at && canEdit && <button type="button" className="button secondary" disabled={unarchive.isPending} onClick={()=>unarchive.mutate()}>Восстановить</button>}<button type="button" className="icon-btn" onClick={onClose} aria-label="Закрыть"><X /></button></div>
+        <div className="dialog-header-actions">{canEdit && !editing && <button type="button" className="button secondary" onClick={beginEditing}>Изменить</button>}{canEdit && !editing && !currentTask.archived_at && (archiveConfirm ? <><button type="button" className="button secondary" onClick={()=>setArchiveConfirm(false)}>Отмена</button><button type="button" className="button danger-ghost" disabled={!archiveReady||archive.isPending} onClick={()=>archive.mutate()}>{archiveReady?'Подтвердить':'Подтвердите через 3 с'}</button></> : <button type="button" className="button danger-ghost" disabled={archive.isPending} onClick={()=>setArchiveConfirm(true)}>Архивировать</button>)}{currentTask.archived_at && canEdit && <button type="button" className="button secondary" disabled={unarchive.isPending} onClick={()=>unarchive.mutate()}>Восстановить</button>}<button type="button" className="icon-btn" onClick={requestClose} aria-label="Закрыть"><X /></button></div>
       </header>
       <div className="dialog-layout">
         <div className="dialog-main">
@@ -459,10 +461,12 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
 export function CreateTask({ onClose, onCreated, userIdForCreate }: { onClose: () => void; onCreated: () => void; userIdForCreate: string }) {
   // Escape закрывает окно даже тогда, когда курсор находится в поле ввода.
   useEffect(() => {
-    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); onClose() } }
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); requestClose() } }
     window.addEventListener('keydown', closeOnEscape)
     return () => window.removeEventListener('keydown', closeOnEscape)
   }, [onClose])
+  const [closing,setClosing]=useState(false)
+  const requestClose=()=>{if(closing)return;setClosing(true);window.setTimeout(onClose,180)}
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [priority, setPriority] = useState<Priority>('normal')
@@ -482,9 +486,9 @@ export function CreateTask({ onClose, onCreated, userIdForCreate }: { onClose: (
     if (start && due && due < start) { setFormError('Дедлайн не может быть раньше планового начала.'); return }
     setFormError(''); mutation.mutate()
   }
-  return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
+  return <div className={"modal-backdrop"+(closing?" closing":"")} onMouseDown={event => { if (event.target === event.currentTarget) requestClose() }}>
     <form className="create-dialog task-form-dialog" role="dialog" aria-modal="true" onSubmit={event => { event.preventDefault(); submit() }}>
-      <header className="dialog-header"><div><div className="eyebrow">НОВАЯ ЗАДАЧА</div><h2>Создать задачу</h2></div><button type="button" className="icon-btn" onClick={onClose} aria-label="Закрыть"><X /></button></header>
+      <header className="dialog-header"><div><div className="eyebrow">НОВАЯ ЗАДАЧА</div><h2>Создать задачу</h2></div><button type="button" className="icon-btn" onClick={requestClose} aria-label="Закрыть"><X /></button></header>
       <div className="create-dialog-body">
         <p className="task-skeleton-hint">Можно начать с одной строки — название обязательно, остальные сведения добавите позже.</p>
         <label>Название<input autoFocus required maxLength={255} placeholder="Например, подготовить отчёт" value={title} onChange={event => setTitle(event.target.value)} /></label>
