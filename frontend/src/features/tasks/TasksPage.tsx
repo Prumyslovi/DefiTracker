@@ -471,7 +471,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
   </div>
 }
 
-export function CreateTask({ onClose, onCreated, userIdForCreate }: { onClose: () => void; onCreated: () => void; userIdForCreate: string }) {
+export function CreateTask({ onClose, onCreated, userIdForCreate, initialStatus='planned' }: { onClose: () => void; onCreated: () => void; userIdForCreate: string; initialStatus?:TaskStatus }) {
   // Escape закрывает окно даже тогда, когда курсор находится в поле ввода.
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); requestClose() } }
@@ -490,7 +490,16 @@ export function CreateTask({ onClose, onCreated, userIdForCreate }: { onClose: (
   const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
   useEffect(()=>{if(directory.data?.items.some(item=>item.id===userIdForCreate)&&assignees.length===0)setAssignees([userIdForCreate])},[directory.data,userIdForCreate])
   const mutation = useMutation({
-    mutationFn: () => api.createTask({ title: title.trim(), description, priority, planned_start_date: start, planned_due_date: due, assignee_ids: assignees.length ? assignees : directory.data?.items.some(item=>item.id===userIdForCreate) ? [userIdForCreate] : [] }),
+    mutationFn: async () => {
+      const created = await api.createTask({ title: title.trim(), description, priority, planned_start_date: start, planned_due_date: due, assignee_ids: assignees.length ? assignees : directory.data?.items.some(item=>item.id===userIdForCreate) ? [userIdForCreate] : [] })
+      const paths:Record<TaskStatus,TaskStatus[]>={planned:[],in_progress:['in_progress'],reassessment:['in_progress','reassessment'],testing:['in_progress','testing'],successful:['in_progress','testing','successful'],not_relevant:['not_relevant']}
+      for(const status of paths[initialStatus]) {
+        const reason=status==='not_relevant'?window.prompt('Укажите причину, по которой задача неактуальна:')||'':''
+        if(status==='not_relevant'&&!reason.trim())throw new Error('Создана задача в статусе «Запланировано»: для перехода в «Неактуально» требуется причина.')
+        await api.transition(created.id,status,reason)
+      }
+      return created
+    },
     onSuccess: () => { setClosing(true); window.setTimeout(onCreated,180) },
   })
   function submit() {
@@ -503,7 +512,7 @@ export function CreateTask({ onClose, onCreated, userIdForCreate }: { onClose: (
     <form className={"create-dialog task-form-dialog"+(closing?" closing":"")} role="dialog" aria-modal="true" onSubmit={event => { event.preventDefault(); submit() }}>
       <header className="dialog-header"><div><div className="eyebrow">НОВАЯ ЗАДАЧА</div><h2>Создать задачу</h2></div><button type="button" className="icon-btn" onClick={requestClose} aria-label="Закрыть"><X /></button></header>
       <div className="create-dialog-body">
-        <p className="task-skeleton-hint">Можно начать с одной строки — название обязательно, остальные сведения добавите позже.</p>
+        <p className="task-skeleton-hint">Можно начать с одной строки — название обязательно, остальные сведения добавите позже. {initialStatus!=='planned'&&<>Новая задача будет добавлена в колонку «{STATUS_LABELS[initialStatus]}».</>}</p>
         <label>Название<input autoFocus required maxLength={255} placeholder="Например, подготовить отчёт" value={title} onChange={event => setTitle(event.target.value)} /></label>
         <label>Описание<textarea rows={5} maxLength={50000} placeholder="Добавьте подробности и ожидаемый результат…" value={description} onChange={event => setDescription(event.target.value)} /><small className="field-hint">{description.length.toLocaleString('ru-RU')} / 50 000</small></label>
         <div className="form-row">
