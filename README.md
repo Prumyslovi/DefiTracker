@@ -143,7 +143,7 @@ cp .env.example .env
 chmod 600 .env
 ~~~
 
-Отредактируйте `.env`: задайте уникальные значения `POSTGRES_ADMIN_PASSWORD`, `APP_DB_PASSWORD`, `JWT_SECRET` и временный пароль администратора. Затем:
+Отредактируйте `.env`: задайте уникальные значения `POSTGRES_ADMIN_PASSWORD`, `APP_DB_PASSWORD`, `JWT_SECRET` и пароль администратора. Затем:
 
 ~~~bash
 docker compose config
