@@ -101,7 +101,8 @@ export function TasksPage(p: {
   const [todayPulse,setTodayPulse]=useState(false)
   const [hoveredCalendarTask,setHoveredCalendarTask]=useState<string|null>(null)
   const [columnMenu,setColumnMenu]=useState<{status:TaskStatus;x:number;y:number}|null>(null)
-  useEffect(()=>{if(!todayPulse)return;const timer=window.setTimeout(()=>setTodayPulse(false),2400);return()=>window.clearTimeout(timer)},[todayPulse])
+  useEffect(()=>{if(!todayPulse)return;const timer=window.setTimeout(()=>setTodayPulse(false),2700);return()=>window.clearTimeout(timer)},[todayPulse])
+  useEffect(()=>{if(!columnMenu)return;const close=()=>setColumnMenu(null);const escape=(event:KeyboardEvent)=>{if(event.key==='Escape')close()};window.addEventListener('click',close);window.addEventListener('keydown',escape);return()=>{window.removeEventListener('click',close);window.removeEventListener('keydown',escape)}},[columnMenu])
   const queryClient=useQueryClient()
   const [draggedTask,setDraggedTask]=useState<string|null>(null)
   const moveTask=useMutation({mutationFn:({id,status,reason}:{id:string;status:TaskStatus;reason?:string})=>api.transition(id,status,reason??''),onSuccess:()=>queryClient.invalidateQueries({queryKey:['tasks']}),onError:(error:Error)=>setMoveError(error.message || 'Не удалось изменить статус.')})
@@ -192,7 +193,7 @@ export function TasksPage(p: {
         <button type="button" className="text-button filter-reset" onClick={() => { p.setStatus(''); p.setPriority(''); p.setAssignee(''); p.setCreator(''); p.setCreatedFrom(''); p.setCreatedTo(''); setDueFrom(''); setDueTo(''); p.setOverdueOnly(false) }}>Сбросить фильтры</button>
       </div><footer className="dialog-footer"><button type="button" className="button primary" onClick={()=>setFiltersOpen(false)}>Показать задачи</button></footer></section></div>}
       {moveError&&<div className="action-toast action-toast-error" role="alert"><CircleAlert size={16}/><span>{moveError}</span><button type="button" aria-label="Закрыть" onClick={()=>setMoveError('')}><X size={14}/></button></div>}
-      {p.loading ? <div className="empty-state">Загружаем задачи…</div> : p.error ? <div className="empty-state error-state">Не удалось загрузить задачи. Обновите страницу.</div> : visibleTasks.length === 0 ? <div className="empty-state">По заданным условиям задачи не найдены.</div> : view === 'board' ? (
+      {p.loading ? <div className="empty-state">Загружаем задачи…</div> : p.error ? <div className="empty-state error-state">Не удалось загрузить задачи. Обновите страницу.</div> : visibleTasks.length === 0 && view !== 'board' ? <div className="empty-state">По заданным условиям задачи не найдены.</div> : view === 'board' ? (
         <div className="kanban-board task-view-enter">{BOARD_STATUSES.map(status => {
           const items = visibleTasks.filter(task => task.status === status)
           return <section className={'kanban-column'+(draggedTask?' drop-ready':'')} key={status}
@@ -278,7 +279,7 @@ export function TaskCard({ task, onClick, onDragStart, onMove }: { task: Task; o
       setMenuOpen(false)
     }
   }
-  return <div ref={menuRef} className="task-card-shell" draggable={Boolean(onDragStart)} onDragStart={event=>{if(onDragStart){event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',task.id);onDragStart(task.id)}}} onDragEnd={()=>onDragStart?.('')} onContextMenu={event => { event.preventDefault(); setMenuOpen(true) }}>
+  return <div ref={menuRef} className="task-card-shell" draggable={Boolean(onDragStart)} onDragStart={event=>{if(onDragStart){event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',task.id);onDragStart(task.id)}}} onDragEnd={()=>onDragStart?.('')} onContextMenu={event => { event.preventDefault(); event.stopPropagation(); setMenuOpen(true) }}>
     <button type="button" className="task-card" onClick={onClick}>
       <div className="task-card-top"><span className="task-id">#{task.id.slice(0, 8).toUpperCase()}</span><span className={'priority ' + priorityClass[task.priority]}><i />{PRIORITY_LABELS[task.priority]}</span></div>
       <strong>{task.title}</strong>
@@ -491,13 +492,11 @@ export function CreateTask({ onClose, onCreated, userIdForCreate, initialStatus=
   useEffect(()=>{if(directory.data?.items.some(item=>item.id===userIdForCreate)&&assignees.length===0)setAssignees([userIdForCreate])},[directory.data,userIdForCreate])
   const mutation = useMutation({
     mutationFn: async () => {
+      const reason=initialStatus==='not_relevant'?window.prompt('Укажите причину, по которой задача неактуальна:')||'':''
+      if(initialStatus==='not_relevant'&&!reason.trim())throw new Error('Создание отменено: для статуса «Неактуально» требуется причина.')
       const created = await api.createTask({ title: title.trim(), description, priority, planned_start_date: start, planned_due_date: due, assignee_ids: assignees.length ? assignees : directory.data?.items.some(item=>item.id===userIdForCreate) ? [userIdForCreate] : [] })
       const paths:Record<TaskStatus,TaskStatus[]>={planned:[],in_progress:['in_progress'],reassessment:['in_progress','reassessment'],testing:['in_progress','testing'],successful:['in_progress','testing','successful'],not_relevant:['not_relevant']}
-      for(const status of paths[initialStatus]) {
-        const reason=status==='not_relevant'?window.prompt('Укажите причину, по которой задача неактуальна:')||'':''
-        if(status==='not_relevant'&&!reason.trim())throw new Error('Создана задача в статусе «Запланировано»: для перехода в «Неактуально» требуется причина.')
-        await api.transition(created.id,status,reason)
-      }
+      for(const status of paths[initialStatus]) await api.transition(created.id,status,reason)
       return created
     },
     onSuccess: () => { setClosing(true); window.setTimeout(onCreated,180) },
