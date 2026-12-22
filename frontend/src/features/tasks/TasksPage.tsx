@@ -11,6 +11,7 @@ export const priorityClass: Record<Priority, string> = {
 }
 
 const BOARD_STATUSES = STATUSES
+const PRIORITY_OPTION_COLORS: Record<Priority,string> = { undefined:'#8290A3', low:'#8290A3', normal:'#4C9BE8', high:'#E4A84F', critical:'#E46D78' }
 const ALLOWED_TRANSITIONS: Record<TaskStatus, TaskStatus[]> = {
   planned: ['in_progress', 'not_relevant'],
   in_progress: ['planned', 'reassessment', 'testing', 'not_relevant'],
@@ -170,7 +171,7 @@ export function TasksPage(p: {
       </div>
       {filtersOpen && <div className="modal-backdrop filter-modal-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)setFiltersOpen(false)}}><section className="filter-modal" role="dialog" aria-modal="true"><header className="dialog-header"><div><div className="eyebrow">НАСТРОЙКА СПИСКА</div><h2>Фильтры задач</h2></div><button type="button" className="icon-btn" onClick={()=>setFiltersOpen(false)} aria-label="Закрыть"><X size={18}/></button></header><div className="task-filter-panel task-filter-extended">
         <label>Статус<select value={p.status} onChange={event => p.setStatus(event.target.value)}><option value="">Все статусы</option>{STATUSES.map(status => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}</select></label>
-        <label>Приоритет<select value={p.priority} onChange={event => p.setPriority(event.target.value)}><option value="">Все приоритеты</option>{Object.entries(PRIORITY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        <label>Приоритет<select value={p.priority} onChange={event => p.setPriority(event.target.value)}><option value="">Все приоритеты</option>{Object.entries(PRIORITY_LABELS).map(([value, label]) => <option key={value} value={value} style={{color:PRIORITY_OPTION_COLORS[value as Priority],fontWeight:650}}>{label}</option>)}</select></label>
         <label>Исполнитель<select value={p.assignee} onChange={event => p.setAssignee(event.target.value)}><option value="">Все исполнители</option>{users.map(item => <option key={item.id} value={item.id}>{item.first_name} {item.last_name}</option>)}</select></label>
         <label>Создатель<select value={p.creator} onChange={event => p.setCreator(event.target.value)}><option value="">Все создатели</option>{users.map(item => <option key={item.id} value={item.id}>{item.first_name} {item.last_name}</option>)}</select></label>
         <label>Созданы с<DatePicker value={p.createdFrom} max={p.createdTo || undefined} onChange={p.setCreatedFrom} /></label>
@@ -188,7 +189,7 @@ export function TasksPage(p: {
             onDragOver={event=>{event.preventDefault();event.dataTransfer.dropEffect='move'}}
             onDrop={event=>{event.preventDefault();const id=event.dataTransfer.getData('text/plain')||draggedTask||'';const task=visibleTasks.find(item=>item.id===id);setDraggedTask(null);if(task&&task.status!==status&&ALLOWED_TRANSITIONS[task.status].includes(status)){const needsReason=status==='not_relevant'||task.status==='successful';const reason=needsReason?window.prompt('Укажите причину перехода статуса:'):'';if(needsReason&&!reason?.trim())return;setMoveError('');moveTask.mutate({id,status,reason:reason??''})}else if(task&&task.status!==status){setMoveError('Для этой задачи такой переход статуса недоступен.')}}}>
             <header><i className={'status-dot status-' + status} /><h2>{STATUS_LABELS[status]}</h2><span className="kanban-count">{items.length}</span></header>
-            <div className="kanban-cards">{items.length === 0 ? <div className="column-empty">Перетащите задачу сюда</div> : items.map(task => <TaskCard key={task.id} task={task} onClick={() => p.onOpen(task)} onDragStart={id=>{setDraggedTask(id)}} />)}</div>
+            <div className="kanban-cards">{items.length === 0 ? <div className="column-empty">Перетащите задачу сюда</div> : items.map(task => <TaskCard key={task.id+"-"+task.status} task={task} onClick={() => p.onOpen(task)} onDragStart={id=>{setDraggedTask(id)}} />)}</div>
           </section>
         })}</div>
       ) : view === 'calendar' ? (
@@ -407,7 +408,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
         <div className="dialog-main">
           <div className="task-properties">
             <label>Статус<select disabled={!canTransition || nextStatuses.length === 0} value={currentTask.status} onChange={event => chooseStatus(event.target.value)}><option value={currentTask.status}>{STATUS_LABELS[currentTask.status]}</option>{nextStatuses.map(status => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}</select></label>
-            <label>Приоритет{editing?<select value={draftPriority} onChange={event=>setDraftPriority(event.target.value as Priority)}>{Object.entries(PRIORITY_LABELS).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>:canEdit?<select value={currentTask.priority} onChange={event=>priorityUpdate.mutate(event.target.value as Priority)}>{Object.entries(PRIORITY_LABELS).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select>:<span className={'priority '+priorityClass[currentTask.priority]}><i/>{PRIORITY_LABELS[currentTask.priority]}</span>}{priorityUpdate.error&&<small className="form-error">Не удалось изменить приоритет.</small>}</label>
+            <label>Приоритет{editing?<select value={draftPriority} onChange={event=>setDraftPriority(event.target.value as Priority)}>{Object.entries(PRIORITY_LABELS).map(([value,label])=><option key={value} value={value} style={{color:PRIORITY_OPTION_COLORS[value as Priority],fontWeight:650}}>{label}</option>)}</select>:canEdit?<select value={currentTask.priority} onChange={event=>priorityUpdate.mutate(event.target.value as Priority)}>{Object.entries(PRIORITY_LABELS).map(([value,label])=><option key={value} value={value} style={{color:PRIORITY_OPTION_COLORS[value as Priority],fontWeight:650}}>{label}</option>)}</select>:<span className={'priority '+priorityClass[currentTask.priority]}><i/>{PRIORITY_LABELS[currentTask.priority]}</span>}{priorityUpdate.error&&<small className="form-error">Не удалось изменить приоритет.</small>}</label>
             <label>Плановое начало{editing?<DatePicker value={draftStart} max={draftDue||undefined} onChange={setDraftStart}/>:<span>{displayDate(currentTask.planned_start_date)}</span>}</label>
             <label>Фактическое начало<span>{currentTask.working_started_date?displayDate(currentTask.working_started_date):'Не начаты'}</span></label>
             <label>Срок выполнения{editing?<DatePicker value={draftDue} min={draftStart||undefined} onChange={setDraftDue}/>:<span className={isOverdue(currentTask)?'due overdue':'due'}>{displayDate(currentTask.planned_due_date)}</span>}</label>
@@ -422,7 +423,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
           <section className="dialog-section"><div className="section-heading"><h3>Исполнители</h3><span>{editing?draftAssignees.length:currentTask.assignee_ids.length}</span></div>
             {editing?<AssigneePicker selected={draftAssignees} users={directory.data?.items??[]} onChange={setDraftAssignees}/>:<div className="task-assignee-list">{currentTask.assignee_ids.length?currentTask.assignee_ids.map(id=>{const assignee=usersById.get(id);return <span className="assignee-chip" key={id}><span className="avatar small-avatar">{assignee?.first_name?.[0]??'U'}{assignee?.last_name?.[0]??''}</span>{assignee?assignee.first_name+' '+assignee.last_name:id.slice(0,8)}</span>}):<span className="muted">Исполнители не назначены.</span>}</div>}
           </section>
-          {editing&&<><label className="task-edit-title-label">Название<input value={draftTitle} maxLength={255} onChange={event=>setDraftTitle(event.target.value)}/></label>{(formError||update.error)&&<p className="form-error">{formError||update.error?.message}</p>}<div className="dialog-footer task-edit-actions"><button type="button" className="button secondary" onClick={()=>setEditing(false)}>Отмена</button><button type="button" className="button primary" disabled={!draftTitle.trim()||update.isPending} onClick={saveChanges}>Сохранить</button></div></>}
+          {editing&&<>{(formError||update.error)&&<p className="form-error">{formError||update.error?.message}</p>}<div className="dialog-footer task-edit-actions"><button type="button" className="button secondary" onClick={()=>setEditing(false)}>Отмена</button><button type="button" className="button primary" disabled={!draftTitle.trim()||update.isPending} onClick={saveChanges}>Сохранить</button></div></>}
 
 
         </div>
@@ -488,7 +489,7 @@ export function CreateTask({ onClose, onCreated, userIdForCreate }: { onClose: (
         <label>Название<input autoFocus required maxLength={255} placeholder="Например, подготовить отчёт" value={title} onChange={event => setTitle(event.target.value)} /></label>
         <label>Описание<textarea rows={5} maxLength={50000} placeholder="Добавьте подробности и ожидаемый результат…" value={description} onChange={event => setDescription(event.target.value)} /><small className="field-hint">{description.length.toLocaleString('ru-RU')} / 50 000</small></label>
         <div className="form-row">
-          <label>Приоритет<select value={priority} onChange={event => setPriority(event.target.value as Priority)}>{Object.entries(PRIORITY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <label>Приоритет<select value={priority} onChange={event => setPriority(event.target.value as Priority)}>{Object.entries(PRIORITY_LABELS).map(([value, label]) => <option key={value} value={value} style={{color:PRIORITY_OPTION_COLORS[value as Priority],fontWeight:650}}>{label}</option>)}</select></label>
           <label><span><CalendarDays size={13} />Плановое начало</span><DatePicker value={start} max={due || undefined} onChange={setStart} /></label>
           <label><span><CalendarDays size={13} />Дедлайн</span><DatePicker value={due} min={start || undefined} onChange={setDue} /></label>
         </div>
