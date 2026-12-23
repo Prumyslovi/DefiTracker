@@ -9,7 +9,7 @@ type Draft={title:string;content:string;color:string;is_pinned:boolean}
 type Win={key:string;noteId:string;draft:Draft;attachments:Note['attachments'];x:number;y:number;minimized:boolean;editingTitle:boolean;z:number;dirty:boolean}
 type PendingRef={key:string;kind:'task'|'person'|'request';id:string;label:string;from:number;to:number;token:number}
 const colors=['yellow','blue','green','pink','purple','gray']
-const normalizeSearch=(value:string)=>value.toLocaleLowerCase('ru').replace(/\\s+/g,'')
+const normalizeSearch=(value:string)=>value.toLocaleLowerCase('ru').replace(/\s+/g,'')
 function fileIcon(type:string){if(type.startsWith('image/'))return ImageIcon;if(type.includes('pdf')||type.startsWith('text/'))return FileText;if(type.includes('sheet')||type.includes('excel')||type.includes('csv'))return FileSpreadsheet;return FileIcon}
 export function NoteBody({content,onOpen,onToggle}:{content:string;onOpen:(kind:string,id:string)=>void;onToggle?:(line:number,checked:boolean)=>void}){
  const lines=content.split('\n');const nodes:ReactNode[]=[];let i=0
