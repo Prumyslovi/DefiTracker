@@ -1188,3 +1188,10 @@ input,textarea,select{font-size:14px}
 .helpdesk-request-list.is-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
 .helpdesk-request-list.is-cards .helpdesk-request-card{min-width:0;text-align:left}
 @media(max-width:760px){.helpdesk-request-list.is-list .helpdesk-request-card{grid-template-columns:1fr;gap:6px}.helpdesk-request-list.is-list .helpdesk-request-card>footer{flex-direction:row;flex-wrap:wrap}}
+
+
+/* Helpdesk impact guidance */
+.helpdesk-impact-guidance{display:grid;gap:7px;margin-top:10px;padding:12px 14px;border:1px solid var(--border,#34383f);border-radius:10px;background:var(--surface-2,rgba(255,255,255,.025));font-size:13px;line-height:1.45}
+.helpdesk-impact-guidance p{margin:0}
+.helpdesk-impact-warning{margin:10px 0 0;padding:12px 14px;border:1px solid rgba(226,165,55,.55);border-left:4px solid #d99a2b;border-radius:8px;background:rgba(217,154,43,.10);color:var(--text,#eee);font-size:13px;line-height:1.45}
+.helpdesk-impact-warning b{color:#e5ad4f}
