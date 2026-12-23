@@ -1368,3 +1368,15 @@ input,textarea,select{font-size:14px}
 .helpdesk-admin-request-form textarea{width:100%;min-height:130px;resize:vertical}
 .helpdesk-admin-request-form footer{display:flex;justify-content:flex-end;gap:9px;padding-top:12px;border-top:1px solid var(--border)}
 @media(max-width:620px){.helpdesk-admin-request-form{grid-template-columns:1fr;padding:15px}.helpdesk-admin-request-form>*{grid-column:1/-1}}
+
+/* Notes: content-driven window height and first-party delete confirmation. */
+.note-floating-window:not(.minimized){height:auto;min-height:320px;max-height:calc(100vh - 24px)}
+.note-floating-window .notes-rich-editor{flex:0 1 auto;min-height:110px;max-height:calc(100vh - 300px)}
+.note-floating-window .notes-rich-editor .tiptap{flex:0 1 auto;min-height:110px;max-height:calc(100vh - 365px);overflow-y:auto}
+.note-floating-window .notes-rich-editor-content{min-height:110px}
+.note-delete-backdrop{z-index:500}
+.note-delete-dialog{width:min(440px,calc(100vw - 32px));padding:22px;border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
+.note-delete-dialog h2{margin:0 0 9px;font-size:17px}
+.note-delete-dialog p{margin:0;color:var(--text-muted);font-size:12px;line-height:1.55}
+.note-delete-dialog>div{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+@media(max-width:600px){.note-floating-window:not(.minimized){height:auto;min-height:300px;max-height:calc(100vh - 24px)}.note-floating-window .notes-rich-editor .tiptap{max-height:calc(100vh - 340px)}}
