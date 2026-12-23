@@ -1,7 +1,7 @@
 {
   "name": "defitracker-frontend",
   "private": true,
-  "version": "0.1.0",
+  "version": "2026.12.1+release.1",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
@@ -14,7 +14,11 @@
     "lucide-react": "^0.555.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-router-dom": "^7.9.5"
+    "react-router-dom": "^7.9.5",
+    "@tiptap/react": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
+    "@tiptap/markdown": "^3.35.2",
+    "@tiptap/extension-underline": "^3.35.2"
   },
   "devDependencies": {
     "@types/node": "^22.15.30",

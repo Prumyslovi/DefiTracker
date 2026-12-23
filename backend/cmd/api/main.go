@@ -22,6 +22,8 @@ import (
 	recapp "defitracker/internal/application/recurrence"
 	userapp "defitracker/internal/application/users"
 	searchapp "defitracker/internal/application/search"
+ notesapp "defitracker/internal/application/notes"
+ helpdeskapp "defitracker/internal/application/helpdesk"
 	"defitracker/internal/config"
 	"defitracker/internal/infrastructure/postgres"
 	"defitracker/internal/infrastructure/security"
@@ -75,7 +77,7 @@ func main() {
 	authHandler := httpserver.NewAuthHandler(authService)
 	taskRepository := postgres.NewTaskRepository(pool)
 	taskService := taskapp.NewService(taskRepository)
-	taskHandler := httpserver.NewTaskHandler(taskService)
+	taskHandler := httpserver.NewTaskHandler(taskService, pool)
 	managementUserRepository := postgres.NewUserManagementRepository(pool)
 	userService := userapp.NewService(managementUserRepository, security.HashPasswordContext, security.VerifyPasswordContext)
 	userHandler := httpserver.NewUserHandler(userService)
@@ -95,16 +97,21 @@ func main() {
 	searchRepository := postgres.NewGlobalSearchRepository(pool)
 	searchService := searchapp.NewService(searchRepository)
 	searchHandler := httpserver.NewSearchHandler(searchService)
+ notesRepository := postgres.NewNotesRepository(pool)
+ notesHandler := httpserver.NewNotesHandler(notesapp.NewService(notesRepository), pool)
+ helpdeskRepository := postgres.NewHelpdeskRepository(pool)
+ helpdeskService := helpdeskapp.NewService(helpdeskRepository)
+ helpdeskHandler := httpserver.NewHelpdeskHandler(helpdeskService, pool, []byte(cfg.JWTSecret))
 
 	router := httpserver.NewRouter(pool, tokenManager, authHandler, taskHandler,
-		userHandler, recurrenceHandler, notificationHandler, analyticsHandler, searchHandler)
+		userHandler, recurrenceHandler, notificationHandler, analyticsHandler, searchHandler, notesHandler, helpdeskHandler)
 
 	workerCtx, workerCancel := context.WithCancel(context.Background())
 	var workerWG sync.WaitGroup
 	workerWG.Add(1)
 	go func() {
 		defer workerWG.Done()
-		runBackgroundWorker(workerCtx, recurrenceService, notificationService)
+		runBackgroundWorker(workerCtx, recurrenceService, notificationService, helpdeskService)
 	}()
 
 	server := &http.Server{
@@ -143,35 +150,30 @@ func main() {
 }
 
 
-func runBackgroundWorker(ctx context.Context, recurring *recapp.Service, notifications *notifyapp.Service) {
-	process := func() {
-		recurringCtx, recurringCancel := context.WithTimeout(ctx, 30*time.Second)
-		count, err := recurring.ProcessDue(recurringCtx)
-		recurringCancel()
-		if err != nil {
-			log.Printf("Не удалось обработать повторяющиеся задачи: %v", err)
-		} else if count > 0 {
-			log.Printf("Создано новых повторяющихся задач: %d", count)
-		}
+func runBackgroundWorker(ctx context.Context, recurring *recapp.Service, notifications *notifyapp.Service, helpdesk *helpdeskapp.Service) {
+ process := func() {
+  recurringCtx, recurringCancel := context.WithTimeout(ctx, 30*time.Second)
+  count, err := recurring.ProcessDue(recurringCtx)
+  recurringCancel()
+  if err != nil { log.Printf("Не удалось обработать повторяющиеся задачи: %v", err) } else if count > 0 { log.Printf("Создано новых повторяющихся задач: %d", count) }
 
-		notificationCtx, notificationCancel := context.WithTimeout(ctx, 30*time.Second)
-		reminders, err := notifications.GenerateDeadlineReminders(notificationCtx)
-		notificationCancel()
-		if err != nil {
-			log.Printf("Не удалось создать напоминания о сроках: %v", err)
-		} else if reminders > 0 {
-			log.Printf("Создано напоминаний о сроках: %d", reminders)
-		}
-	}
-	process()
-	ticker := time.NewTicker(time.Minute)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			process()
-		}
-	}
+  notificationCtx, notificationCancel := context.WithTimeout(ctx, 30*time.Second)
+  reminders, err := notifications.GenerateDeadlineReminders(notificationCtx)
+  notificationCancel()
+  if err != nil { log.Printf("Не удалось создать напоминания о сроках: %v", err) } else if reminders > 0 { log.Printf("Создано напоминаний о сроках: %d", reminders) }
+
+  helpdeskCtx, helpdeskCancel := context.WithTimeout(ctx, 30*time.Second)
+  due, dueErr := helpdesk.ProcessDueReminders(helpdeskCtx)
+  helpdeskCancel()
+  if dueErr != nil { log.Printf("Не удалось обработать отложенные заявки Helpdesk: %v", dueErr) } else if due > 0 { log.Printf("Возвращено на рассмотрение отложенных заявок: %d", due) }
+ }
+ process()
+ ticker := time.NewTicker(time.Minute)
+ defer ticker.Stop()
+ for {
+  select {
+  case <-ctx.Done(): return
+  case <-ticker.C: process()
+  }
+ }
 }

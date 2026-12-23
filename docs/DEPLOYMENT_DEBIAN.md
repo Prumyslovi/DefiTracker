@@ -43,7 +43,7 @@ docker compose version
 
 ## Переменные окружения
 
-Скопируйте шаблон `.env.example` в `.env` в корне проекта и замените все значения секретов. Минимально нужны:
+Скопируйте шаблон `.env.example` в `.env` в корне проекта и замените все значения секретов. Если стандартные порты заняты, измените `POSTGRES_PORT` (5433), `BACKEND_PORT` (8080) и/или `FRONTEND_PORT` (3000); меняются только host-порты, внутренняя сеть Docker остаётся прежней. Минимально нужны:
 
 ```bash
 cp .env.example .env
@@ -77,7 +77,7 @@ chmod 600 .env
 ```bash
 git clone https://github.com/Prumyslovi/DefiTracker.git
 cd DefiTracker
-git switch development
+git switch main
 cp .env.example .env
 chmod 600 .env
 ```
@@ -136,6 +136,26 @@ docker compose exec postgres psql -U defitracker_admin -d defitracker -c "SELECT
 docker compose cp database/migrations/004_recurring_series_management.sql postgres:/tmp/004.sql
 docker compose exec postgres psql -U defitracker_admin -d defitracker -f /tmp/004.sql
 ```
+
+Для версии с привязкой заявок к уведомлениям примените миграцию 009 на существующей базе. Скрипты из `database/init` выполняются PostgreSQL только при первом создании пустого тома и не обновляют уже существующий том автоматически.
+
+```bash
+docker compose stop backend
+docker compose cp database/migrations/009_notification_request_reference.sql postgres:/tmp/009.sql
+docker compose exec postgres psql -U defitracker_admin -d defitracker -v ON_ERROR_STOP=1 -f /tmp/009.sql
+```
+
+Для постоянного отображения персональных ссылок сотрудников примените миграцию 010. Она добавляет поле для шифротекста ссылки; существующие заявки и их вложения не изменяются. Секрет `JWT_SECRET` должен оставаться стабильным, поскольку от него выводится ключ шифрования ссылок.
+
+```bash
+docker compose cp database/migrations/010_helpdesk_encrypted_form_token.sql postgres:/tmp/010.sql
+docker compose exec postgres psql -U defitracker_admin -d defitracker -v ON_ERROR_STOP=1 -f /tmp/010.sql
+
+docker compose cp database/migrations/011_helpdesk_completion_for_deferred.sql postgres:/tmp/011.sql
+docker compose exec postgres psql -U defitracker_admin -d defitracker -v ON_ERROR_STOP=1 -f /tmp/011.sql
+```
+
+Миграция 011 корректирует автоматическое завершение заявки: она закроется после успеха всех связанных задач, даже если на этот момент заявка отложена или возвращена на рассмотрение. Отказ не переопределяется.
 
 Затем пересоберите сервисы:
 

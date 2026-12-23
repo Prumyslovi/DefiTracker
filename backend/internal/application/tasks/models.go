@@ -29,6 +29,7 @@ type CreateInput struct {
 	PlannedStartDate *time.Time
 	PlannedDueDate   *time.Time
 	AssigneeIDs      []string
+	HelpdeskRequestIDs []string
 }
 
 type UpdateInput struct {
@@ -39,6 +40,7 @@ type UpdateInput struct {
 	PlannedDueDate   **time.Time
 	AddAssigneeIDs   []string
 	RemoveAssigneeIDs []string
+	AddHelpdeskRequestIDs []string
 }
 
 type Filter struct {

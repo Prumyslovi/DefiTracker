@@ -2,7 +2,7 @@ import { writeClientLog } from './logger'
 import type { Comment, Dashboard, HistoryItem, HistoryReportItem, Notification, Page, RecurringOccurrence, RecurringSeries, RecurringSeriesComment, Task, User } from './types'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
-import type { GlobalSearchResult } from './types'
+import type { GlobalSearchResult, Note, HelpdeskRequest, PublicHelpdeskRequest, HelpdeskSubmitter, HelpdeskEvent, HelpdeskNotification } from './types'
 
 type Tokens = { access_token: string; refresh_token: string; expires_in: number; user: User }
 let accessToken: string | null = null
@@ -50,10 +50,17 @@ const ERROR_TRANSLATIONS: Record<string, string> = {
   'invalid status transition': 'Такой переход между статусами недопустим.',
   'reason is required': 'Укажите причину изменения статуса.',
   'task operation failed': 'Не удалось выполнить операцию с задачей.',
+  'helpdesk transition conflict': 'Статус заявки уже изменился или такой переход сейчас недопустим. Обновите заявку и повторите действие.',
+  'invalid helpdesk input': 'Проверьте заполнение полей заявки.',
+  'helpdesk item not found': 'Заявка или сотрудник не найдены.',
+  'helpdesk operation failed': 'Не удалось выполнить операцию с заявкой. Повторите попытку или проверьте журнал backend.',
   'too many login attempts': 'Слишком много попыток входа. Попробуйте позже.',
   'authentication temporarily unavailable': 'Служба авторизации временно недоступна.',
 }
 async function request<T>(path:string, init:RequestInit = {}, retry=true):Promise<T> {
+  // После перезагрузки access-токен находится только в памяти; сначала обновляем сессию по refresh-токену.
+  // Это предотвращает пачку ожидаемых 401 на каждом первом запросе при открытии приложения.
+  if (retry && !accessToken && refreshToken) await refreshSession()
   const headers = new Headers(init.headers)
   if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type','application/json')
   if (accessToken) headers.set('Authorization',`Bearer ${accessToken}`)
@@ -69,8 +76,9 @@ async function request<T>(path:string, init:RequestInit = {}, retry=true):Promis
     })
     const message='Не удалось связаться с сервером. Проверьте, запущен ли DefiTracker.'; if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('defitracker:toast',{detail:{message}})); throw new Error(message)
   }
-  if (response.status===401 && retry && refreshToken && await refreshSession()) {
-    return request<T>(path,init,false)
+  if (response.status===401 && retry) {
+    if (refreshToken && await refreshSession()) return request<T>(path,init,false)
+    if (typeof window!=='undefined') window.dispatchEvent(new CustomEvent('defitracker:unauthorized'))
   }
   if (!response.ok) {
     const body = await response.json().catch(()=>({}))
@@ -95,6 +103,29 @@ async function request<T>(path:string, init:RequestInit = {}, retry=true):Promis
   return response.json() as Promise<T>
 }
 export const api = {
+  notes:()=>request<{items:Note[]}>('/notes'),
+  saveNote:(id:string,input:unknown)=>request<Note>(id?'/notes/'+encodeURIComponent(id):'/notes',{method:id?'PUT':'POST',body:JSON.stringify(input)}),
+  deleteNote:(id:string)=>request<void>('/notes/'+encodeURIComponent(id),{method:'DELETE'}),
+  uploadNoteAttachment:(id:string,file:File)=>{const body=new FormData();body.append('file',file);return request<{id:string;name:string;media_type:string;size_bytes:number}>('/notes/'+encodeURIComponent(id)+'/attachments',{method:'POST',body})},
+  deleteNoteAttachment:(id:string,attachmentId:string)=>request<void>('/notes/'+encodeURIComponent(id)+'/attachments/'+encodeURIComponent(attachmentId),{method:'DELETE'}),
+  downloadNoteAttachment:async(id:string,attachmentId:string)=>{const path='/notes/'+encodeURIComponent(id)+'/attachments/'+encodeURIComponent(attachmentId);let response=await fetch(API_BASE+path,{headers:accessToken?{Authorization:'Bearer '+accessToken}:{}});if(response.status===401&&refreshToken&&await refreshSession())response=await fetch(API_BASE+path,{headers:accessToken?{Authorization:'Bearer '+accessToken}:{}});if(!response.ok)throw new Error('Не удалось открыть вложение');return response.blob()},
+  helpdeskRequests:()=>request<{items:HelpdeskRequest[];new_count:number;deferred_count:number}>('/helpdesk/requests'),
+  helpdeskRequest:(id:string)=>request<HelpdeskRequest>('/helpdesk/requests/'+encodeURIComponent(id)),
+  helpdeskSubmitters:()=>request<{items:HelpdeskSubmitter[]}>('/helpdesk/submitters'),
+  createHelpdeskSubmitter:(input:unknown)=>request<{submitter:HelpdeskSubmitter;form_token:string}>('/helpdesk/submitters',{method:'POST',body:JSON.stringify(input)}),
+  rotateHelpdeskSubmitterLink:(id:string)=>request<{form_token:string}>('/helpdesk/submitters/'+encodeURIComponent(id)+'/link',{method:'POST'}),
+  createHelpdeskRequest:(input:unknown)=>request<HelpdeskRequest>('/helpdesk/requests',{method:'POST',body:JSON.stringify(input)}),
+  updateHelpdeskDetails:(id:string,input:unknown)=>request<HelpdeskRequest>('/helpdesk/requests/'+encodeURIComponent(id)+'/details',{method:'PATCH',body:JSON.stringify(input)}),
+  helpdeskStatus:(id:string,input:unknown)=>request<HelpdeskRequest>('/helpdesk/requests/'+encodeURIComponent(id)+'/status',{method:'PATCH',body:JSON.stringify(input)}),
+  linkHelpdeskTask:(id:string,task_id:string)=>request<HelpdeskRequest>('/helpdesk/requests/'+encodeURIComponent(id)+'/tasks',{method:'POST',body:JSON.stringify({task_id})}),
+  helpdeskEvents:(id:string)=>request<{items:HelpdeskEvent[]}>('/helpdesk/requests/'+encodeURIComponent(id)+'/events'),
+  publicHelpdeskForm:(token:string)=>request<{submitter:HelpdeskSubmitter}>('/helpdesk/form/'+encodeURIComponent(token),{},false),
+  publicHelpdeskRequests:(token:string)=>request<{items:PublicHelpdeskRequest[]}>('/helpdesk/form/'+encodeURIComponent(token)+'/requests',{},false),
+  submitHelpdesk:(token:string,input:unknown)=>request<HelpdeskRequest>('/helpdesk/form/'+encodeURIComponent(token)+'/requests',{method:'POST',body:JSON.stringify(input)},false),
+  publicHelpdeskNotifications:(token:string)=>request<{items:HelpdeskNotification[]}>('/helpdesk/form/'+encodeURIComponent(token)+'/notifications',{},false),
+  uploadHelpdeskAttachment:(token:string,id:string,file:File)=>{const body=new FormData();body.append('file',file);return request<{id:string;name:string;media_type:string;size_bytes:number}>('/helpdesk/form/'+encodeURIComponent(token)+'/requests/'+encodeURIComponent(id)+'/attachments',{method:'POST',body},false)},
+  uploadHelpdeskRequestAttachment:(id:string,file:File)=>{const body=new FormData();body.append('file',file);return request<{id:string;name:string;media_type:string;size_bytes:number}>('/helpdesk/requests/'+encodeURIComponent(id)+'/attachments',{method:'POST',body})},
+  downloadHelpdeskAttachment:async(id:string,attachmentId:string)=>{const path='/helpdesk/requests/'+encodeURIComponent(id)+'/attachments/'+encodeURIComponent(attachmentId);let response=await fetch(API_BASE+path,{headers:accessToken?{Authorization:'Bearer '+accessToken}:{}});if(response.status===401&&refreshToken&&await refreshSession())response=await fetch(API_BASE+path,{headers:accessToken?{Authorization:'Bearer '+accessToken}:{}});if(!response.ok)throw new Error('Не удалось скачать вложение');return response.blob()},
   search:(query:string)=>request<{items:GlobalSearchResult[]}>(`/search?q=${encodeURIComponent(query)}`),
   createLoginSession:(email:string)=>request<{session_id:string;expires_in:number}>('/auth/login/session',{method:'POST',body:JSON.stringify({email})},false),
   login:(session_id:string,password:string)=>request<Tokens>('/auth/login',{method:'POST',body:JSON.stringify({session_id,password})},false),
@@ -104,6 +135,7 @@ export const api = {
   changeOwnPassword:(current_password:string,new_password:string)=>request<void>('/users/me/password',{method:'PATCH',body:JSON.stringify({current_password,new_password})}),
   tasks:(params:URLSearchParams)=>request<Page<Task>>(`/tasks?${params}`),
   task:(id:string)=>request<Task>(`/tasks/${encodeURIComponent(id)}`),
+  taskHelpdeskRequests:(id:string)=>request<{items:Array<{id:string;title:string;status:string;submitted_at:string}>}>(`/tasks/${encodeURIComponent(id)}/helpdesk-requests`),
   createTask:(input:unknown)=>request<Task>('/tasks',{method:'POST',body:JSON.stringify(input)}),
   updateTask:(id:string,input:unknown)=>request<Task>(`/tasks/${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify(input)}),
   transition:(id:string,status:string,reason='')=>request<Task>(`/tasks/${encodeURIComponent(id)}/status`,{method:'POST',body:JSON.stringify({status,reason})}),

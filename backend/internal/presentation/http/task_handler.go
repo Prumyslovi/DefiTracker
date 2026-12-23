@@ -2,6 +2,7 @@ package http
 
 import (
 	"errors"
+	"log"
 	"time"
 	"net/http"
 	"strconv"
@@ -9,12 +10,20 @@ import (
 	taskapp "defitracker/internal/application/tasks"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type TaskHandler struct{ service *taskapp.Service }
+type TaskHandler struct{ service *taskapp.Service; pool *pgxpool.Pool }
 
-func NewTaskHandler(service *taskapp.Service) *TaskHandler {
-	return &TaskHandler{service: service}
+func NewTaskHandler(service *taskapp.Service, pool *pgxpool.Pool) *TaskHandler {
+	return &TaskHandler{service: service, pool: pool}
+}
+
+type HelpdeskRequestLink struct { ID string `json:"id"`; Title string `json:"title"`; Status string `json:"status"`; SubmittedAt time.Time `json:"submitted_at"` }
+func (h *TaskHandler) HelpdeskRequests(c *gin.Context) {
+ if c.GetString("user_role")!="admin" { c.JSON(200,gin.H{"items":[]HelpdeskRequestLink{}});return }
+ if _,err:=h.service.Get(c.Request.Context(),c.GetString("user_id"),c.GetString("user_role"),c.Param("id"));err!=nil{taskError(c,err);return}
+ rows,err:=h.pool.Query(c.Request.Context(),`SELECT q.id::text,q.title,q.status::text,q.submitted_at FROM helpdesk_request_tasks l JOIN helpdesk_requests q ON q.id=l.request_id WHERE l.task_id=$1 ORDER BY q.submitted_at DESC`,c.Param("id"));if err!=nil{c.JSON(500,gin.H{"error":"helpdesk references unavailable"});return};defer rows.Close();items:=make([]HelpdeskRequestLink,0);for rows.Next(){var item HelpdeskRequestLink;if err:=rows.Scan(&item.ID,&item.Title,&item.Status,&item.SubmittedAt);err!=nil{c.JSON(500,gin.H{"error":"helpdesk references unavailable"});return};items=append(items,item)};if err:=rows.Err();err!=nil{c.JSON(500,gin.H{"error":"helpdesk references unavailable"});return};c.JSON(200,gin.H{"items":items})
 }
 
 type createTaskRequest struct {
@@ -24,6 +33,7 @@ type createTaskRequest struct {
 	PlannedStartDate string `json:"planned_start_date"`
 	PlannedDueDate string `json:"planned_due_date"`
 	AssigneeIDs []string `json:"assignee_ids"`
+	HelpdeskRequestIDs []string `json:"helpdesk_request_ids"`
 }
 
 type updateTaskRequest struct {
@@ -34,6 +44,7 @@ type updateTaskRequest struct {
 	PlannedDueDate *string `json:"planned_due_date"`
 	AddAssigneeIDs []string `json:"add_assignee_ids"`
 	RemoveAssigneeIDs []string `json:"remove_assignee_ids"`
+	AddHelpdeskRequestIDs []string `json:"add_helpdesk_request_ids"`
 }
 
 type statusRequest struct {
@@ -51,13 +62,14 @@ func (h *TaskHandler) Create(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
 		return
 	}
+	if len(req.HelpdeskRequestIDs)>0 && c.GetString("user_role")!="admin" { c.JSON(http.StatusForbidden,gin.H{"error":"forbidden"});return }
 	start, err := taskapp.ParseDate(req.PlannedStartDate)
 	if err != nil { taskError(c, err); return }
 	due, err := taskapp.ParseDate(req.PlannedDueDate)
 	if err != nil { taskError(c, err); return }
 	result, err := h.service.Create(c.Request.Context(), c.GetString("user_id"), taskapp.CreateInput{
 		Title: req.Title, Description: req.Description, Priority: req.Priority,
-		PlannedStartDate: start, PlannedDueDate: due, AssigneeIDs: req.AssigneeIDs,
+		PlannedStartDate: start, PlannedDueDate: due, AssigneeIDs: req.AssigneeIDs, HelpdeskRequestIDs:req.HelpdeskRequestIDs,
 	})
 	if err != nil { taskError(c, err); return }
 	c.JSON(http.StatusCreated, result)
@@ -102,6 +114,7 @@ func (h *TaskHandler) Update(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error":"invalid request"})
 		return
 	}
+	if len(req.AddHelpdeskRequestIDs)>0 && c.GetString("user_role")!="admin" { c.JSON(http.StatusForbidden,gin.H{"error":"forbidden"});return }
 	var start **time.Time
 	var due **time.Time
 	if req.PlannedStartDate != nil {
@@ -116,7 +129,7 @@ func (h *TaskHandler) Update(c *gin.Context) {
 	}
 	result, err := h.service.Update(c.Request.Context(), c.GetString("user_id"), c.GetString("user_role"), c.Param("id"), taskapp.UpdateInput{
 		Title:req.Title, Description:req.Description, Priority:req.Priority,
-		PlannedStartDate:start, PlannedDueDate:due, AddAssigneeIDs:req.AddAssigneeIDs, RemoveAssigneeIDs:req.RemoveAssigneeIDs,
+		PlannedStartDate:start, PlannedDueDate:due, AddAssigneeIDs:req.AddAssigneeIDs, RemoveAssigneeIDs:req.RemoveAssigneeIDs, AddHelpdeskRequestIDs:req.AddHelpdeskRequestIDs,
 	})
 	if err != nil { taskError(c, err); return }
 	c.JSON(http.StatusOK, result)
@@ -203,6 +216,7 @@ func taskError(c *gin.Context, err error) {
 	case errors.Is(err, taskapp.ErrReasonRequired):
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error":"reason is required"})
 	default:
+		log.Printf("Ошибка операции задачи: request_id=%s method=%s path=%s error=%v", c.GetString(requestIDKey), c.Request.Method, redactSensitivePath(c.Request.URL.Path), err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error":"task operation failed"})
 	}
 }

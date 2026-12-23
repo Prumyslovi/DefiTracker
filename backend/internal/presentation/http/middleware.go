@@ -4,12 +4,19 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"net/http"
+ "strings"
 	"log"
 
 	"github.com/gin-gonic/gin"
 )
 
 const requestIDKey = "request_id"
+
+func redactSensitivePath(path string) string {
+ parts:=strings.Split(path,"/")
+ for i:=1;i<len(parts);i++ { if parts[i-1]=="form" && parts[i]!="" { parts[i]="[token]" } }
+ return strings.Join(parts,"/")
+}
 
 // RequestIDMiddleware назначает запросу внутренний идентификатор.
 func RequestIDMiddleware() gin.HandlerFunc {
@@ -82,7 +89,7 @@ func ErrorLoggingMiddleware() gin.HandlerFunc {
 		c.Next()
 		if c.Writer.Status() >= http.StatusInternalServerError {
 			log.Printf("Ошибка обработки запроса: id=%s метод=%s путь=%s статус=%d",
-				c.GetString(requestIDKey), c.Request.Method, c.Request.URL.Path, c.Writer.Status())
+				c.GetString(requestIDKey), c.Request.Method, redactSensitivePath(c.Request.URL.Path), c.Writer.Status())
 		}
 	}
 }

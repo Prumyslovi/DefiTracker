@@ -5,6 +5,7 @@ import "time"
 type Notification struct {
 	ID string `json:"id"`
 	TaskID *string `json:"task_id,omitempty"`
+	RequestID *string `json:"request_id,omitempty"`
 	Type string `json:"type"`
 	Title string `json:"title"`
 	Message string `json:"message"`

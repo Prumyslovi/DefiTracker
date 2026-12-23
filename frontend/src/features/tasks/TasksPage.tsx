@@ -1,14 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarDays, ChevronLeft, ChevronRight, CircleAlert, LayoutGrid, List, MoreHorizontal, Pencil, Plus, SlidersHorizontal, Users, X } from 'lucide-react'
-import { api } from '../../api'
-import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type HistoryItem, type Priority, type Task, type TaskStatus, type User } from '../../types'
+import { CalendarDays, ChevronLeft, ChevronRight, CircleAlert, LayoutGrid, Link2, List, MoreHorizontal, Pencil, Plus, SlidersHorizontal, Users, X } from 'lucide-react'
+import { api, getStoredUser } from '../../api'
+import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type HistoryItem, type Priority, type Task, type TaskStatus, type User, type Note } from '../../types'
 import { PageHeading } from '../../shared/ui/PageHeading'
 import { DatePicker } from '../../shared/ui/DatePicker'
-
-export const priorityClass: Record<Priority, string> = {
-  undefined: 'priority-undefined', low: 'priority-low', normal: 'priority-normal', high: 'priority-high', critical: 'priority-critical',
-}
+import { priorityClass } from './taskStyles'
 
 const BOARD_STATUSES = STATUSES
 const PRIORITY_OPTION_COLORS: Record<Priority,string> = { undefined:'#8290A3', low:'#8290A3', normal:'#4C9BE8', high:'#E4A84F', critical:'#E46D78' }
@@ -34,6 +31,20 @@ function historyEventLabel(value: string) {
 function localDateKey(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
 function historyStatusValue(raw?:string){if(!raw)return null;try{const value=JSON.parse(raw) as unknown;if(typeof value==='string')return value;if(value&&typeof value==='object'&&'status' in value&&typeof (value as {status?:unknown}).status==='string')return (value as {status:string}).status}catch{return raw}return null}
 const RU_2027_DAYS_OFF=new Set(['2027-01-01','2027-01-02','2027-01-03','2027-01-04','2027-01-05','2027-01-06','2027-01-07','2027-01-08','2027-01-09','2027-01-10','2027-02-21','2027-02-22','2027-02-23','2027-03-06','2027-03-07','2027-03-08','2027-05-01','2027-05-02','2027-05-03','2027-05-08','2027-05-09','2027-05-10','2027-06-12','2027-06-13','2027-06-14','2027-11-04','2027-11-05','2027-11-06','2027-11-07','2027-12-31'])
+function TaskDescription({value}:{value:string}) {
+  const pattern=/\[\[note:([0-9a-f-]{36})\|([^\]]+)\]\]/gi
+  const parts:ReactNode[]=[]
+  let last=0,match:RegExpExecArray|null
+  while((match=pattern.exec(value))){
+    if(match.index>last)parts.push(value.slice(last,match.index))
+    const id=match[1],label=match[2]
+    parts.push(<button type="button" className="task-note-reference" key={match.index} onClick={event=>{event.stopPropagation();window.dispatchEvent(new CustomEvent('defitracker:open-note',{detail:{id}}))}}><Link2 size={12}/>{label}</button>)
+    last=pattern.lastIndex
+  }
+  if(last<value.length)parts.push(value.slice(last))
+  return <span className="task-description-rich">{parts}</span>
+}
+
 function displayDate(value?: string | null) {
   if (!value) return 'Без срока'
   const date = new Date(dateValue(value) + 'T00:00:00')
@@ -330,6 +341,9 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
   const [draftStart, setDraftStart] = useState(dateValue(task.planned_start_date))
   const [draftDue, setDraftDue] = useState(dateValue(task.planned_due_date))
   const [draftAssignees, setDraftAssignees] = useState<string[]>(task.assignee_ids)
+  const [draftHelpdeskRequestIDs,setDraftHelpdeskRequestIDs]=useState<string[]>([])
+  const [draftRequestSearch,setDraftRequestSearch]=useState('')
+  const [noteToInsert,setNoteToInsert]=useState('')
   const [formError, setFormError] = useState('')
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null)
   const [editingCommentText, setEditingCommentText] = useState('')
@@ -361,6 +375,11 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
   const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
   const history = useQuery({ queryKey: ['history', currentTask.id], queryFn: () => api.history(currentTask.id) })
   const comments = useQuery({ queryKey: ['comments', currentTask.id], queryFn: () => api.comments(currentTask.id) })
+  const helpdeskLinks = useQuery({ queryKey: ['task-helpdesk', currentTask.id], queryFn: () => api.taskHelpdeskRequests(currentTask.id), enabled:user.role==='admin' })
+  const notes = useQuery({queryKey:['notes'],queryFn:api.notes,enabled:editing})
+  const helpdeskRequests = useQuery({queryKey:['helpdesk','requests'],queryFn:api.helpdeskRequests,enabled:user.role==='admin'&&editing})
+  const existingRequestIDs=new Set((helpdeskLinks.data?.items??[]).map(item=>item.id))
+  const eligibleHelpdeskRequests=(helpdeskRequests.data?.items??[]).filter(q=>['new','under_review','deferred'].includes(q.status)&&!existingRequestIDs.has(q.id)&&(q.title+' '+q.last_name+' '+q.first_name+' '+q.department).toLocaleLowerCase('ru-RU').includes(draftRequestSearch.toLocaleLowerCase('ru-RU')))
   const usersById = new Map((directory.data?.items ?? []).map(item => [item.id, item]))
   const canEdit = user.role === 'admin' || currentTask.created_by === user.id
   const canTransition = user.role === 'admin' || currentTask.assignee_ids.includes(user.id)
@@ -374,13 +393,17 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
     },
   })
   const update = useMutation({
-    mutationFn: () => api.updateTask(currentTask.id, {
-      title: draftTitle.trim(), description: draftDescription, priority: draftPriority,
-      planned_start_date: draftStart, planned_due_date: draftDue,
-      add_assignee_ids: draftAssignees.filter(id => !currentTask.assignee_ids.includes(id)),
-      remove_assignee_ids: currentTask.assignee_ids.filter(id => !draftAssignees.includes(id)),
-    }),
-    onSuccess: updated => { setCurrentTask(updated); setEditing(false); setFormError(''); onChanged() },
+    mutationFn: async () => {
+      const updated=await api.updateTask(currentTask.id, {
+        title: draftTitle.trim(), description: draftDescription, priority: draftPriority,
+        planned_start_date: draftStart, planned_due_date: draftDue,
+        add_assignee_ids: draftAssignees.filter(id => !currentTask.assignee_ids.includes(id)),
+        remove_assignee_ids: currentTask.assignee_ids.filter(id => !draftAssignees.includes(id)),
+        add_helpdesk_request_ids: draftHelpdeskRequestIDs,
+      })
+      return updated
+    },
+    onSuccess: updated => { setCurrentTask(updated); setEditing(false); setFormError(''); queryClient.invalidateQueries({queryKey:['task-helpdesk',currentTask.id]}); queryClient.invalidateQueries({queryKey:['helpdesk','requests']}); onChanged() },
   })
   const addComment = useMutation({
     mutationFn: () => api.addComment(currentTask.id, comment.trim()),
@@ -400,7 +423,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
   function beginEditing() {
     setDraftTitle(currentTask.title); setDraftDescription(currentTask.description); setDraftPriority(currentTask.priority)
     setDraftStart(dateValue(currentTask.planned_start_date)); setDraftDue(dateValue(currentTask.planned_due_date))
-    setDraftAssignees(currentTask.assignee_ids); setFormError(''); setEditing(true)
+    setDraftAssignees(currentTask.assignee_ids); setDraftHelpdeskRequestIDs([]); setDraftRequestSearch(''); setFormError(''); setEditing(true)
   }
   function saveChanges() {
     if (!draftTitle.trim()) { setFormError('Укажите название задачи.'); return }
@@ -430,16 +453,24 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
             <label>Фактическое начало<span>{currentTask.working_started_date?displayDate(currentTask.working_started_date):'Не начаты'}</span></label>
             <label>Срок выполнения{editing?<DatePicker value={draftDue} min={draftStart||undefined} onChange={setDraftDue}/>:<span className={isOverdue(currentTask)?'due overdue':'due'}>{displayDate(currentTask.planned_due_date)}</span>}</label>
           </div>
-          <div className="task-extra-meta">
+          {user.role==='admin'&&<section className="task-helpdesk-links"><div className="section-heading"><h3>Заявки Helpdesk</h3><span>{helpdeskLinks.data?.items.length??0}</span></div>{helpdeskLinks.isLoading?<small className="muted">Проверяем связанные заявки…</small>:helpdeskLinks.data?.items.length?helpdeskLinks.data.items.map(q=><button type="button" className="task-helpdesk-link" key={q.id} onClick={()=>window.dispatchEvent(new CustomEvent('defitracker:open-request',{detail:{id:q.id}}))}><span className="task-helpdesk-link-icon"><Link2 size={14}/></span><span><b>{q.title}</b><small>{q.status} · {new Date(q.submitted_at).toLocaleDateString('ru-RU')}</small></span><ChevronRight size={14}/></button>):<small className="muted">К этой задаче пока не привязаны заявки.</small>}</section>}<div className="task-extra-meta">
             <div><small>Создатель</small><b>{usersById.has(currentTask.created_by)?`${usersById.get(currentTask.created_by)?.first_name??''} ${usersById.get(currentTask.created_by)?.last_name??''}`.trim():'Загрузка…'}</b></div>
             <div><small>Создана</small><b>{new Date(currentTask.created_at).toLocaleString('ru-RU')}</b></div>
             <div><small>Тип</small><b>{currentTask.type==='regular'?'Повторяющаяся':'Обычная'}</b></div>
           </div>
           {pendingStatus&&<section className="reason-panel"><label>Причина перехода<input required maxLength={2000} value={reason} onChange={event=>setReason(event.target.value)} placeholder="Укажите причину"/></label><div className="dialog-footer"><button type="button" className="button secondary" onClick={()=>{setPendingStatus(null);setReason('')}}>Отмена</button><button type="button" className="button primary" disabled={!reason.trim()||transition.isPending} onClick={()=>transition.mutate({status:pendingStatus,transitionReason:reason.trim()})}>Подтвердить</button></div></section>}
-          <section className="dialog-section"><h3>Описание</h3>{editing?<><textarea rows={6} maxLength={50000} value={draftDescription} onChange={event=>setDraftDescription(event.target.value)}/><small className="field-hint">{draftDescription.length.toLocaleString('ru-RU')} / 50 000</small></>:<p className="description-text">{currentTask.description||'Описание не добавлено.'}</p>}</section>
+          <section className="dialog-section"><h3>Описание</h3>{editing?<><textarea rows={6} maxLength={50000} value={draftDescription} onChange={event=>setDraftDescription(event.target.value)}/><div className="task-note-tools"><label>Вставить ссылку на заметку<select value={noteToInsert} onChange={event=>{const id=event.target.value;setNoteToInsert('');const note=notes.data?.items.find(item=>item.id===id);if(note){const token='[[note:'+note.id+'|'+note.title.replaceAll('\\',' ').replaceAll(']',' ').replaceAll('|',' ').trim()+']]';setDraftDescription(value=>(value&&!value.endsWith('\n')?'\n':'')+token)}}}><option value="">Выберите заметку…</option>{(notes.data?.items??[]).map((note:Note)=><option key={note.id} value={note.id}>{note.title}</option>)}</select></label><button type="button" className="button secondary" onClick={()=>window.dispatchEvent(new Event('defitracker:new-note'))}>Создать заметку</button></div><small className="field-hint">{draftDescription.length.toLocaleString('ru-RU')} / 50 000 · ссылка открывает заметку в отдельном окне</small></>:<p className="description-text"><TaskDescription value={currentTask.description||'Описание не добавлено.'}/></p>}</section>
           <section className="dialog-section"><div className="section-heading"><h3>Исполнители</h3><span>{editing?draftAssignees.length:currentTask.assignee_ids.length}</span></div>
             {editing?<AssigneePicker selected={draftAssignees} users={directory.data?.items??[]} onChange={setDraftAssignees}/>:<div className="task-assignee-list">{currentTask.assignee_ids.length?currentTask.assignee_ids.map(id=>{const assignee=usersById.get(id);return <span className="assignee-chip" key={id}><span className="avatar small-avatar">{assignee?.first_name?.[0]??'U'}{assignee?.last_name?.[0]??''}</span>{assignee?assignee.first_name+' '+assignee.last_name:id.slice(0,8)}</span>}):<span className="muted">Исполнители не назначены.</span>}</div>}{currentTask.type==='regular'&&<small className="task-cycle-note">Период серии · № {currentTask.cycle_number}</small>}
           </section>
+          {editing&&user.role==='admin'&&<section className="dialog-section task-based-on-field">
+            <div className="section-heading"><h3>На основании</h3><span>{(helpdeskLinks.data?.items.length??0)+draftHelpdeskRequestIDs.length}</span></div>
+            {(helpdeskLinks.data?.items??[]).length>0&&<div className="task-based-on-selected-list"><small className="muted">Уже привязаны к задаче:</small>{helpdeskLinks.data?.items.map(q=><span className="task-based-on-selected" key={q.id}><b>{q.title}</b><small>{q.status}</small></span>)}</div>}
+            <small className="muted">Можно добавить несколько новых, отложенных или находящихся на рассмотрении заявок. Существующие связи сохраняются.</small>
+            <input type="search" value={draftRequestSearch} onChange={e=>setDraftRequestSearch(e.target.value)} placeholder="Найти заявку по теме, сотруднику или отделу…"/>
+            <div className="task-based-on-results task-based-on-multiple">{helpdeskRequests.isLoading?<small className="muted">Загружаем заявки…</small>:eligibleHelpdeskRequests.length?eligibleHelpdeskRequests.map(q=><label key={q.id}><input type="checkbox" checked={draftHelpdeskRequestIDs.includes(q.id)} onChange={e=>setDraftHelpdeskRequestIDs(old=>e.target.checked?[...old,q.id]:old.filter(id=>id!==q.id))}/><span className={'helpdesk-status status-'+q.status}>{q.status==='new'?'Новая':q.status==='deferred'?'Отложена':'На рассмотрении'}</span><b>{q.title}</b><small>{q.last_name} {q.first_name} · {q.department}</small></label>):<small className="muted">Подходящих заявок не найдено.</small>}</div>
+            {helpdeskRequests.error&&<p className="form-error">Не удалось загрузить список заявок.</p>}
+          </section>}
           {editing&&<>{(formError||update.error)&&<p className="form-error">{formError||update.error?.message}</p>}<div className="dialog-footer task-edit-actions"><button type="button" className="button secondary" onClick={()=>setEditing(false)}>Отмена</button><button type="button" className="button primary" disabled={!draftTitle.trim()||update.isPending} onClick={saveChanges}>Сохранить</button></div></>}
 
 
@@ -473,6 +504,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
 }
 
 export function CreateTask({ onClose, onCreated, userIdForCreate, initialStatus='planned' }: { onClose: () => void; onCreated: () => void; userIdForCreate: string; initialStatus?:TaskStatus }) {
+  const queryClient = useQueryClient()
   // Escape закрывает окно даже тогда, когда курсор находится в поле ввода.
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); requestClose() } }
@@ -481,25 +513,30 @@ export function CreateTask({ onClose, onCreated, userIdForCreate, initialStatus=
   }, [onClose])
   const [closing,setClosing]=useState(false)
   const requestClose=()=>{if(closing)return;setClosing(true);window.setTimeout(onClose,180)}
+  const currentUser = getStoredUser()
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [priority, setPriority] = useState<Priority>('normal')
   const [start, setStart] = useState('')
   const [due, setDue] = useState('')
   const [assignees, setAssignees] = useState<string[]>([])
+  const [basedOnRequests, setBasedOnRequests] = useState<string[]>([])
+  const [requestSearch, setRequestSearch] = useState('')
   const [formError, setFormError] = useState('')
   const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
+  const helpdeskRequests = useQuery({queryKey:['helpdesk','requests'],queryFn:api.helpdeskRequests,enabled:currentUser?.role==='admin'})
+  const eligibleRequests = (helpdeskRequests.data?.items??[]).filter(q=>['new','under_review','deferred'].includes(q.status) && (q.title+' '+q.last_name+' '+q.first_name+' '+q.department).toLocaleLowerCase('ru-RU').includes(requestSearch.toLocaleLowerCase('ru-RU')))
   useEffect(()=>{if(directory.data?.items.some(item=>item.id===userIdForCreate)&&assignees.length===0)setAssignees([userIdForCreate])},[directory.data,userIdForCreate])
   const mutation = useMutation({
     mutationFn: async () => {
       const reason=initialStatus==='not_relevant'?window.prompt('Укажите причину, по которой задача неактуальна:')||'':''
       if(initialStatus==='not_relevant'&&!reason.trim())throw new Error('Создание отменено: для статуса «Неактуально» требуется причина.')
-      const created = await api.createTask({ title: title.trim(), description, priority, planned_start_date: start, planned_due_date: due, assignee_ids: assignees.length ? assignees : directory.data?.items.some(item=>item.id===userIdForCreate) ? [userIdForCreate] : [] })
+      const created = await api.createTask({ title: title.trim(), description, priority, planned_start_date: start, planned_due_date: due, assignee_ids: assignees.length ? assignees : directory.data?.items.some(item=>item.id===userIdForCreate) ? [userIdForCreate] : [], helpdesk_request_ids:basedOnRequests })
       const paths:Record<TaskStatus,TaskStatus[]>={planned:[],in_progress:['in_progress'],reassessment:['in_progress','reassessment'],testing:['in_progress','testing'],successful:['in_progress','testing','successful'],not_relevant:['not_relevant']}
       for(const status of paths[initialStatus]) await api.transition(created.id,status,reason)
       return created
     },
-    onSuccess: () => { setClosing(true); window.setTimeout(onCreated,180) },
+    onSuccess: () => { queryClient.invalidateQueries({queryKey:['helpdesk','requests']}); setClosing(true); window.setTimeout(onCreated,180) },
   })
   function submit() {
     if (!title.trim()) { setFormError('Укажите название задачи.'); return }
@@ -523,6 +560,13 @@ export function CreateTask({ onClose, onCreated, userIdForCreate, initialStatus=
           {directory.isLoading ? <p className="muted">Загружаем список сотрудников…</p> : <AssigneePicker selected={assignees} users={directory.data?.items ?? []} onChange={setAssignees} />}
           {directory.error && <p className="form-error">Не удалось загрузить список сотрудников.</p>}
         </div>
+        {currentUser?.role==='admin'&&<div className="task-based-on-field">
+          <div className="field-label">На основании <small>Необязательно · можно выбрать несколько заявок: новые, на рассмотрении и отложенные</small></div>
+          <input type="search" value={requestSearch} onChange={e=>setRequestSearch(e.target.value)} placeholder="Найти заявку по теме, сотруднику или отделу…"/>
+          {basedOnRequests.length>0&&<div className="task-based-on-selected-list">{basedOnRequests.map(id=>{const q=eligibleRequests.find(item=>item.id===id)??helpdeskRequests.data?.items.find(item=>item.id===id);return <span className="task-based-on-selected" key={id}><b>{q?.title??'Заявка выбрана'}</b><button type="button" className="icon-btn" title="Убрать заявку" onClick={()=>setBasedOnRequests(old=>old.filter(item=>item!==id))}>×</button></span>})}</div>}
+          <div className="task-based-on-results task-based-on-multiple">{helpdeskRequests.isLoading?<small className="muted">Загружаем заявки…</small>:eligibleRequests.length?eligibleRequests.map(q=><label key={q.id}><input type="checkbox" checked={basedOnRequests.includes(q.id)} onChange={e=>setBasedOnRequests(old=>e.target.checked?[...old,q.id]:old.filter(id=>id!==q.id))}/><span className={'helpdesk-status status-'+q.status}>{q.status==='new'?'Новая':q.status==='deferred'?'Отложена':'На рассмотрении'}</span><b>{q.title}</b><small>{q.last_name} {q.first_name} · {q.department}</small></label>):<small className="muted">Подходящих заявок не найдено.</small>}</div>
+          {helpdeskRequests.error&&<p className="form-error">Не удалось загрузить список заявок.</p>}
+        </div>}
         {(formError || mutation.error) && <p className="form-error">{formError || mutation.error?.message}</p>}
       </div>
       <div className="dialog-footer create-dialog-actions"><button type="button" className="button secondary" onClick={requestClose}>Отмена</button><button type="submit" className="button primary" disabled={!title.trim() || mutation.isPending}>Создать задачу</button></div>

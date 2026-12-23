@@ -33,9 +33,10 @@ All application routes are prefixed with /api/v1. Authenticated routes require a
 | Method | Route | Purpose | Access |
 |---|---|---|---|
 | GET | /tasks | List/search/filter tasks | Authenticated team member |
-| POST | /tasks | Create task | Authenticated team member |
+| POST | /tasks | Create task; admins may include multiple helpdesk_request_ids | Authenticated team member |
 | GET | /tasks/:id | Read task | Authenticated team member |
-| PATCH | /tasks/:id | Edit task fields/assignees | Creator or admin |
+| PATCH | /tasks/:id | Edit task fields/assignees; admins may add multiple helpdesk requests | Creator or admin |
+| GET | /tasks/:id/helpdesk-requests | List Helpdesk requests linked to task | Admin |
 | POST | /tasks/:id/status | Perform validated status transition | Assigned user or admin |
 | POST | /tasks/:id/archive | Archive | Creator or admin |
 | POST | /tasks/:id/unarchive | Restore from archive | Creator or admin |
@@ -100,3 +101,12 @@ A paginated GET /reports/history endpoint is implemented with date, actor and ev
 - React renders task/user content as text; no dangerouslySetInnerHTML is used.
 - There is no LLM/prompt execution feature in this application, so prompt-injection handling is not applicable to current workflows.
 - Reverse proxy is same-origin and sets security headers/CSP. Gin trusts no forwarded proxies by default; only the configured proxy layer should rewrite client IP headers.
+
+
+## Notes and inline references
+
+Task descriptions may contain `[[note:<uuid>|<title>]]` tokens. The UI inserts them from the owner's note list and renders them as links opening the corresponding floating note window. This is an inline reference, not a relational task-note association. Note access remains owner-scoped.
+
+Note bodies support `[[task:<uuid>|<title>]]`, `[[person:<uuid>|<name>]]` and `[[request:<uuid>|<title>]]`. The editor can create these references from text triggers `д.задачи`, `д.сотрудники` and `д.заявки` by selecting an autocomplete result.
+
+Helpdesk request/task relationships are many-to-many. The pair `(request_id, task_id)` is unique; neither side is individually unique. PATCH /tasks/:id accepts `add_helpdesk_request_ids` with multiple UUIDs.
