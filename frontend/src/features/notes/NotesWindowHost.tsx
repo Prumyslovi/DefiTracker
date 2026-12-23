@@ -9,6 +9,7 @@ type Draft={title:string;content:string;color:string;is_pinned:boolean}
 type Win={key:string;noteId:string;draft:Draft;attachments:Note['attachments'];x:number;y:number;minimized:boolean;editingTitle:boolean;z:number;dirty:boolean}
 type PendingRef={key:string;kind:'task'|'person'|'request';id:string;label:string;from:number;to:number;token:number}
 const colors=['yellow','blue','green','pink','purple','gray']
+const normalizeSearch=(value:string)=>value.toLocaleLowerCase('ru').replace(/\\s+/g,'')
 function fileIcon(type:string){if(type.startsWith('image/'))return ImageIcon;if(type.includes('pdf')||type.startsWith('text/'))return FileText;if(type.includes('sheet')||type.includes('excel')||type.includes('csv'))return FileSpreadsheet;return FileIcon}
 export function NoteBody({content,onOpen,onToggle}:{content:string;onOpen:(kind:string,id:string)=>void;onToggle?:(line:number,checked:boolean)=>void}){
  const lines=content.split('\n');const nodes:ReactNode[]=[];let i=0
@@ -29,8 +30,8 @@ export function NotesWindowHost(){
  const taskParams=useMemo(()=>{const p=new URLSearchParams();p.set('type','standard');p.set('limit','100');if(picker?.query.trim())p.set('search',picker.query.trim());return p},[picker?.query])
  const taskResults=useQuery({queryKey:['note-link-tasks',taskParams.toString()],queryFn:()=>api.tasks(taskParams),enabled:picker?.kind==='task'})
  const helpdesk=useQuery({queryKey:['helpdesk','requests'],queryFn:api.helpdeskRequests,enabled:picker?.kind==='request'&&user?.role==='admin'})
- const people=(directory.data?.items??[]).filter(p=>picker?.kind==='person'&&(p.first_name+' '+p.last_name).toLowerCase().includes(picker.query.toLowerCase()))
- const tasks=taskResults.data?.items??[],requests=(helpdesk.data?.items??[]).filter(q=>picker?.kind==='request'&&q.title.toLowerCase().includes(picker.query.toLowerCase()))
+ const people=(directory.data?.items??[]).filter(p=>picker?.kind==='person'&&normalizeSearch(p.first_name+' '+p.last_name).includes(normalizeSearch(picker.query)))
+ const tasks=taskResults.data?.items??[],requests=(helpdesk.data?.items??[]).filter(q=>picker?.kind==='request'&&normalizeSearch([q.title,q.description,q.first_name,q.last_name,q.department].join(' ')).includes(normalizeSearch(picker.query)))
  function patch(key:string,change:Partial<Win>){setWindows(old=>old.map(w=>w.key===key?{...w,...change}:w))}
  function open(note?:Note){if(note&&windows.some(w=>w.noteId===note.id)){setWindows(old=>old.map(w=>w.noteId===note.id?{...w,minimized:false,z:z+1}:w));setZ(v=>v+1);return}const key='note-window-'+Date.now()+'-'+Math.random().toString(36).slice(2),offset=(windows.length%5)*26;setZ(v=>v+1);setWindows(old=>[...old,{key,noteId:note?.id??'',draft:note?{title:note.title,content:note.content,color:note.color,is_pinned:note.is_pinned}:{title:'Новая заметка',content:'',color:'yellow',is_pinned:false},attachments:note?.attachments??[],x:Math.max(8,window.innerWidth-410-offset),y:75+offset,minimized:false,editingTitle:false,z:z+1,dirty:false}])}
  useEffect(()=>{const onOpen=(e:Event)=>{const d=(e as CustomEvent<{note?:Note;id?:string}>).detail;if(d.note)open(d.note);else if(d.id){const n=notes.data?.items.find(x=>x.id===d.id);if(n)open(n)}else open()};const onNew=()=>open();window.addEventListener('defitracker:open-note',onOpen);window.addEventListener('defitracker:new-note',onNew);return()=>{window.removeEventListener('defitracker:open-note',onOpen);window.removeEventListener('defitracker:new-note',onNew)}},[notes.data,windows,z])
