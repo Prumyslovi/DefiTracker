@@ -547,7 +547,7 @@ CREATE TABLE note_attachments (
 CREATE INDEX idx_note_attachments_note ON note_attachments(note_id, created_at, id);
 
 -- Helpdesk requesters are lightweight employee identities, not application accounts.
--- Only a hash of the per-employee form token is stored.
+-- A hash verifies the per-employee token; an authenticated encryption envelope lets admins recover the current URL without storing plaintext.
 CREATE TABLE helpdesk_submitters (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     first_name VARCHAR(100) NOT NULL,
