@@ -150,7 +150,12 @@ docker compose exec postgres psql -U defitracker_admin -d defitracker -v ON_ERRO
 ```bash
 docker compose cp database/migrations/010_helpdesk_encrypted_form_token.sql postgres:/tmp/010.sql
 docker compose exec postgres psql -U defitracker_admin -d defitracker -v ON_ERROR_STOP=1 -f /tmp/010.sql
+
+docker compose cp database/migrations/011_helpdesk_completion_for_deferred.sql postgres:/tmp/011.sql
+docker compose exec postgres psql -U defitracker_admin -d defitracker -v ON_ERROR_STOP=1 -f /tmp/011.sql
 ```
+
+Миграция 011 корректирует автоматическое завершение заявки: она закроется после успеха всех связанных задач, даже если на этот момент заявка отложена или возвращена на рассмотрение. Отказ не переопределяется.
 
 Затем пересоберите сервисы:
 
