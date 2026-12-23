@@ -625,8 +625,7 @@ CREATE TABLE helpdesk_request_tasks (
     task_id UUID NOT NULL REFERENCES tasks(id) ON DELETE RESTRICT,
     linked_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
     linked_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    PRIMARY KEY (request_id, task_id),
-    UNIQUE (task_id)
+    PRIMARY KEY (request_id, task_id)
 );
 CREATE INDEX idx_helpdesk_request_tasks_task ON helpdesk_request_tasks(task_id);
 
