@@ -471,6 +471,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
 }
 
 export function CreateTask({ onClose, onCreated, userIdForCreate, initialStatus='planned' }: { onClose: () => void; onCreated: () => void; userIdForCreate: string; initialStatus?:TaskStatus }) {
+  const queryClient = useQueryClient()
   // Escape закрывает окно даже тогда, когда курсор находится в поле ввода.
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); requestClose() } }
@@ -503,7 +504,7 @@ export function CreateTask({ onClose, onCreated, userIdForCreate, initialStatus=
       if(basedOnRequest) await api.linkHelpdeskTask(basedOnRequest,created.id)
       return created
     },
-    onSuccess: () => { setClosing(true); window.setTimeout(onCreated,180) },
+    onSuccess: () => { queryClient.invalidateQueries({queryKey:['helpdesk','requests']}); setClosing(true); window.setTimeout(onCreated,180) },
   })
   function submit() {
     if (!title.trim()) { setFormError('Укажите название задачи.'); return }
