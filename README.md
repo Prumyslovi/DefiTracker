@@ -163,7 +163,7 @@ Seed не запускается автоматически. Он добавля
 - [Архитектура и правила модульности](docs/ARCHITECTURE.md)
 - [API: сценарии и поведение](docs/API.md)
 - [Контракты API](docs/API_CONTRACTS.md)
-- [Развёртывание на Debian](docs/DEPLOYMENT_DEBIAN.md)
+- [Установка на Debian 13](docs/SETUP_DEBIAN_13.md)
 - [Версионирование и ветки](docs/VERSIONING.md)
 
 ## Безопасность и данные
