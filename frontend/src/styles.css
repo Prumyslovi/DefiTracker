@@ -1359,3 +1359,12 @@ input,textarea,select{font-size:14px}
  .helpdesk-status-actions{align-items:stretch;flex-direction:column}
  .helpdesk-detail-redesigned .helpdesk-link-task{grid-template-columns:1fr}
 }
+
+.helpdesk-admin-create-dialog{width:min(720px,95vw);max-height:92vh;overflow:auto;display:grid;grid-template-rows:auto 1fr;gap:0;background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow)}
+.helpdesk-admin-create-dialog .helpdesk-detail-heading{position:sticky;top:0;z-index:2;background:var(--surface)}
+.helpdesk-admin-request-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;padding:20px 22px}
+.helpdesk-admin-request-form>label{display:grid;align-content:start;gap:7px;min-width:0;color:var(--text-muted);font-size:11px;font-weight:700}
+.helpdesk-admin-request-form .helpdesk-admin-full{grid-column:1/-1}
+.helpdesk-admin-request-form textarea{width:100%;min-height:130px;resize:vertical}
+.helpdesk-admin-request-form footer{display:flex;justify-content:flex-end;gap:9px;padding-top:12px;border-top:1px solid var(--border)}
+@media(max-width:620px){.helpdesk-admin-request-form{grid-template-columns:1fr;padding:15px}.helpdesk-admin-request-form>*{grid-column:1/-1}}
