@@ -69,7 +69,7 @@ func(r *HelpdeskRepository)UpdateDetails(ctx context.Context,id,actor string,in 
  if err==pgx.ErrNoRows{return nil,hd.ErrNotFound};if err!=nil{return nil,err}
  next:=map[string]any{"title":in.Title,"description":in.Description,"impact":in.Impact}
  oldJSON,_:=json.Marshal(old);newJSON,_:=json.Marshal(next)
- _,err=tx.Exec(ctx,`UPDATE helpdesk_requests SET title=$2,description=$3,impact=$4,comment=$5,updated_at=NOW() WHERE id=$1`,id,in.Title,in.Description,in.Impact);if err!=nil{return nil,err}
+ _,err=tx.Exec(ctx,`UPDATE helpdesk_requests SET title=$2,description=$3,impact=$4,updated_at=NOW() WHERE id=$1`,id,in.Title,in.Description,in.Impact);if err!=nil{return nil,err}
  _,err=tx.Exec(ctx,`INSERT INTO helpdesk_request_events(request_id,actor_id,event_type,old_value,new_value) VALUES($1,$2,'details_updated',$3::jsonb,$4::jsonb)`,id,actor,oldJSON,newJSON);if err!=nil{return nil,err}
  if err=tx.Commit(ctx);err!=nil{return nil,err};return r.Get(ctx,id)
 }
