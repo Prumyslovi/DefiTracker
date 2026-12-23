@@ -22,6 +22,13 @@ func(h *HelpdeskHandler)CreateOnBehalf(c *gin.Context){var in adminCreateRequest
 func(h *HelpdeskHandler)List(c *gin.Context){items,err:=h.service.List(c.Request.Context());if err!=nil{c.JSON(500,gin.H{"error":"helpdesk operation failed"});return};unclarified:=0;deferred:=0;for _,q:=range items{if q.Status=="new"{unclarified++};if q.Status=="deferred"{deferred++}};c.JSON(200,gin.H{"items":items,"new_count":unclarified,"deferred_count":deferred})}
 func(h *HelpdeskHandler)Submitters(c *gin.Context){items,err:=h.service.ListSubmitters(c.Request.Context());if err!=nil{c.JSON(500,gin.H{"error":"helpdesk operation failed"});return};c.JSON(200,gin.H{"items":items})}
 type createSubmitterRequest struct{FirstName string `json:"first_name" binding:"required"`;LastName string `json:"last_name" binding:"required"`;Department string `json:"department" binding:"required"`}
+func(h *HelpdeskHandler)RotateSubmitterLink(c *gin.Context){
+ var raw [32]byte
+ if _,err:=rand.Read(raw[:]);err!=nil{c.JSON(500,gin.H{"error":"token generation failed"});return}
+ token:=base64.RawURLEncoding.EncodeToString(raw[:]);sum:=sha256.Sum256([]byte(token));hash:=hex.EncodeToString(sum[:])
+ if err:=h.service.RotateSubmitterToken(c.Request.Context(),c.Param("id"),hash);err!=nil{helpdeskError(c,err);return}
+ c.JSON(200,gin.H{"form_token":token})
+}
 func(h *HelpdeskHandler)CreateSubmitter(c *gin.Context){var in createSubmitterRequest;if err:=c.ShouldBindJSON(&in);err!=nil{c.JSON(400,gin.H{"error":"invalid request"});return};var raw [32]byte;if _,err:=rand.Read(raw[:]);err!=nil{c.JSON(500,gin.H{"error":"token generation failed"});return};token:=base64.RawURLEncoding.EncodeToString(raw[:]);sum:=sha256.Sum256([]byte(token));hash:=hex.EncodeToString(sum[:]);s,err:=h.service.CreateSubmitter(c.Request.Context(),in.FirstName,in.LastName,in.Department,hash,c.GetString("user_id"));if err!=nil{helpdeskError(c,err);return};c.JSON(201,gin.H{"submitter":s,"form_token":token})}
 func tokenHash(token string)string{sum:=sha256.Sum256([]byte(token));return hex.EncodeToString(sum[:])}
 func(h *HelpdeskHandler)PublicForm(c *gin.Context){s,err:=h.service.PublicSubmitter(c.Request.Context(),tokenHash(c.Param("token")));if err!=nil{helpdeskError(c,err);return};c.JSON(200,gin.H{"submitter":s})}
