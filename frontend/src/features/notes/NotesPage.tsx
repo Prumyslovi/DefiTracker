@@ -9,7 +9,7 @@ import type {Note} from '../../types'
 function openNote(note?:Note){window.dispatchEvent(new CustomEvent(note?'defitracker:open-note':'defitracker:new-note',{detail:note?{note}:{}}))}
 
 export function NotesPage(){
- const navigate=useNavigate();const openObject=(kind:string,id:string)=>{if(kind==='task'){window.dispatchEvent(new CustomEvent('defitracker:open-task',{detail:{id}}));return}if(kind==='person'){window.dispatchEvent(new CustomEvent('defitracker:open-person',{detail:{id}}));return}navigate('/helpdesk?request='+encodeURIComponent(id))}
+ const [deleteTarget,setDeleteTarget]=useState<Note|null>(null);const navigate=useNavigate();const openObject=(kind:string,id:string)=>{if(kind==='task'){window.dispatchEvent(new CustomEvent('defitracker:open-task',{detail:{id}}));return}if(kind==='person'){window.dispatchEvent(new CustomEvent('defitracker:open-person',{detail:{id}}));return}navigate('/helpdesk?request='+encodeURIComponent(id))}
  const qc=useQueryClient();const query=useQuery({queryKey:['notes'],queryFn:api.notes});const items=useMemo(()=>query.data?.items??[],[query.data])
  const pin=useMutation({mutationFn:(note:Note)=>api.saveNote(note.id,{title:note.title,content:note.content,color:note.color,is_pinned:!note.is_pinned}),onSuccess:()=>qc.invalidateQueries({queryKey:['notes']})})
  const remove=useMutation({mutationFn:(id:string)=>api.deleteNote(id),onSuccess:()=>{setDeleteTarget(null);qc.invalidateQueries({queryKey:['notes']})}})
