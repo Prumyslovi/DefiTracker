@@ -106,6 +106,15 @@ func(r *HelpdeskRepository)LinkTask(ctx context.Context,id,task,actor string)(*h
  var exists bool;if err:=tx.QueryRow(ctx,`SELECT EXISTS(SELECT 1 FROM tasks WHERE id=$1 AND type='standard' AND archived_at IS NULL)`,task).Scan(&exists);err!=nil{return nil,err};if !exists{return nil,hd.ErrNotFound}
  _,err=tx.Exec(ctx,`INSERT INTO helpdesk_request_tasks(request_id,task_id,linked_by) VALUES($1,$2,$3)`,id,task,actor);if err!=nil{return nil,hd.ErrConflict}
  if _,err=tx.Exec(ctx,`INSERT INTO helpdesk_request_events(request_id,actor_id,event_type,new_value) VALUES($1,$2,'task_linked',jsonb_build_object('task_id',$3::text))`,id,actor,task);err!=nil{return nil,err}
+ if status=="new"||status=="under_review"||status=="deferred"{
+  if _,err=tx.Exec(ctx,`UPDATE helpdesk_requests SET status='accepted',deferred_until=NULL,next_reminder_at=NULL,accepted_by=$2,updated_at=NOW() WHERE id=$1`,id,actor);err!=nil{return nil,err}
+  oldJSON,_:=json.Marshal(map[string]string{"status":status});newJSON,_:=json.Marshal(map[string]string{"status":"accepted"})
+  if _,err=tx.Exec(ctx,`INSERT INTO helpdesk_request_events(request_id,actor_id,event_type,old_value,new_value) VALUES($1,$2,'status_changed',$3::jsonb,$4::jsonb)`,id,actor,oldJSON,newJSON);err!=nil{return nil,err}
+  var submitter string
+  if err=tx.QueryRow(ctx,`SELECT submitter_id::text FROM helpdesk_requests WHERE id=$1`,id).Scan(&submitter);err!=nil{return nil,err}
+  if _,err=tx.Exec(ctx,`INSERT INTO helpdesk_submitter_notifications(submitter_id,request_id,title,message) VALUES($1,$2,'Заявка принята','На основании заявки создана задача. Заявка автоматически переведена в работу.')`,submitter,id);err!=nil{return nil,err}
+  status="accepted"
+ }
  if status=="accepted"{
   var pending int
   if err=tx.QueryRow(ctx,`SELECT COUNT(*) FROM helpdesk_request_tasks l JOIN tasks t ON t.id=l.task_id WHERE l.request_id=$1 AND t.status<>'successful'`,id).Scan(&pending);err!=nil{return nil,err}
