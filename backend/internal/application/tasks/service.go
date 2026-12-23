@@ -35,11 +35,13 @@ func (s *Service) Create(ctx context.Context, actorID string, in CreateInput) (*
 	if in.Priority == "" {
 		in.Priority = "normal"
 	}
-	if !validPriority(in.Priority) || !validDateRange(in.PlannedStartDate, in.PlannedDueDate) || len(in.AssigneeIDs) > 100 {
+	if !validPriority(in.Priority) || !validDateRange(in.PlannedStartDate, in.PlannedDueDate) || len(in.AssigneeIDs) > 100 || len(in.HelpdeskRequestIDs) > 100 {
 		return nil, ErrInvalidInput
 	}
 	in.AssigneeIDs = uniqueStrings(in.AssigneeIDs)
 	for _, id := range in.AssigneeIDs { if !domain.ValidUUID(id) { return nil, ErrInvalidInput } }
+	in.HelpdeskRequestIDs = uniqueStrings(in.HelpdeskRequestIDs)
+	for _, id := range in.HelpdeskRequestIDs { if !domain.ValidUUID(id) { return nil, ErrInvalidInput } }
 	return s.repo.Create(ctx, actorID, in)
 }
 
@@ -85,11 +87,13 @@ func (s *Service) Update(ctx context.Context, actorID, role, taskID string, in U
 	if in.Priority != nil && !validPriority(*in.Priority) {
 		return nil, ErrInvalidInput
 	}
-	if len(in.AddAssigneeIDs) > 100 || len(in.RemoveAssigneeIDs) > 100 {
+	if len(in.AddAssigneeIDs) > 100 || len(in.RemoveAssigneeIDs) > 100 || len(in.AddHelpdeskRequestIDs) > 100 {
 		return nil, ErrInvalidInput
 	}
 	in.AddAssigneeIDs = uniqueStrings(in.AddAssigneeIDs)
 	in.RemoveAssigneeIDs = uniqueStrings(in.RemoveAssigneeIDs)
+	in.AddHelpdeskRequestIDs = uniqueStrings(in.AddHelpdeskRequestIDs)
+	for _, id := range in.AddHelpdeskRequestIDs { if !domain.ValidUUID(id) { return nil, ErrInvalidInput } }
 	for _, id := range append(append([]string{}, in.AddAssigneeIDs...), in.RemoveAssigneeIDs...) {
 		if !domain.ValidUUID(id) { return nil, ErrInvalidInput }
 	}
