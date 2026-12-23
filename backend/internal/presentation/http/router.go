@@ -23,7 +23,7 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
 		RequestIDMiddleware(),
 		SecurityHeadersMiddleware(),
 		ErrorLoggingMiddleware(),
-		MaxRequestBodySize(25<<20),
+		MaxRequestBodySize(52<<20),
 		gin.LoggerWithFormatter(func(param gin.LogFormatterParams) string {
 			return fmt.Sprintf("Запрос: метод=%s путь=%s статус=%d длительность=%s IP=%s\n", param.Method, redactSensitivePath(param.Path), param.StatusCode, param.Latency, param.ClientIP)
 		}),
