@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useState,type PointerEvent as ReactPointerEvent,type ReactNode} from 'react'
 import {useQuery,useQueryClient} from '@tanstack/react-query'
-import {Pin, X, Minus, Paperclip, Trash2, Link2, ClipboardList, UserRound, Headset, StickyNote, Bold, Underline, List, ListOrdered, Image as ImageIcon, FileText, FileSpreadsheet, File as FileIcon, Eye} from 'lucide-react'
+import {Pin, X, Minus, Paperclip, Trash2, Link2, ClipboardList, UserRound, Headset, Bold, Underline, List, ListOrdered, Image as ImageIcon, FileText, FileSpreadsheet, File as FileIcon, Eye} from 'lucide-react'
 import {api,getStoredUser} from '../../api'
 import type {Note} from '../../types'
 type Draft={title:string;content:string;color:string;is_pinned:boolean}
