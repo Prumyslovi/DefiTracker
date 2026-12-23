@@ -78,7 +78,7 @@ func(r *HelpdeskRepository)UpdateStatus(ctx context.Context,id,actor string,in h
  tx,err:=r.pool.Begin(ctx);if err!=nil{return nil,err};defer tx.Rollback(ctx)
  var old string;var submitter string
  err=tx.QueryRow(ctx,`SELECT status,submitter_id::text FROM helpdesk_requests WHERE id=$1 FOR UPDATE`,id).Scan(&old,&submitter);if err==pgx.ErrNoRows{return nil,hd.ErrNotFound};if err!=nil{return nil,err}
- allowed:=map[string]bool{"new":in.Status=="under_review"||in.Status=="accepted"||in.Status=="rejected"||in.Status=="deferred","under_review":in.Status=="accepted"||in.Status=="rejected"||in.Status=="deferred","deferred":in.Status=="under_review"||in.Status=="rejected"||in.Status=="accepted","accepted":false}
+ allowed:=map[string]bool{"new":in.Status=="under_review"||in.Status=="accepted"||in.Status=="rejected"||in.Status=="deferred","under_review":in.Status=="accepted"||in.Status=="rejected"||in.Status=="deferred","deferred":in.Status=="under_review"||in.Status=="rejected"||in.Status=="accepted","accepted":in.Status=="deferred"||in.Status=="under_review"}
  if !allowed[old]{return nil,hd.ErrConflict}
  var deferred any;var reminder any
  if in.Status=="deferred"{deferred=in.DeferredUntil;reminder=in.DeferredUntil}
