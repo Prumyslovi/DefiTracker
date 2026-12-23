@@ -294,7 +294,7 @@ export function TaskCard({ task, onClick, onDragStart, onMove }: { task: Task; o
     <button type="button" className="task-card" onClick={onClick}>
       <div className="task-card-top"><span className="task-id">#{task.id.slice(0, 8).toUpperCase()}</span><span className={'priority ' + priorityClass[task.priority]}><i />{PRIORITY_LABELS[task.priority]}</span></div>
       <strong>{task.title}</strong>
-      {task.description && <p><TaskDescription value={task.description}/></p>}
+      {task.description && <p>{task.description}</p>}
       <div className="task-card-meta">
         <span><Users size={12} />{task.assignee_ids.length ? task.assignee_ids.length + ' исполн.' : 'Не назначено'}</span>
         <span className={overdue ? 'due overdue' : 'due'}>{overdue && <CircleAlert size={12} />}{displayDate(task.planned_due_date)}</span>
