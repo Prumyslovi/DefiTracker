@@ -1,4 +1,4 @@
-# Установка DefiTracker на Windows 10 (ветка feature/notes-helpdesk)
+# Установка DefiTracker на Windows 10
 
 Инструкция для чистого компьютера с Windows 10, Git и Docker Desktop. Все команды выполняются в PowerShell.
 
@@ -23,14 +23,14 @@ docker info
 ```powershell
 New-Item -ItemType Directory -Force C:\Projects | Out-Null
 Set-Location C:\Projects
-git clone --branch feature/notes-helpdesk --single-branch https://github.com/Prumyslovi/DefiTracker.git
+git clone --branch main --single-branch https://github.com/Prumyslovi/DefiTracker.git
 Set-Location C:\Projects\DefiTracker
 git status
 git branch --show-current
 git log -1 --oneline
 ```
 
-Должна быть выбрана ветка `feature/notes-helpdesk`. Не переключаться на main или development: актуальная сборка для этой инструкции находится в указанной feature-ветке.
+Должна быть выбрана ветка `main`, содержащая стабильный выпуск. Для обновления используйте `git pull --ff-only origin main`.
 
 ## 3. Настроить секреты
 
@@ -48,6 +48,8 @@ notepad .env
 - BOOTSTRAP_ADMIN_FIRST_NAME и BOOTSTRAP_ADMIN_LAST_NAME — имя и фамилия администратора.
 
 Не использовать примеры из шаблона как реальные пароли. Не отправлять файл `.env` в Telegram и не добавлять его в Git.
+
+Если на компьютере заняты стандартные порты, задайте в `.env` другие значения `POSTGRES_PORT`, `BACKEND_PORT` и/или `FRONTEND_PORT`. Например, `FRONTEND_PORT=13000` изменит адрес веб-интерфейса на `http://localhost:13000`; внутренние порты контейнеров не меняются.
 
 Проверить конфигурацию:
 
