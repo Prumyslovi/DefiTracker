@@ -1,7 +1,6 @@
 import {useEffect,useMemo,useState,type PointerEvent as ReactPointerEvent,type ReactNode} from 'react'
 import {useQuery,useQueryClient} from '@tanstack/react-query'
 import {Pin, X, Minus, Paperclip, Trash2, Link2, ClipboardList, UserRound, Headset, StickyNote, Bold, Underline, List, ListOrdered, Image as ImageIcon, FileText, FileSpreadsheet, File as FileIcon, Eye} from 'lucide-react'
-import {useNavigate} from 'react-router-dom'
 import {api,getStoredUser} from '../../api'
 import type {Note} from '../../types'
 type Draft={title:string;content:string;color:string;is_pinned:boolean}
@@ -20,7 +19,7 @@ export function NoteBody({content,onOpen,onToggle}:{content:string;onOpen:(kind:
  return <div className="note-window-markdown">{nodes}</div>
 }
 export function NotesWindowHost(){
- const qc=useQueryClient(),navigate=useNavigate(),user=getStoredUser()
+ const qc=useQueryClient(),user=getStoredUser()
  const [windows,setWindows]=useState<Win[]>([]),[z,setZ]=useState(20),[drag,setDrag]=useState<{key:string;dx:number;dy:number}|null>(null)
  const [picker,setPicker]=useState<{key:string;kind:'task'|'person'|'request';query:string}|null>(null),[error,setError]=useState('')
  const notes=useQuery({queryKey:['notes'],queryFn:api.notes})
