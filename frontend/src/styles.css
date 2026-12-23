@@ -1446,3 +1446,12 @@ input,textarea,select{font-size:14px}
 .helpdesk-detail-title-row .helpdesk-edit-title{flex:1 1 auto;width:100%;min-width:0}
 .helpdesk-detail-title-row .helpdesk-status{flex:0 0 auto}
 @media(max-width:620px){.helpdesk-detail-title-row{align-items:stretch;flex-direction:column}.helpdesk-detail-title-row .helpdesk-status{align-self:flex-start}}
+
+
+/* Внутренние ссылки на личные заметки в описании задачи. */
+.task-note-tools{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-top:10px}
+.task-note-tools label{display:flex;flex:1;min-width:220px;flex-direction:column;gap:5px;font-size:12px;color:var(--text-muted)}
+.task-note-tools select{width:100%;min-height:36px}
+.task-note-reference{display:inline-flex;align-items:center;gap:5px;margin:0 2px;padding:2px 7px;border:1px solid var(--border-subtle);border-radius:7px;background:var(--surface-raised);color:var(--accent);font:inherit;font-size:.92em;cursor:pointer;vertical-align:baseline}
+.task-note-reference:hover{border-color:var(--accent);background:var(--surface-hover)}
+.task-description-rich{white-space:pre-wrap;overflow-wrap:anywhere}
