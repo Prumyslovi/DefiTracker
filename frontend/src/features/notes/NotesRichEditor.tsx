@@ -1,6 +1,7 @@
 import {useEffect} from 'react'
 import {EditorContent,useEditor} from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
+import Underline from '@tiptap/extension-underline'
 import {Markdown} from '@tiptap/markdown'
 import {Bold,Underline as UnderlineIcon,List,ListOrdered} from 'lucide-react'
 
@@ -23,7 +24,7 @@ function detectReference(editor:any,onTrigger?:Props['onReferenceTrigger']){
 export function NotesRichEditor({value,onChange,onOpen,onReferenceTrigger,pendingReference,onReferenceInserted}:Props){
  const editor=useEditor({
   immediatelyRender:false,
-  extensions:[StarterKit.configure({link:{openOnClick:false}}),Markdown],
+  extensions:[StarterKit.configure({link:{openOnClick:false}}),Underline,Markdown],
   content:toEditorMarkdown(value),
   contentType:'markdown',
   editorProps:{
