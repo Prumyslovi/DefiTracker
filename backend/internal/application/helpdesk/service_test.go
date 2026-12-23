@@ -5,6 +5,7 @@ import (
  "errors"
  "testing"
  "strings"
+ "time"
 )
 
 const testActor="00000000-0000-0000-0000-000000000001"
@@ -51,4 +52,13 @@ func TestAcceptedStatusCanBeSetBeforeTaskLink(t *testing.T){
  q,err:=service.UpdateStatus(context.Background(),testRequest,testActor,StatusInput{Status:"accepted"})
  if err!=nil{t.Fatalf("accepting without linked tasks should be allowed: %v",err)}
  if !repo.called||q==nil||q.Status!="accepted"{t.Fatalf("expected accepted status to reach repository, got %#v",q)}
+}
+
+func TestAcceptedRequestCanBeDeferred(t *testing.T){
+ repo:=&statusRecordingRepository{}
+ service:=NewService(repo)
+ due:=time.Now().Add(24*time.Hour)
+ q,err:=service.UpdateStatus(context.Background(),testRequest,testActor,StatusInput{Status:"deferred",DeferredUntil:&due})
+ if err!=nil{t.Fatalf("deferring an accepted request should be allowed: %v",err)}
+ if !repo.called||q==nil||q.Status!="deferred"{t.Fatalf("expected deferred status to reach repository, got %#v",q)}
 }
