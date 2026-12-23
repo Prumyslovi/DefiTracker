@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarDays, ChevronLeft, ChevronRight, CircleAlert, LayoutGrid, Link2, List, MoreHorizontal, Pencil, Plus, SlidersHorizontal, Users, X } from 'lucide-react'
 import { api, getStoredUser } from '../../api'
-import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type HistoryItem, type Priority, type Task, type TaskStatus, type User } from '../../types'
+import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type HistoryItem, type Priority, type Task, type TaskStatus, type User, type Note } from '../../types'
 import { PageHeading } from '../../shared/ui/PageHeading'
 import { DatePicker } from '../../shared/ui/DatePicker'
 import { priorityClass } from './taskStyles'
@@ -31,6 +31,20 @@ function historyEventLabel(value: string) {
 function localDateKey(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
 function historyStatusValue(raw?:string){if(!raw)return null;try{const value=JSON.parse(raw) as unknown;if(typeof value==='string')return value;if(value&&typeof value==='object'&&'status' in value&&typeof (value as {status?:unknown}).status==='string')return (value as {status:string}).status}catch{return raw}return null}
 const RU_2027_DAYS_OFF=new Set(['2027-01-01','2027-01-02','2027-01-03','2027-01-04','2027-01-05','2027-01-06','2027-01-07','2027-01-08','2027-01-09','2027-01-10','2027-02-21','2027-02-22','2027-02-23','2027-03-06','2027-03-07','2027-03-08','2027-05-01','2027-05-02','2027-05-03','2027-05-08','2027-05-09','2027-05-10','2027-06-12','2027-06-13','2027-06-14','2027-11-04','2027-11-05','2027-11-06','2027-11-07','2027-12-31'])
+function TaskDescription({value}:{value:string}) {
+  const pattern=/\\[\\[note:([0-9a-f-]{36})\\|([^\\]]+)\\]\\]/gi
+  const parts:React.ReactNode[]=[]
+  let last=0,match:RegExpExecArray|null
+  while((match=pattern.exec(value))){
+    if(match.index>last)parts.push(value.slice(last,match.index))
+    const id=match[1],label=match[2]
+    parts.push(<button type="button" className="task-note-reference" key={match.index} onClick={event=>{event.stopPropagation();window.dispatchEvent(new CustomEvent('defitracker:open-note',{detail:{id}}))}}><Link2 size={12}/>{label}</button>)
+    last=pattern.lastIndex
+  }
+  if(last<value.length)parts.push(value.slice(last))
+  return <span className="task-description-rich">{parts}</span>
+}
+
 function displayDate(value?: string | null) {
   if (!value) return 'Без срока'
   const date = new Date(dateValue(value) + 'T00:00:00')
@@ -280,7 +294,7 @@ export function TaskCard({ task, onClick, onDragStart, onMove }: { task: Task; o
     <button type="button" className="task-card" onClick={onClick}>
       <div className="task-card-top"><span className="task-id">#{task.id.slice(0, 8).toUpperCase()}</span><span className={'priority ' + priorityClass[task.priority]}><i />{PRIORITY_LABELS[task.priority]}</span></div>
       <strong>{task.title}</strong>
-      {task.description && <p>{task.description}</p>}
+      {task.description && <p><TaskDescription value={task.description}/></p>}
       <div className="task-card-meta">
         <span><Users size={12} />{task.assignee_ids.length ? task.assignee_ids.length + ' исполн.' : 'Не назначено'}</span>
         <span className={overdue ? 'due overdue' : 'due'}>{overdue && <CircleAlert size={12} />}{displayDate(task.planned_due_date)}</span>
@@ -329,6 +343,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
   const [draftAssignees, setDraftAssignees] = useState<string[]>(task.assignee_ids)
   const [draftHelpdeskRequestIDs,setDraftHelpdeskRequestIDs]=useState<string[]>([])
   const [draftRequestSearch,setDraftRequestSearch]=useState('')
+  const [noteToInsert,setNoteToInsert]=useState('')
   const [formError, setFormError] = useState('')
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null)
   const [editingCommentText, setEditingCommentText] = useState('')
@@ -361,6 +376,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
   const history = useQuery({ queryKey: ['history', currentTask.id], queryFn: () => api.history(currentTask.id) })
   const comments = useQuery({ queryKey: ['comments', currentTask.id], queryFn: () => api.comments(currentTask.id) })
   const helpdeskLinks = useQuery({ queryKey: ['task-helpdesk', currentTask.id], queryFn: () => api.taskHelpdeskRequests(currentTask.id), enabled:user.role==='admin' })
+  const notes = useQuery({queryKey:['notes'],queryFn:api.notes,enabled:editing})
   const helpdeskRequests = useQuery({queryKey:['helpdesk','requests'],queryFn:api.helpdeskRequests,enabled:user.role==='admin'&&editing})
   const existingRequestIDs=new Set((helpdeskLinks.data?.items??[]).map(item=>item.id))
   const eligibleHelpdeskRequests=(helpdeskRequests.data?.items??[]).filter(q=>['new','under_review','deferred'].includes(q.status)&&!existingRequestIDs.has(q.id)&&(q.title+' '+q.last_name+' '+q.first_name+' '+q.department).toLocaleLowerCase('ru-RU').includes(draftRequestSearch.toLocaleLowerCase('ru-RU')))
@@ -443,7 +459,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
             <div><small>Тип</small><b>{currentTask.type==='regular'?'Повторяющаяся':'Обычная'}</b></div>
           </div>
           {pendingStatus&&<section className="reason-panel"><label>Причина перехода<input required maxLength={2000} value={reason} onChange={event=>setReason(event.target.value)} placeholder="Укажите причину"/></label><div className="dialog-footer"><button type="button" className="button secondary" onClick={()=>{setPendingStatus(null);setReason('')}}>Отмена</button><button type="button" className="button primary" disabled={!reason.trim()||transition.isPending} onClick={()=>transition.mutate({status:pendingStatus,transitionReason:reason.trim()})}>Подтвердить</button></div></section>}
-          <section className="dialog-section"><h3>Описание</h3>{editing?<><textarea rows={6} maxLength={50000} value={draftDescription} onChange={event=>setDraftDescription(event.target.value)}/><small className="field-hint">{draftDescription.length.toLocaleString('ru-RU')} / 50 000</small></>:<p className="description-text">{currentTask.description||'Описание не добавлено.'}</p>}</section>
+          <section className="dialog-section"><h3>Описание</h3>{editing?<><textarea rows={6} maxLength={50000} value={draftDescription} onChange={event=>setDraftDescription(event.target.value)}/><div className="task-note-tools"><label>Вставить ссылку на заметку<select value={noteToInsert} onChange={event=>{const id=event.target.value;setNoteToInsert('');const note=notes.data?.items.find(item=>item.id===id);if(note){const token='[[note:'+note.id+'|'+note.title.replace(/[\\]|/g,' ').trim()+']]';setDraftDescription(value=>(value&&!value.endsWith('\\n')?'\\n':'')+token)}}}><option value="">Выберите заметку…</option>{(notes.data?.items??[]).map((note:Note)=><option key={note.id} value={note.id}>{note.title}</option>)}</select></label><button type="button" className="button secondary" onClick={()=>window.dispatchEvent(new Event('defitracker:new-note'))}>Создать заметку</button></div><small className="field-hint">{draftDescription.length.toLocaleString('ru-RU')} / 50 000 · ссылка открывает заметку в отдельном окне</small></>:<p className="description-text"><TaskDescription value={currentTask.description||'Описание не добавлено.'}/></p>}</section>
           <section className="dialog-section"><div className="section-heading"><h3>Исполнители</h3><span>{editing?draftAssignees.length:currentTask.assignee_ids.length}</span></div>
             {editing?<AssigneePicker selected={draftAssignees} users={directory.data?.items??[]} onChange={setDraftAssignees}/>:<div className="task-assignee-list">{currentTask.assignee_ids.length?currentTask.assignee_ids.map(id=>{const assignee=usersById.get(id);return <span className="assignee-chip" key={id}><span className="avatar small-avatar">{assignee?.first_name?.[0]??'U'}{assignee?.last_name?.[0]??''}</span>{assignee?assignee.first_name+' '+assignee.last_name:id.slice(0,8)}</span>}):<span className="muted">Исполнители не назначены.</span>}</div>}{currentTask.type==='regular'&&<small className="task-cycle-note">Период серии · № {currentTask.cycle_number}</small>}
           </section>
