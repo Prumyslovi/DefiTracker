@@ -82,7 +82,7 @@ func(r *HelpdeskRepository)UpdateStatus(ctx context.Context,id,actor string,in h
  if !allowed[old]{return nil,hd.ErrConflict}
  var deferred any;var reminder any
  if in.Status=="deferred"{deferred=in.DeferredUntil;reminder=in.DeferredUntil}
- _,err=tx.Exec(ctx,`UPDATE helpdesk_requests SET status=$2,rejection_reason=CASE WHEN $2='rejected' THEN $3 ELSE NULL END,deferred_until=$4,next_reminder_at=$5,reviewed_by=$6,accepted_by=CASE WHEN $2='accepted' THEN $6 ELSE accepted_by END,updated_at=NOW() WHERE id=$1`,id,in.Status,in.Reason,deferred,reminder,actor);if err!=nil{return nil,err}
+ _,err=tx.Exec(ctx,`UPDATE helpdesk_requests SET status=$2::varchar,rejection_reason=CASE WHEN $2::varchar='rejected' THEN $3 ELSE NULL END,deferred_until=$4,next_reminder_at=$5,reviewed_by=$6,accepted_by=CASE WHEN $2::varchar='accepted' THEN $6 ELSE accepted_by END,updated_at=NOW() WHERE id=$1`,id,in.Status,in.Reason,deferred,reminder,actor);if err!=nil{return nil,err}
  oldJSON,_:=json.Marshal(map[string]string{"status":old});newJSON,_:=json.Marshal(map[string]string{"status":in.Status})
  if _,err=tx.Exec(ctx,`INSERT INTO helpdesk_request_events(request_id,actor_id,event_type,old_value,new_value,reason) VALUES($1,$2,'status_changed',$3::jsonb,$4::jsonb,NULLIF($5,''))`,id,actor,oldJSON,newJSON,in.Reason);err!=nil{return nil,err}
  title:="Обновление заявки";message:="Статус заявки изменён."
