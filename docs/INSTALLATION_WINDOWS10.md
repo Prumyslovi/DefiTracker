@@ -122,7 +122,20 @@ docker compose ps
 docker compose logs --tail=100 backend
 ```
 
-## 6. Резервная копия базы
+## 6. Обновление существующей базы Helpdesk
+
+Если база уже существовала до миграции 012, сначала сделайте резервную копию (раздел ниже), затем выполните:
+
+```powershell
+docker compose stop backend
+Get-Content .\database\migrations\012_helpdesk_status_normalization.sql -Raw | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U defitracker_admin -d defitracker
+docker compose up -d backend
+docker compose logs --tail=100 backend
+```
+
+Миграция приводит старые статусы `unclarified`, `submitted` и `created` к `new`, задаёт корректное значение по умолчанию и индексирует фильтрацию по статусу. Она идемпотентна.
+
+## 7. Резервная копия базы
 
 Создать SQL-дамп:
 
@@ -134,7 +147,7 @@ docker compose exec -T postgres pg_dump -U defitracker_admin -d defitracker > ".
 
 Восстановление выполнять только после остановки backend и осознанного выбора нужного дампа. Не удалять Docker volume с базой при обычном обновлении.
 
-## 7. Важные команды
+## 8. Важные команды
 
 Остановить контейнеры, сохранив базу:
 
