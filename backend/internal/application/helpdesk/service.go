@@ -12,8 +12,8 @@ func(s *Service)Submit(ctx context.Context,hash string,in SubmitInput)(*Request,
 func(s *Service)CreateOnBehalf(ctx context.Context,submitterID,actor string,in SubmitInput)(*Request,error){if !domain.ValidUUID(submitterID)||!domain.ValidUUID(actor){return nil,ErrInvalidInput};in.Title=strings.TrimSpace(in.Title);in.Description=strings.TrimSpace(in.Description);if in.Title==""||len(in.Title)>255||in.Description==""||len(in.Description)>50000{return nil,ErrInvalidInput};switch in.Impact{case "financial_risk","work_blocked","regulatory","time_optimization","work_convenience":default:return nil,ErrInvalidInput};return s.repo.CreateOnBehalf(ctx,submitterID,actor,in)}
 func(s *Service)UpdateDetails(ctx context.Context,id,actor string,in DetailsInput)(*Request,error){
  if !domain.ValidUUID(id)||!domain.ValidUUID(actor){return nil,ErrInvalidInput}
- in.Title=strings.TrimSpace(in.Title);in.Description=strings.TrimSpace(in.Description);
- if in.Title==""||len(in.Title)>255||in.Description==""||len(in.Description)>50000{return nil,ErrInvalidInput}
+ in.Title=strings.TrimSpace(in.Title);in.Description=strings.TrimSpace(in.Description);in.DeveloperNote=strings.TrimSpace(in.DeveloperNote);
+ if in.Title==""||len(in.Title)>255||in.Description==""||len(in.Description)>50000||len(in.DeveloperNote)>50000{return nil,ErrInvalidInput}
  switch in.Impact{case "financial_risk","work_blocked","regulatory","time_optimization","work_convenience":default:return nil,ErrInvalidInput}
  return s.repo.UpdateDetails(ctx,id,actor,in)
 }
