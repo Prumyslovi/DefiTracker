@@ -1428,3 +1428,16 @@ input,textarea,select{font-size:14px}
 .helpdesk-impact-guidance p{margin:0}
 .helpdesk-confirm-impact{display:grid;gap:8px;font-size:12px;font-weight:700}
 .helpdesk-confirm-impact select{width:100%;min-height:44px}
+
+.public-submitted-requests{display:grid;gap:10px;margin-top:18px;padding-top:16px;border-top:1px solid var(--border)}
+.public-submitted-requests h2{margin:0;font-size:15px}
+.public-submitted-requests article{display:grid;gap:5px;padding:12px;border:1px solid var(--border);border-radius:9px;background:var(--surface-2)}
+.public-submitted-requests article>div{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.public-submitted-requests article b{min-width:0;overflow-wrap:anywhere}
+.public-submitted-requests article>small{color:var(--text-muted)}
+.helpdesk-detail-redesigned .helpdesk-detail-body{align-items:start}
+.helpdesk-detail-redesigned .helpdesk-description-field{grid-column:1/-1}
+.helpdesk-detail-redesigned .helpdesk-description-field textarea{min-height:145px}
+.helpdesk-detail-redesigned .helpdesk-impact-field{grid-column:1/-1}
+.helpdesk-detail-redesigned .helpdesk-impact-field select{min-height:44px}
+.helpdesk-detail-redesigned .helpdesk-save-details{grid-column:1/-1}
