@@ -1441,3 +1441,8 @@ input,textarea,select{font-size:14px}
 .helpdesk-detail-redesigned .helpdesk-impact-field{grid-column:1/-1}
 .helpdesk-detail-redesigned .helpdesk-impact-field select{min-height:44px}
 .helpdesk-detail-redesigned .helpdesk-save-details{grid-column:1/-1}
+
+.helpdesk-detail-title-row{display:flex;align-items:center;gap:12px;min-width:0}
+.helpdesk-detail-title-row .helpdesk-edit-title{flex:1 1 auto;width:100%;min-width:0}
+.helpdesk-detail-title-row .helpdesk-status{flex:0 0 auto}
+@media(max-width:620px){.helpdesk-detail-title-row{align-items:stretch;flex-direction:column}.helpdesk-detail-title-row .helpdesk-status{align-self:flex-start}}
