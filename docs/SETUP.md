@@ -280,13 +280,13 @@ docker compose logs --tail=100 backend
 CREATE DATABASE <имя_базы> OWNER defitracker_admin;
 ```
 
-Например, создать отдельную тестовую базу:
+Например, команда для создания рабочей базы при ручной настройке PostgreSQL:
 
 ```sql
-CREATE DATABASE defitracker_test OWNER defitracker_admin;
+CREATE DATABASE defitracker OWNER defitracker_admin;
 ```
 
-В рабочей установке эту команду вручную выполнять не требуется: Docker создаёт базу `defitracker` при первом запуске пустого тома и сразу применяет начальную схему.
+В стандартной установке DefiTracker эту команду вручную выполнять не нужно: Docker создаёт базу `defitracker` при первом запуске пустого тома и сразу применяет начальную схему. Пример приведён для отдельной ручной установки PostgreSQL; не выполняйте его, если база уже создана.
 
 ## 10. Тестовая база данных
 
