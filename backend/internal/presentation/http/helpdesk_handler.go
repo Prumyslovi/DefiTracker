@@ -36,6 +36,7 @@ func(h *HelpdeskHandler)LinkTask(c *gin.Context){var in linkTaskRequest;if err:=
 func(h *HelpdeskHandler)Events(c *gin.Context){items,err:=h.service.Events(c.Request.Context(),c.Param("id"));if err!=nil{helpdeskError(c,err);return};c.JSON(200,gin.H{"items":items})}
 
 func(h *HelpdeskHandler)UploadAttachment(c *gin.Context){
+ c.Request.Body=http.MaxBytesReader(c.Writer,c.Request.Body,52<<20)
  hash:=tokenHash(c.Param("token"))
  var submitterID string
  err:=h.pool.QueryRow(c.Request.Context(),`SELECT id::text FROM helpdesk_submitters WHERE access_token_hash=$1 AND is_active=TRUE`,hash).Scan(&submitterID)
