@@ -63,6 +63,7 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
  helpdesk.GET("/form/:token/notifications", helpdeskHandler.PublicNotifications)
  adminHelpdesk := helpdesk.Group("", AuthMiddleware(tokenManager, pool), RequireRoles("admin"))
  adminHelpdesk.GET("/requests", helpdeskHandler.List)
+  adminHelpdesk.POST("/requests", helpdeskHandler.CreateOnBehalf)
  adminHelpdesk.GET("/requests/:id", helpdeskHandler.Get)
  adminHelpdesk.GET("/submitters", helpdeskHandler.Submitters)
  adminHelpdesk.POST("/submitters", helpdeskHandler.CreateSubmitter)
