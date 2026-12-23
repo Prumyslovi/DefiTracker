@@ -29,7 +29,7 @@ func(r *NotificationRepository)List(ctx context.Context,userID string,filter not
 		cursorAt,cursorID=&parsed,parts[1]
 	}
 	rows,err:=r.pool.Query(ctx,`
-		SELECT id::text,task_id::text,type::text,title,message,is_read,created_at,read_at
+		SELECT id::text,task_id::text,request_id::text,type::text,title,message,is_read,created_at,read_at
 		FROM notifications
 		WHERE user_id=$1
 			AND (NOT $2::boolean OR is_read=FALSE)
@@ -42,7 +42,7 @@ func(r *NotificationRepository)List(ctx context.Context,userID string,filter not
 	items:=make([]notifyapp.Notification,0,filter.Limit+1)
 	for rows.Next(){
 		var item notifyapp.Notification
-		if err:=rows.Scan(&item.ID,&item.TaskID,&item.Type,&item.Title,&item.Message,&item.IsRead,&item.CreatedAt,&item.ReadAt);err!=nil{
+		if err:=rows.Scan(&item.ID,&item.TaskID,&item.RequestID,&item.Type,&item.Title,&item.Message,&item.IsRead,&item.CreatedAt,&item.ReadAt);err!=nil{
 			return nil,fmt.Errorf("scan notification: %w",err)
 		}
 		items=append(items,item)
