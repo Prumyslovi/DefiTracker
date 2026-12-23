@@ -60,7 +60,7 @@ func(r *HelpdeskRepository)Submit(ctx context.Context,hash string,in hd.SubmitIn
  var id string
  err=tx.QueryRow(ctx,`INSERT INTO helpdesk_requests(submitter_id,title,description,impact,comment) VALUES($1,$2,$3,$4,'') RETURNING id::text`,sid,in.Title,in.Description,in.Impact).Scan(&id);if err!=nil{return nil,err}
  if _,err=tx.Exec(ctx,`INSERT INTO helpdesk_request_events(request_id,event_type,new_value) VALUES($1,'submitted',jsonb_build_object('status','new'))`,id);err!=nil{return nil,err}
- if _,err=tx.Exec(ctx,`INSERT INTO notifications(user_id,type,title,message) SELECT id,'helpdesk_submitted','Новая заявка Helpdesk',$1 FROM users WHERE role='admin' AND is_active=TRUE`,in.Title);err!=nil{return nil,err}
+ if _,err=tx.Exec(ctx,`INSERT INTO notifications(user_id,request_id,type,title,message) SELECT id,$2,'helpdesk_submitted','Новая заявка',$1 FROM users WHERE role='admin' AND is_active=TRUE`,in.Title,id);err!=nil{return nil,err}
  if err=tx.Commit(ctx);err!=nil{return nil,err};return r.Get(ctx,id)
 }
 func(r *HelpdeskRepository)UpdateDetails(ctx context.Context,id,actor string,in hd.DetailsInput)(*hd.Request,error){
