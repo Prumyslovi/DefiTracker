@@ -12,12 +12,14 @@ BEGIN
         RETURN NEW;
     END IF;
 
+    -- Завершение всех связанных задач закрывает заявку, даже если её повторное рассмотрение было отложено.
+    -- Явный отказ остаётся окончательным решением и автоматически не переопределяется.
     FOR linked_request IN
-        SELECT q.id, q.submitter_id
+        SELECT q.id, q.submitter_id, q.status
         FROM helpdesk_request_tasks l
         JOIN helpdesk_requests q ON q.id = l.request_id
         WHERE l.task_id = NEW.id
-          AND q.status = 'accepted'
+          AND q.status IN ('accepted', 'deferred', 'under_review')
           AND EXISTS (
               SELECT 1 FROM helpdesk_request_tasks x
               WHERE x.request_id = q.id
@@ -32,14 +34,14 @@ BEGIN
     LOOP
         UPDATE helpdesk_requests
         SET status = 'completed', completed_at = NOW(), updated_at = NOW()
-        WHERE id = linked_request.id AND status = 'accepted';
+        WHERE id = linked_request.id AND status = linked_request.status;
 
         IF FOUND THEN
             INSERT INTO helpdesk_request_events(request_id, event_type, old_value, new_value)
             VALUES (
                 linked_request.id,
                 'completed_automatically',
-                '{"status":"accepted"}'::jsonb,
+                jsonb_build_object('status', linked_request.status),
                 '{"status":"completed"}'::jsonb
             );
 
