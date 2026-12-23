@@ -106,7 +106,7 @@ func linkHelpdeskRequestsTx(ctx context.Context,tx pgx.Tx,taskID,actor string,re
  for _,requestID:=range requestIDs{
   var status,submitterID string
   err:=tx.QueryRow(ctx,`SELECT status::text,submitter_id::text FROM helpdesk_requests WHERE id=$1 FOR UPDATE`,requestID).Scan(&status,&submitterID)
-  if errors.Is(err,pgx.ErrNoRows){return taskapp.ErrNotFound}
+  if errors.Is(err,pgx.ErrNoRows){return taskapp.ErrInvalidInput}
   if err!=nil{return fmt.Errorf("lock Helpdesk request: %w",err)}
   if status!="new"&&status!="under_review"&&status!="deferred"&&status!="accepted"{return taskapp.ErrInvalidTransition}
 
