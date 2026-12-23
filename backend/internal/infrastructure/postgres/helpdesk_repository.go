@@ -21,7 +21,7 @@ func(r *HelpdeskRepository)List(ctx context.Context)([]hd.Request,error){
 }
 func(r *HelpdeskRepository)Get(ctx context.Context,id string)(*hd.Request,error){
  var q hd.Request
- err:=r.pool.QueryRow(ctx,`SELECT q.id::text,q.submitter_id::text,s.first_name,s.last_name,s.department,q.title,q.description,q.impact,q.status,COALESCE(q.rejection_reason,''),q.deferred_until,q.next_reminder_at,q.submitted_at,q.updated_at FROM helpdesk_requests q JOIN helpdesk_submitters s ON s.id=q.submitter_id WHERE q.id=$1`,id).Scan(&q.ID,&q.SubmitterID,&q.FirstName,&q.LastName,&q.Department,&q.Title,&q.Description,&q.Impact,&q.Status,&q.RejectionReason,&q.DeferredUntil,&q.NextReminderAt,&q.SubmittedAt,&q.UpdatedAt)
+ err:=r.pool.QueryRow(ctx,`SELECT q.id::text,q.submitter_id::text,s.first_name,s.last_name,s.department,q.title,q.description,COALESCE(q.comment,''),q.impact,q.status,COALESCE(q.rejection_reason,''),q.deferred_until,q.next_reminder_at,q.submitted_at,q.updated_at FROM helpdesk_requests q JOIN helpdesk_submitters s ON s.id=q.submitter_id WHERE q.id=$1`,id).Scan(&q.ID,&q.SubmitterID,&q.FirstName,&q.LastName,&q.Department,&q.Title,&q.Description,&q.DeveloperNote,&q.Impact,&q.Status,&q.RejectionReason,&q.DeferredUntil,&q.NextReminderAt,&q.SubmittedAt,&q.UpdatedAt)
  if err==pgx.ErrNoRows{return nil,hd.ErrNotFound};if err!=nil{return nil,err};q.Tasks=[]hd.TaskLink{};if err:=r.loadTasks(ctx,&q);err!=nil{return nil,err};if err:=r.loadAttachments(ctx,&q);err!=nil{return nil,err};return &q,nil
 }
 func(r *HelpdeskRepository)loadTasks(ctx context.Context,q *hd.Request)error{
