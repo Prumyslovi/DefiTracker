@@ -69,8 +69,9 @@ async function request<T>(path:string, init:RequestInit = {}, retry=true):Promis
     })
     const message='Не удалось связаться с сервером. Проверьте, запущен ли DefiTracker.'; if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('defitracker:toast',{detail:{message}})); throw new Error(message)
   }
-  if (response.status===401 && retry && refreshToken && await refreshSession()) {
-    return request<T>(path,init,false)
+  if (response.status===401 && retry && refreshToken) {
+    if (await refreshSession()) return request<T>(path,init,false)
+    if (typeof window!=='undefined') window.dispatchEvent(new CustomEvent('defitracker:unauthorized'))
   }
   if (!response.ok) {
     const body = await response.json().catch(()=>({}))
