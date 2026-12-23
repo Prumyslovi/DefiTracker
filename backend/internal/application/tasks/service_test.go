@@ -78,3 +78,24 @@ func TestListRejectsInvalidReportFilters(t *testing.T) {
 		t.Fatalf("reversed created date range must be rejected, got %v", err)
 	}
 }
+
+func TestCreateRejectsInvalidHelpdeskRequestIDs(t *testing.T) {
+	s := NewService(nil)
+	_, err := s.Create(context.Background(), "actor", CreateInput{
+		Title: "Новая задача",
+		HelpdeskRequestIDs: []string{"not-a-uuid"},
+	})
+	if err != ErrInvalidInput {
+		t.Fatalf("expected ErrInvalidInput, got %v", err)
+	}
+}
+
+func TestUpdateRejectsInvalidHelpdeskRequestIDs(t *testing.T) {
+	s := NewService(nil)
+	_, err := s.Update(context.Background(), "actor", "admin", "123e4567-e89b-12d3-a456-426614174000", UpdateInput{
+		AddHelpdeskRequestIDs: []string{"not-a-uuid"},
+	})
+	if err != ErrInvalidInput {
+		t.Fatalf("expected ErrInvalidInput, got %v", err)
+	}
+}
