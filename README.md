@@ -184,7 +184,7 @@ docker compose ps
 
 ~~~powershell
 git fetch origin
-git switch development
+git switch main
 git pull --ff-only origin main
 docker compose up -d --build
 docker compose ps
