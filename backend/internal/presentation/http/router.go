@@ -54,6 +54,7 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
  notes.PUT("/:id", notesHandler.Save)
  notes.DELETE("/:id", notesHandler.Delete)
  notes.POST("/:id/attachments", notesHandler.Upload)
+ notes.DELETE("/:id/attachments/:attachment_id", notesHandler.DeleteAttachment)
  notes.GET("/:id/attachments/:attachment_id", notesHandler.Download)
 
  helpdesk := api.Group("/helpdesk")
