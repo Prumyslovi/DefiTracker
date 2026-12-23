@@ -6,7 +6,6 @@ import type {Note} from '../../types'
 type Draft={title:string;content:string;color:string;is_pinned:boolean}
 type Win={key:string;noteId:string;draft:Draft;attachments:Note['attachments'];x:number;y:number;minimized:boolean;z:number;dirty:boolean}
 const colors=['yellow','blue','green','pink','purple','gray']
-async function copyText(value:string){try{await navigator.clipboard.writeText(value)}catch{const area=document.createElement('textarea');area.value=value;document.body.appendChild(area);area.select();document.execCommand('copy');area.remove()}}
 function fileIcon(type:string){if(type.startsWith('image/'))return ImageIcon;if(type.includes('pdf')||type.startsWith('text/'))return FileText;if(type.includes('sheet')||type.includes('excel')||type.includes('csv'))return FileSpreadsheet;return FileIcon}
 export function NoteBody({content,onOpen,onToggle}:{content:string;onOpen:(kind:string,id:string)=>void;onToggle?:(line:number,checked:boolean)=>void}){
  const lines=content.split('\n');const nodes:ReactNode[]=[];let i=0
