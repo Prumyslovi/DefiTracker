@@ -29,6 +29,7 @@ type CreateInput struct {
 	PlannedStartDate *time.Time
 	PlannedDueDate   *time.Time
 	AssigneeIDs      []string
+	HelpdeskRequestIDs []string
 }
 
 type UpdateInput struct {
