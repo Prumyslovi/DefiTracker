@@ -87,6 +87,15 @@ func(r *HelpdeskRepository)UpdateStatus(ctx context.Context,id,actor string,in h
  if _,err=tx.Exec(ctx,`INSERT INTO helpdesk_request_events(request_id,actor_id,event_type,old_value,new_value,reason) VALUES($1,$2,'status_changed',$3::jsonb,$4::jsonb,NULLIF($5,''))`,id,actor,oldJSON,newJSON,in.Reason);err!=nil{return nil,err}
  title:="Обновление заявки";message:="Статус заявки изменён."
  switch in.Status{case "accepted":title="Заявка принята";message="Заявка принята в работу.";case "rejected":title="Заявка отклонена";message="Причина: "+in.Reason;case "deferred":title="Заявка отложена";message="Повторное рассмотрение: "+in.DeferredUntil.Format(time.RFC3339);case "under_review":title="Заявка на рассмотрении";message="Заявка возвращена на рассмотрение."}
+ if in.Status=="accepted"{
+  var pending int
+  if err=tx.QueryRow(ctx,`SELECT COUNT(*) FROM helpdesk_request_tasks l JOIN tasks t ON t.id=l.task_id WHERE l.request_id=$1 AND t.status<>'successful'`,id).Scan(&pending);err!=nil{return nil,err}
+  if pending==0{
+   if _,err=tx.Exec(ctx,`UPDATE helpdesk_requests SET status='completed',completed_at=NOW(),updated_at=NOW() WHERE id=$1`,id);err!=nil{return nil,err}
+   if _,err=tx.Exec(ctx,`INSERT INTO helpdesk_request_events(request_id,event_type,old_value,new_value) VALUES($1,'completed_automatically','{"status":"accepted"}'::jsonb,'{"status":"completed"}'::jsonb)`,id);err!=nil{return nil,err}
+   title="Заявка выполнена";message="Все связанные задачи уже успешно завершены."
+  }
+ }
  if _,err=tx.Exec(ctx,`INSERT INTO helpdesk_submitter_notifications(submitter_id,request_id,title,message) VALUES($1,$2,$3,$4)`,submitter,id,title,message);err!=nil{return nil,err}
  if err=tx.Commit(ctx);err!=nil{return nil,err};return r.Get(ctx,id)
 }
@@ -96,6 +105,17 @@ func(r *HelpdeskRepository)LinkTask(ctx context.Context,id,task,actor string)(*h
  var exists bool;if err:=tx.QueryRow(ctx,`SELECT EXISTS(SELECT 1 FROM tasks WHERE id=$1 AND type='standard' AND archived_at IS NULL)`,task).Scan(&exists);err!=nil{return nil,err};if !exists{return nil,hd.ErrNotFound}
  _,err=tx.Exec(ctx,`INSERT INTO helpdesk_request_tasks(request_id,task_id,linked_by) VALUES($1,$2,$3)`,id,task,actor);if err!=nil{return nil,hd.ErrConflict}
  if _,err=tx.Exec(ctx,`INSERT INTO helpdesk_request_events(request_id,actor_id,event_type,new_value) VALUES($1,$2,'task_linked',jsonb_build_object('task_id',$3::text))`,id,actor,task);err!=nil{return nil,err}
+ if status=="accepted"{
+  var pending int
+  if err=tx.QueryRow(ctx,`SELECT COUNT(*) FROM helpdesk_request_tasks l JOIN tasks t ON t.id=l.task_id WHERE l.request_id=$1 AND t.status<>'successful'`,id).Scan(&pending);err!=nil{return nil,err}
+  if pending==0{
+   if _,err=tx.Exec(ctx,`UPDATE helpdesk_requests SET status='completed',completed_at=NOW(),updated_at=NOW() WHERE id=$1`,id);err!=nil{return nil,err}
+   if _,err=tx.Exec(ctx,`INSERT INTO helpdesk_request_events(request_id,actor_id,event_type,old_value,new_value) VALUES($1,$2,'completed_automatically','{"status":"accepted"}'::jsonb,'{"status":"completed"}'::jsonb)`,id,actor);err!=nil{return nil,err}
+   var submitter string
+   if err=tx.QueryRow(ctx,`SELECT submitter_id::text FROM helpdesk_requests WHERE id=$1`,id).Scan(&submitter);err!=nil{return nil,err}
+   if _,err=tx.Exec(ctx,`INSERT INTO helpdesk_submitter_notifications(submitter_id,request_id,title,message) VALUES($1,$2,'Заявка выполнена','Все связанные задачи успешно завершены.')`,submitter,id);err!=nil{return nil,err}
+  }
+ }
  if err=tx.Commit(ctx);err!=nil{return nil,err};return r.Get(ctx,id)
 }
 func(r *HelpdeskRepository)Events(ctx context.Context,id string)([]hd.Event,error){
