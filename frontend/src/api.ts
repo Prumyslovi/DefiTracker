@@ -2,7 +2,7 @@ import { writeClientLog } from './logger'
 import type { Comment, Dashboard, HistoryItem, HistoryReportItem, Notification, Page, RecurringOccurrence, RecurringSeries, RecurringSeriesComment, Task, User } from './types'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
-import type { GlobalSearchResult } from './types'
+import type { GlobalSearchResult, Note, HelpdeskRequest, HelpdeskSubmitter, HelpdeskEvent, HelpdeskNotification } from './types'
 
 type Tokens = { access_token: string; refresh_token: string; expires_in: number; user: User }
 let accessToken: string | null = null
@@ -95,6 +95,21 @@ async function request<T>(path:string, init:RequestInit = {}, retry=true):Promis
   return response.json() as Promise<T>
 }
 export const api = {
+  notes:()=>request<{items:Note[]}>('/notes'),
+  saveNote:(id:string,input:unknown)=>request<Note>(id?'/notes/'+encodeURIComponent(id):'/notes',{method:id?'PUT':'POST',body:JSON.stringify(input)}),
+  deleteNote:(id:string)=>request<void>('/notes/'+encodeURIComponent(id),{method:'DELETE'}),
+  uploadNoteAttachment:(id:string,file:File)=>{const body=new FormData();body.append('file',file);return request<{id:string;name:string;media_type:string;size_bytes:number}>('/notes/'+encodeURIComponent(id)+'/attachments',{method:'POST',body})},
+  helpdeskRequests:()=>request<{items:HelpdeskRequest[];unclarified_count:number;deferred_count:number}>('/helpdesk/requests'),
+  helpdeskSubmitters:()=>request<{items:HelpdeskSubmitter[]}>('/helpdesk/submitters'),
+  createHelpdeskSubmitter:(input:unknown)=>request<{submitter:HelpdeskSubmitter;form_token:string}>('/helpdesk/submitters',{method:'POST',body:JSON.stringify(input)}),
+  helpdeskStatus:(id:string,input:unknown)=>request<HelpdeskRequest>('/helpdesk/requests/'+encodeURIComponent(id)+'/status',{method:'PATCH',body:JSON.stringify(input)}),
+  linkHelpdeskTask:(id:string,task_id:string)=>request<HelpdeskRequest>('/helpdesk/requests/'+encodeURIComponent(id)+'/tasks',{method:'POST',body:JSON.stringify({task_id})}),
+  helpdeskEvents:(id:string)=>request<{items:HelpdeskEvent[]}>('/helpdesk/requests/'+encodeURIComponent(id)+'/events'),
+  publicHelpdeskForm:(token:string)=>request<{submitter:HelpdeskSubmitter}>('/helpdesk/form/'+encodeURIComponent(token),{},false),
+  submitHelpdesk:(token:string,input:unknown)=>request<HelpdeskRequest>('/helpdesk/form/'+encodeURIComponent(token)+'/requests',{method:'POST',body:JSON.stringify(input)},false),
+  publicHelpdeskNotifications:(token:string)=>request<{items:HelpdeskNotification[]}>('/helpdesk/form/'+encodeURIComponent(token)+'/notifications',{},false),
+  uploadHelpdeskAttachment:(token:string,id:string,file:File)=>{const body=new FormData();body.append('file',file);return request<{id:string;name:string;media_type:string;size_bytes:number}>('/helpdesk/form/'+encodeURIComponent(token)+'/requests/'+encodeURIComponent(id)+'/attachments',{method:'POST',body},false)},
+  downloadHelpdeskAttachment:async(id:string,attachmentId:string)=>{const path='/helpdesk/requests/'+encodeURIComponent(id)+'/attachments/'+encodeURIComponent(attachmentId);let response=await fetch(API_BASE+path,{headers:accessToken?{Authorization:'Bearer '+accessToken}:{}});if(response.status===401&&refreshToken&&await refreshSession())response=await fetch(API_BASE+path,{headers:accessToken?{Authorization:'Bearer '+accessToken}:{}});if(!response.ok)throw new Error('Не удалось скачать вложение');return response.blob()},
   search:(query:string)=>request<{items:GlobalSearchResult[]}>(`/search?q=${encodeURIComponent(query)}`),
   createLoginSession:(email:string)=>request<{session_id:string;expires_in:number}>('/auth/login/session',{method:'POST',body:JSON.stringify({email})},false),
   login:(session_id:string,password:string)=>request<Tokens>('/auth/login',{method:'POST',body:JSON.stringify({session_id,password})},false),

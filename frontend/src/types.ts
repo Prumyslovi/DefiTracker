@@ -73,3 +73,12 @@ export interface GlobalSearchResult {
   task_id?: string
   updated_at: string
 }
+
+export interface NoteAttachment { id:string; name:string; media_type:string; size_bytes:number; created_at:string }
+export interface Note { id:string; title:string; content:string; color:string; is_pinned:boolean; created_at:string; updated_at:string; attachments:NoteAttachment[] }
+export type HelpdeskStatus='unclarified'|'under_review'|'accepted'|'rejected'|'deferred'|'completed'
+export interface HelpdeskSubmitter { id:string; first_name:string; last_name:string; department:string; is_active:boolean; created_at:string }
+export interface HelpdeskTaskLink { task_id:string; title:string; status:TaskStatus; linked_at:string }
+export interface HelpdeskRequest { id:string; submitter_id:string; first_name:string; last_name:string; department:string; title:string; description:string; impact:'convenience'|'critical_error'|'wishlist'; comment:string; status:HelpdeskStatus; rejection_reason?:string; deferred_until?:string; next_reminder_at?:string; submitted_at:string; updated_at:string; tasks:HelpdeskTaskLink[] }
+export interface HelpdeskEvent { id:string; actor_id?:string; event_type:string; old_value?:string; new_value?:string; reason?:string; created_at:string }
+export interface HelpdeskNotification { id:string; request_id:string; title:string; message:string; created_at:string; read_at?:string }

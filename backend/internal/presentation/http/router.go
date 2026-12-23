@@ -13,7 +13,7 @@ import (
 
 func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHandler *AuthHandler,
 	taskHandler *TaskHandler, userHandler *UserHandler, recurrenceHandler *RecurrenceHandler,
-	notificationHandler *NotificationHandler, analyticsHandler *AnalyticsHandler, searchHandler *SearchHandler) *gin.Engine {
+	notificationHandler *NotificationHandler, analyticsHandler *AnalyticsHandler, searchHandler *SearchHandler, notesHandler *NotesHandler, helpdeskHandler *HelpdeskHandler) *gin.Engine {
 	router := gin.New()
 
 	if err := router.SetTrustedProxies(nil); err != nil {
@@ -23,9 +23,9 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
 		RequestIDMiddleware(),
 		SecurityHeadersMiddleware(),
 		ErrorLoggingMiddleware(),
-		MaxRequestBodySize(1<<20),
+		MaxRequestBodySize(25<<20),
 		gin.LoggerWithFormatter(func(param gin.LogFormatterParams) string {
-			return fmt.Sprintf("Запрос: метод=%s путь=%s статус=%d длительность=%s IP=%s\n", param.Method, param.Path, param.StatusCode, param.Latency, param.ClientIP)
+			return fmt.Sprintf("Запрос: метод=%s путь=%s статус=%d длительность=%s IP=%s\n", param.Method, redactSensitivePath(param.Path), param.StatusCode, param.Latency, param.ClientIP)
 		}),
 		gin.CustomRecovery(func(c *gin.Context, recovered any) {
 			log.Printf("Необработанная ошибка: id=%s путь=%s причина=%v", c.GetString(requestIDKey), c.Request.URL.Path, recovered)
@@ -46,6 +46,29 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
 
 	api := router.Group("/api/v1")
 	api.GET("/search", AuthMiddleware(tokenManager, pool), searchHandler.Search)
+
+ notes := api.Group("/notes", AuthMiddleware(tokenManager, pool))
+ notes.GET("", notesHandler.List)
+ notes.POST("", notesHandler.Save)
+ notes.GET("/:id", notesHandler.Get)
+ notes.PUT("/:id", notesHandler.Save)
+ notes.DELETE("/:id", notesHandler.Delete)
+ notes.POST("/:id/attachments", notesHandler.Upload)
+ notes.GET("/:id/attachments/:attachment_id", notesHandler.Download)
+
+ helpdesk := api.Group("/helpdesk")
+ helpdesk.GET("/form/:token", helpdeskHandler.PublicForm)
+ helpdesk.POST("/form/:token/requests", helpdeskHandler.PublicSubmit)
+ helpdesk.POST("/form/:token/requests/:id/attachments", helpdeskHandler.UploadAttachment)
+ helpdesk.GET("/form/:token/notifications", helpdeskHandler.PublicNotifications)
+ adminHelpdesk := helpdesk.Group("", AuthMiddleware(tokenManager, pool), RequireRoles("admin"))
+ adminHelpdesk.GET("/requests", helpdeskHandler.List)
+ adminHelpdesk.GET("/submitters", helpdeskHandler.Submitters)
+ adminHelpdesk.POST("/submitters", helpdeskHandler.CreateSubmitter)
+ adminHelpdesk.PATCH("/requests/:id/status", helpdeskHandler.UpdateStatus)
+ adminHelpdesk.POST("/requests/:id/tasks", helpdeskHandler.LinkTask)
+ adminHelpdesk.GET("/requests/:id/events", helpdeskHandler.Events)
+ adminHelpdesk.GET("/requests/:id/attachments/:attachment_id", helpdeskHandler.DownloadAttachment)
 	auth := api.Group("/auth")
 	auth.POST("/login/session", authHandler.CreateLoginSession)
 	auth.POST("/login", authHandler.Login)

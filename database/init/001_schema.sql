@@ -644,4 +644,47 @@ REVOKE UPDATE, DELETE ON helpdesk_request_events FROM defitracker_app;
 REVOKE DELETE ON helpdesk_submitters, helpdesk_requests,
     helpdesk_request_attachments, helpdesk_request_tasks FROM defitracker_app;
 
+-- Helpdesk requester notifications, attachments and automatic completion.
+CREATE TABLE helpdesk_submitter_notifications (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    submitter_id UUID NOT NULL REFERENCES helpdesk_submitters(id) ON DELETE RESTRICT,
+    request_id UUID NOT NULL REFERENCES helpdesk_requests(id) ON DELETE RESTRICT,
+    title VARCHAR(255) NOT NULL,
+    message TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    read_at TIMESTAMPTZ
+);
+CREATE INDEX idx_helpdesk_submitter_notifications
+    ON helpdesk_submitter_notifications(submitter_id, created_at DESC, id DESC);
+ALTER TABLE note_attachments ADD COLUMN IF NOT EXISTS data BYTEA;
+ALTER TABLE helpdesk_request_attachments ADD COLUMN IF NOT EXISTS data BYTEA;
+ALTER TABLE helpdesk_requests DROP CONSTRAINT IF EXISTS helpdesk_requests_impact_check;
+ALTER TABLE helpdesk_requests ADD CONSTRAINT helpdesk_requests_impact_check
+    CHECK (impact IN ('convenience','critical_error','wishlist'));
+GRANT SELECT, INSERT, UPDATE ON helpdesk_submitter_notifications TO defitracker_app;
+REVOKE DELETE ON helpdesk_submitter_notifications FROM defitracker_app;
+
+CREATE OR REPLACE FUNCTION complete_helpdesk_request_when_tasks_finish()
+RETURNS TRIGGER LANGUAGE plpgsql AS $
+DECLARE linked_request RECORD;
+BEGIN
+ IF NEW.status <> 'successful' OR OLD.status = NEW.status THEN RETURN NEW; END IF;
+ FOR linked_request IN
+  SELECT q.id,q.submitter_id FROM helpdesk_request_tasks l
+  JOIN helpdesk_requests q ON q.id=l.request_id
+  WHERE l.task_id=NEW.id AND q.status='accepted'
+   AND EXISTS(SELECT 1 FROM helpdesk_request_tasks x WHERE x.request_id=q.id)
+   AND NOT EXISTS(SELECT 1 FROM helpdesk_request_tasks x JOIN tasks t ON t.id=x.task_id WHERE x.request_id=q.id AND t.status<>'successful')
+  FOR UPDATE OF q
+ LOOP
+  UPDATE helpdesk_requests SET status='completed',completed_at=NOW(),updated_at=NOW() WHERE id=linked_request.id AND status='accepted';
+  IF FOUND THEN
+   INSERT INTO helpdesk_request_events(request_id,event_type,old_value,new_value) VALUES(linked_request.id,'completed_automatically','{"status":"accepted"}'::jsonb,'{"status":"completed"}'::jsonb);
+   INSERT INTO helpdesk_submitter_notifications(submitter_id,request_id,title,message) VALUES(linked_request.submitter_id,linked_request.id,'Заявка выполнена','Все задачи, связанные с заявкой, успешно завершены.');
+  END IF;
+ END LOOP;
+ RETURN NEW;
+END; $;
+CREATE TRIGGER trg_complete_helpdesk_request AFTER UPDATE OF status ON tasks
+FOR EACH ROW EXECUTE FUNCTION complete_helpdesk_request_when_tasks_finish();
 COMMIT;
