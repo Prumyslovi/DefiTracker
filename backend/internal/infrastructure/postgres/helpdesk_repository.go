@@ -50,7 +50,7 @@ func(r *HelpdeskRepository)CreateOnBehalf(ctx context.Context,submitterID,actor 
  var id string
  err=tx.QueryRow(ctx,`INSERT INTO helpdesk_requests(submitter_id,title,description,impact,comment) VALUES($1,$2,$3,$4,'') RETURNING id::text`,submitterID,in.Title,in.Description,in.Impact).Scan(&id);if err!=nil{return nil,err}
  if _,err=tx.Exec(ctx,`INSERT INTO helpdesk_request_events(request_id,actor_id,event_type,new_value) VALUES($1,$2,'submitted_by_admin',jsonb_build_object('status','new','source','admin'))`,id,actor);err!=nil{return nil,err}
- if _,err=tx.Exec(ctx,`INSERT INTO notifications(user_id,type,title,message) SELECT id,'helpdesk_submitted','Новая заявка Helpdesk',$1 FROM users WHERE role='admin' AND is_active=TRUE`,in.Title);err!=nil{return nil,err}
+ if _,err=tx.Exec(ctx,`INSERT INTO notifications(user_id,request_id,type,title,message) SELECT id,$2,'helpdesk_submitted','Новая заявка',$1 FROM users WHERE role='admin' AND is_active=TRUE`,in.Title,id);err!=nil{return nil,err}
  if _,err=tx.Exec(ctx,`INSERT INTO helpdesk_submitter_notifications(submitter_id,request_id,title,message) VALUES($1,$2,'Заявка зарегистрирована','Руководитель зарегистрировал заявку от вашего имени.')`,submitterID,id);err!=nil{return nil,err}
  if err=tx.Commit(ctx);err!=nil{return nil,err};return r.Get(ctx,id)
 }
@@ -151,8 +151,8 @@ func(r *HelpdeskRepository)ProcessDueReminders(ctx context.Context)(int64,error)
   SELECT id,'reminder_sent','{"status":"deferred"}'::jsonb,'{"status":"under_review"}'::jsonb FROM changed
   RETURNING request_id
  ), admin_notifs AS (
-  INSERT INTO notifications(user_id,type,title,message)
-  SELECT u.id,'helpdesk_reminder','Есть неучтённые заявки','Отложенная заявка возвращена на повторное рассмотрение.'
+  INSERT INTO notifications(user_id,request_id,type,title,message)
+  SELECT u.id,c.id,'helpdesk_reminder','Есть неучтённые заявки','Отложенная заявка возвращена на повторное рассмотрение.'
   FROM users u CROSS JOIN changed c WHERE u.role='admin' AND u.is_active=TRUE
   RETURNING id
  )
