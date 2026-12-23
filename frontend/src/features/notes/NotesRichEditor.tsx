@@ -7,7 +7,7 @@ import {Bold,Underline as UnderlineIcon,List,ListOrdered} from 'lucide-react'
 
 type Props={value:string;onChange:(value:string)=>void;onOpen?:(kind:string,id:string)=>void}
 const referenceToken=/\[\[(task|person|request):([0-9a-f-]{36})\|([^\]]+)\]\]/gi
-function toEditorMarkdown(value:string){return value.replace(referenceToken,(_all,kind,id,label)=>'['+String(label).replaceAll(']','\]')+'](#'+kind+':'+id+')')}
+function toEditorMarkdown(value:string){return value.replace(referenceToken,(_all,kind,id,label)=>'['+String(label).replaceAll(']','\\]')+'](#'+kind+':'+id+')')}
 function toStoredMarkdown(value:string){return value.replace(/\[([^\]]+)\]\(#(task|person|request):([0-9a-f-]{36})\)/gi,(_all,label,kind,id)=>'[['+kind+':'+id+'|'+String(label).replaceAll(']',' ')+']]')}
 export function NotesRichEditor({value,onChange,onOpen}:Props){
  const editor=useEditor({
