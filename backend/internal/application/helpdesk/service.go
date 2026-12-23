@@ -4,6 +4,7 @@ var(ErrInvalidInput=errors.New("invalid helpdesk input");ErrNotFound=errors.New(
 type Service struct{repo Repository}
 func NewService(r Repository)*Service{return &Service{repo:r}}
 func(s *Service)List(ctx context.Context)([]Request,error){return s.repo.List(ctx)}
+func(s *Service)Get(ctx context.Context,id string)(*Request,error){if !domain.ValidUUID(id){return nil,ErrInvalidInput};return s.repo.Get(ctx,id)}
 func(s *Service)CreateSubmitter(ctx context.Context,first,last,dept,hash,actor string)(*Submitter,error){first=strings.TrimSpace(first);last=strings.TrimSpace(last);dept=strings.TrimSpace(dept);if first==""||last==""||dept==""||len(first)>100||len(last)>100||len(dept)>120||len(hash)!=64{return nil,ErrInvalidInput};return s.repo.CreateSubmitter(ctx,first,last,dept,hash,actor)}
 func(s *Service)ListSubmitters(ctx context.Context)([]Submitter,error){return s.repo.ListSubmitters(ctx)}
 func(s *Service)PublicSubmitter(ctx context.Context,hash string)(*Submitter,error){if len(hash)!=64{return nil,ErrNotFound};return s.repo.PublicSubmitter(ctx,hash)}

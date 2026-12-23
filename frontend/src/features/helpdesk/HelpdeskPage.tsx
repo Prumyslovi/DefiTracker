@@ -1,4 +1,5 @@
-import {useState} from 'react'
+import {useEffect,useState} from 'react'
+import {useSearchParams} from 'react-router-dom'
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query'
 import {Bell,Plus,Copy,Clock,CheckCircle2,Paperclip,Send,Link2,RefreshCw} from 'lucide-react'
 import {api} from '../../api'
@@ -8,6 +9,7 @@ const statusLabels:Record<HelpdeskStatus,string>={unclarified:'Не уточне
 const impactLabels={convenience:'Удобство',critical_error:'Критическая ошибка',wishlist:'Хотелка'}
 function date(value?:string){return value?new Date(value).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'}):'—'}
 export function HelpdeskPage(){
+ const [searchParams,setSearchParams]=useSearchParams();const requestId=searchParams.get('request');const linkedRequest=useQuery({queryKey:['helpdesk','request',requestId],queryFn:()=>api.helpdeskRequest(requestId!),enabled:!!requestId})
  const qc=useQueryClient();const requests=useQuery({queryKey:['helpdesk','requests'],queryFn:api.helpdeskRequests,refetchInterval:30000});const submitters=useQuery({queryKey:['helpdesk','submitters'],queryFn:api.helpdeskSubmitters})
  const [showNew,setShowNew]=useState(false);const [selected,setSelected]=useState<HelpdeskRequest|null>(null);const [first,setFirst]=useState('');const [last,setLast]=useState('');const [dept,setDept]=useState('');const [createdLink,setCreatedLink]=useState('');const [reason,setReason]=useState('');const [deferAt,setDeferAt]=useState('');const [editTitle,setEditTitle]=useState('');const [editDescription,setEditDescription]=useState('');const [editImpact,setEditImpact]=useState('convenience');const [editComment,setEditComment]=useState('');const [taskID,setTaskID]=useState('');const [taskTitle,setTaskTitle]=useState('');const [taskDescription,setTaskDescription]=useState('');const events=useQuery({queryKey:['helpdesk','events',selected?.id],queryFn:()=>api.helpdeskEvents(selected!.id),enabled:!!selected})
  const create=useMutation({mutationFn:()=>api.createHelpdeskSubmitter({first_name:first,last_name:last,department:dept}),onSuccess:r=>{setCreatedLink(location.origin+'/helpdesk/form/'+r.form_token);setFirst('');setLast('');setDept('');qc.invalidateQueries({queryKey:['helpdesk','submitters']})}})
@@ -15,6 +17,7 @@ export function HelpdeskPage(){
  const status=useMutation({mutationFn:({id,s}:{id:string;s:unknown})=>api.helpdeskStatus(id,s),onSuccess:q=>{setSelected(q);setReason('');qc.invalidateQueries({queryKey:['helpdesk','requests']})}})
  const link=useMutation({mutationFn:()=>api.linkHelpdeskTask(selected!.id,taskID.trim()),onSuccess:q=>{setSelected(q);setTaskID('');qc.invalidateQueries({queryKey:['helpdesk','requests']})}})
  const createAndLink=useMutation({mutationFn:async()=>{const task=await api.createTask({title:taskTitle,description:taskDescription,priority:'normal',assignee_ids:[]});return api.linkHelpdeskTask(selected!.id,task.id)},onSuccess:q=>{setSelected(q);setTaskTitle('');setTaskDescription('');qc.invalidateQueries({queryKey:['helpdesk','requests']});qc.invalidateQueries({queryKey:['tasks']})}})
+ useEffect(()=>{if(!requestId)return;const q=requests.data?.items.find(x=>x.id===requestId)??linkedRequest.data;if(q){setSelected(q);setEditTitle(q.title);setEditDescription(q.description);setEditImpact(q.impact);setEditComment(q.comment);setSearchParams({}, {replace:true})}},[requestId,requests.data,linkedRequest.data,setSearchParams])
  const items=requests.data?.items??[];const unclarified=items.filter(x=>x.status==='unclarified');const deferred=items.filter(x=>x.status==='deferred')
  const doStatus=(s:HelpdeskStatus)=>{if(!selected)return;const input:Record<string,unknown>={status:s};if(s==='rejected')input.reason=reason;if(s==='deferred')input.deferred_until=new Date(deferAt).toISOString();status.mutate({id:selected.id,s:input})}
  return <div className="page-stack helpdesk-page"><header className="page-heading"><div><div className="eyebrow">ВХОДЯЩИЕ ПОТРЕБНОСТИ КОМАНДЫ</div><h1>Helpdesk</h1><p className="muted">Уточнение заявок, принятие решений и связь с рабочими задачами.</p></div><button className="button primary" onClick={()=>setShowNew(v=>!v)}><Plus size={16}/> Добавить заявителя</button></header>

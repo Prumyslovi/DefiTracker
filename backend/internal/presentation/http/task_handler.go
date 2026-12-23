@@ -9,12 +9,20 @@ import (
 	taskapp "defitracker/internal/application/tasks"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type TaskHandler struct{ service *taskapp.Service }
+type TaskHandler struct{ service *taskapp.Service; pool *pgxpool.Pool }
 
-func NewTaskHandler(service *taskapp.Service) *TaskHandler {
-	return &TaskHandler{service: service}
+func NewTaskHandler(service *taskapp.Service, pool *pgxpool.Pool) *TaskHandler {
+	return &TaskHandler{service: service, pool: pool}
+}
+
+type HelpdeskRequestLink struct { ID string `json:"id"`; Title string `json:"title"`; Status string `json:"status"`; SubmittedAt time.Time `json:"submitted_at"` }
+func (h *TaskHandler) HelpdeskRequests(c *gin.Context) {
+ if c.GetString("user_role")!="admin" { c.JSON(200,gin.H{"items":[]HelpdeskRequestLink{}});return }
+ if _,err:=h.service.Get(c.Request.Context(),c.GetString("user_id"),c.GetString("user_role"),c.Param("id"));err!=nil{taskError(c,err);return}
+ rows,err:=h.pool.Query(c.Request.Context(),`SELECT q.id::text,q.title,q.status::text,q.submitted_at FROM helpdesk_request_tasks l JOIN helpdesk_requests q ON q.id=l.request_id WHERE l.task_id=$1 ORDER BY q.submitted_at DESC`,c.Param("id"));if err!=nil{c.JSON(500,gin.H{"error":"helpdesk references unavailable"});return};defer rows.Close();items:=make([]HelpdeskRequestLink,0);for rows.Next(){var item HelpdeskRequestLink;if err:=rows.Scan(&item.ID,&item.Title,&item.Status,&item.SubmittedAt);err!=nil{c.JSON(500,gin.H{"error":"helpdesk references unavailable"});return};items=append(items,item)};if err:=rows.Err();err!=nil{c.JSON(500,gin.H{"error":"helpdesk references unavailable"});return};c.JSON(200,gin.H{"items":items})
 }
 
 type createTaskRequest struct {

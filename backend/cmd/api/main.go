@@ -77,7 +77,7 @@ func main() {
 	authHandler := httpserver.NewAuthHandler(authService)
 	taskRepository := postgres.NewTaskRepository(pool)
 	taskService := taskapp.NewService(taskRepository)
-	taskHandler := httpserver.NewTaskHandler(taskService)
+	taskHandler := httpserver.NewTaskHandler(taskService, pool)
 	managementUserRepository := postgres.NewUserManagementRepository(pool)
 	userService := userapp.NewService(managementUserRepository, security.HashPasswordContext, security.VerifyPasswordContext)
 	userHandler := httpserver.NewUserHandler(userService)

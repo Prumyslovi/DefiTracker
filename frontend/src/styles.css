@@ -1110,3 +1110,52 @@ input,textarea,select{font-size:14px}
 @media(max-width:600px){.notes-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.sticky-note{height:190px}.note-editor{width:100%;max-height:96vh}.note-editor-input{height:50vh}.helpdesk-inline-form{grid-template-columns:1fr}.helpdesk-created-link{align-items:flex-start;flex-direction:column}.helpdesk-action-row{flex-direction:column;align-items:stretch}.public-helpdesk-card{padding:19px}.helpdesk-request-list{grid-template-columns:1fr}}
 
 .helpdesk-create-task-inline{display:grid;gap:7px;padding:10px;border:1px dashed var(--border);border-radius:8px;margin-top:8px}.helpdesk-create-task-inline>b{font-size:11px}.helpdesk-history-event{padding:8px 0;border-bottom:1px solid var(--border);display:grid;gap:3px;font-size:11px}.helpdesk-history-event span{color:var(--text-muted);font-size:10px}.helpdesk-history-event p{margin:0;color:var(--text-muted)}
+
+/* Non-blocking, multi-window Sticky Notes workspace. */
+.notes-window-layer{position:fixed;inset:0;z-index:180;pointer-events:none;overflow:hidden}
+.note-floating-window{position:absolute;width:370px;height:500px;max-width:calc(100vw - 16px);max-height:calc(100vh - 24px);display:flex;flex-direction:column;overflow:visible;border:1px solid var(--border);border-radius:13px;background:var(--surface);box-shadow:0 18px 55px #0003;pointer-events:auto;color:var(--text)}
+.note-floating-window.minimized{height:46px;overflow:hidden}
+.note-floating-header{height:46px;min-height:46px;display:flex;align-items:center;gap:8px;padding:5px 8px 5px 13px;background:var(--note-head);color:#242424;border-radius:12px 12px 0 0;cursor:grab;touch-action:none}
+.note-floating-header:active{cursor:grabbing}
+.note-floating-header>input{min-width:0;flex:1;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;color:#242424!important;font-weight:700}
+.note-floating-header>div{display:flex;gap:3px}
+.note-floating-header button{width:30px;height:30px;display:grid;place-items:center;border:0;border-radius:6px;background:#0000000c;color:#242424}
+.note-floating-header button:hover{background:#0000001d}
+.note-floating-tools{display:flex;align-items:center;gap:8px;padding:9px 13px;border-bottom:1px solid var(--border)}
+.note-floating-tools .note-color-swatch{width:19px;height:19px}
+.note-floating-input{width:100%;height:43%;min-height:90px;flex:none;resize:none;border:0!important;border-radius:0!important;box-shadow:none!important;background:var(--surface)!important;color:var(--text)!important;padding:13px 15px;font:13px/1.55 "Segoe UI",sans-serif}
+.note-floating-preview{flex:1;min-height:55px;overflow:auto;padding:0 15px 10px;border-top:1px solid var(--border)}
+.note-window-markdown{font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.note-window-markdown p{margin:8px 0}.note-window-markdown ul{padding-left:22px;margin:6px 0}.note-window-markdown h3{font-size:14px;margin:10px 0 5px}
+.note-window-code{position:relative;margin:8px 0;padding:7px;border-radius:7px;background:#171c23;color:#e8edf2}
+.note-window-code summary{cursor:pointer;font-size:12px}.note-window-code>button{position:absolute;right:8px;top:6px;border:0;background:#ffffff16;color:#fff;border-radius:5px;padding:3px 7px;font-size:11px}
+.note-window-code pre{overflow:auto;max-height:180px;margin:7px 0 0;font:11px/1.5 Consolas,monospace}
+.note-floating-attachments{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 11px;border-top:1px solid var(--border)}
+.note-floating-attachments>span,.note-floating-attachments>label,.note-floating-attachments>button{display:inline-flex;align-items:center;gap:4px;max-width:100%;font-size:11px;color:var(--text-muted)}
+.note-floating-attachments>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note-floating-attachments>label,.note-floating-attachments>button{border:0;background:var(--surface-2);border-radius:6px;padding:5px 7px;cursor:pointer}
+.note-floating-window>footer{display:flex;align-items:center;gap:6px;padding:8px 10px;border-top:1px solid var(--border)}
+.note-floating-window>footer>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-muted);font-size:11px}
+.note-window-dock{position:absolute;right:16px;bottom:16px;display:flex;gap:6px;max-width:calc(100vw - 32px);overflow:auto;pointer-events:auto}
+.note-window-dock button{display:flex;align-items:center;gap:6px;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);padding:9px 11px;box-shadow:var(--shadow)}
+.note-link-picker{position:absolute;z-index:5;left:10px;right:10px;bottom:55px;max-height:270px;display:grid;gap:8px;padding:11px;border:1px solid var(--border);border-radius:10px;background:var(--surface);box-shadow:var(--shadow)}
+.note-link-picker>header{display:flex;justify-content:space-between;align-items:center}.note-link-picker>header button{border:0;background:transparent;color:var(--text)}
+.note-link-picker nav{display:flex;gap:5px}.note-link-picker nav button{border:1px solid var(--border);border-radius:6px;background:var(--surface-2);color:var(--text);padding:5px 8px;font-size:11px}.note-link-picker nav button.active{border-color:var(--accent);color:var(--accent)}
+.note-link-picker>input{width:100%;padding:8px 10px}
+.note-link-results{display:grid;gap:3px;overflow:auto;max-height:150px}.note-link-results button{display:flex;align-items:center;gap:8px;text-align:left;border:0;border-radius:6px;background:transparent;color:var(--text);padding:8px;font-size:12px}.note-link-results button:hover{background:var(--surface-2)}
+.note-object-link{display:inline-flex;align-items:center;gap:4px;margin:0 2px;padding:1px 6px;border:1px solid color-mix(in srgb,var(--accent) 25%,transparent);border-radius:5px;background:color-mix(in srgb,var(--accent) 9%,transparent);color:var(--accent);font:inherit;font-weight:600;cursor:pointer;vertical-align:baseline}
+.note-object-link:hover{background:color-mix(in srgb,var(--accent) 17%,transparent);text-decoration:underline}
+.note-object-person{--accent:#3e9b73}.note-object-request{--accent:#b17bd5}
+.task-helpdesk-links{display:grid;gap:9px;padding:14px 0;border-bottom:1px solid var(--border)}
+.task-helpdesk-link{display:flex;align-items:center;gap:9px;width:100%;padding:9px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);color:var(--text);text-align:left}
+.task-helpdesk-link:hover{border-color:var(--accent)}
+.task-helpdesk-link-icon{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:7px;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
+.task-helpdesk-link>span:nth-child(2){display:grid;gap:3px;min-width:0;flex:1}
+.task-helpdesk-link b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.task-helpdesk-link small{font-size:10px;color:var(--text-muted)}
+@media(max-width:600px){.note-floating-window{width:calc(100vw - 16px);left:8px!important;top:calc(100vh - 530px)!important;height:min(500px,calc(100vh - 24px))}.note-floating-window.minimized{top:auto!important;bottom:70px!important}.note-window-dock{left:8px;right:8px;bottom:8px}.note-window-dock button{max-width:145px}}
+
+.note-card-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;background:transparent;color:#242424;text-align:left;font-weight:700;font-size:13px;cursor:pointer;padding:0}
+.note-card-preview{display:grid;gap:4px;max-height:125px;overflow:hidden;font-size:12px;line-height:1.45}
+.note-card-preview-line{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note-floating-attachments>button{border:0;background:var(--surface-2);border-radius:6px;padding:5px 7px;cursor:pointer}

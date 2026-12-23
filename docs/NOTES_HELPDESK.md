@@ -25,3 +25,12 @@ Two top-level left-navigation entries are required: Notes and Helpdesk. Helpdesk
 - Accepted requests must have at least one manually linked ordinary task. One request may link multiple tasks.
 - The request completes automatically only when every linked task has status successful. Completion sends a requester notification and removes the request from the active list while preserving history.
 - Admin sees an explicit count of unclarified requests.
+
+## Floating Notes windows and object references
+- Opening a note creates a small, non-modal floating window. It does not create a backdrop, lock body scrolling, or trap focus.
+- Multiple notes may remain open while the user navigates between application sections. Opening an already-open note focuses its existing window instead of duplicating it.
+- Windows can be moved, minimized to the note dock, restored, and closed independently. Unsaved edits are confirmed before closing.
+- Save is explicit; clipboard images and attachments are uploaded to the note currently being edited.
+- Internal references use the persisted Markdown token format `[[task:<uuid>|<label>]]`, `[[person:<uuid>|<label>]]`, and `[[request:<uuid>|<label>]]`. The renderer displays compact, typed chips instead of exposing UUIDs or raw URLs.
+- Task chips open the task dialog; employee chips open the task list filtered to that employee; request chips open the matching Helpdesk request (admin-only).
+- Task details expose the inverse relationship: administrators can see Helpdesk requests linked to that task. The endpoint returns only request title, status, and submission date; non-admin users receive an empty list.

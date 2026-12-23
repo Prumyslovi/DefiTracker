@@ -361,6 +361,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
   const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
   const history = useQuery({ queryKey: ['history', currentTask.id], queryFn: () => api.history(currentTask.id) })
   const comments = useQuery({ queryKey: ['comments', currentTask.id], queryFn: () => api.comments(currentTask.id) })
+  const helpdeskLinks = useQuery({ queryKey: ['task-helpdesk', currentTask.id], queryFn: () => api.taskHelpdeskRequests(currentTask.id), enabled:user.role==='admin' })
   const usersById = new Map((directory.data?.items ?? []).map(item => [item.id, item]))
   const canEdit = user.role === 'admin' || currentTask.created_by === user.id
   const canTransition = user.role === 'admin' || currentTask.assignee_ids.includes(user.id)
@@ -430,7 +431,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
             <label>Фактическое начало<span>{currentTask.working_started_date?displayDate(currentTask.working_started_date):'Не начаты'}</span></label>
             <label>Срок выполнения{editing?<DatePicker value={draftDue} min={draftStart||undefined} onChange={setDraftDue}/>:<span className={isOverdue(currentTask)?'due overdue':'due'}>{displayDate(currentTask.planned_due_date)}</span>}</label>
           </div>
-          <div className="task-extra-meta">
+          {user.role==='admin'&&<section className="task-helpdesk-links"><div className="section-heading"><h3>Заявки Helpdesk</h3><span>{helpdeskLinks.data?.items.length??0}</span></div>{helpdeskLinks.isLoading?<small className="muted">Проверяем связанные заявки…</small>:helpdeskLinks.data?.items.length?helpdeskLinks.data.items.map(q=><button type="button" className="task-helpdesk-link" key={q.id} onClick={()=>window.dispatchEvent(new CustomEvent('defitracker:open-request',{detail:{id:q.id}}))}><span className="task-helpdesk-link-icon"><Link2 size={14}/></span><span><b>{q.title}</b><small>{q.status} · {new Date(q.submitted_at).toLocaleDateString('ru-RU')}</small></span><ChevronRight size={14}/></button>):<small className="muted">К этой задаче пока не привязаны заявки.</small>}</section>}<div className="task-extra-meta">
             <div><small>Создатель</small><b>{usersById.has(currentTask.created_by)?`${usersById.get(currentTask.created_by)?.first_name??''} ${usersById.get(currentTask.created_by)?.last_name??''}`.trim():'Загрузка…'}</b></div>
             <div><small>Создана</small><b>{new Date(currentTask.created_at).toLocaleString('ru-RU')}</b></div>
             <div><small>Тип</small><b>{currentTask.type==='regular'?'Повторяющаяся':'Обычная'}</b></div>

@@ -16,6 +16,7 @@ import(
 )
 type HelpdeskHandler struct{service *hd.Service;pool *pgxpool.Pool}
 func NewHelpdeskHandler(s *hd.Service,p *pgxpool.Pool)*HelpdeskHandler{return &HelpdeskHandler{service:s,pool:p}}
+func(h *HelpdeskHandler)Get(c *gin.Context){q,err:=h.service.Get(c.Request.Context(),c.Param("id"));if err!=nil{if errors.Is(err,hd.ErrNotFound){c.JSON(404,gin.H{"error":"helpdesk item not found"})}else if errors.Is(err,hd.ErrInvalidInput){c.JSON(400,gin.H{"error":"invalid helpdesk request id"})}else{c.JSON(500,gin.H{"error":"helpdesk operation failed"})};return};c.JSON(200,q)}
 func(h *HelpdeskHandler)List(c *gin.Context){items,err:=h.service.List(c.Request.Context());if err!=nil{c.JSON(500,gin.H{"error":"helpdesk operation failed"});return};unclarified:=0;deferred:=0;for _,q:=range items{if q.Status=="unclarified"{unclarified++};if q.Status=="deferred"{deferred++}};c.JSON(200,gin.H{"items":items,"unclarified_count":unclarified,"deferred_count":deferred})}
 func(h *HelpdeskHandler)Submitters(c *gin.Context){items,err:=h.service.ListSubmitters(c.Request.Context());if err!=nil{c.JSON(500,gin.H{"error":"helpdesk operation failed"});return};c.JSON(200,gin.H{"items":items})}
 type createSubmitterRequest struct{FirstName string `json:"first_name" binding:"required"`;LastName string `json:"last_name" binding:"required"`;Department string `json:"department" binding:"required"`}
