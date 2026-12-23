@@ -2,7 +2,7 @@ import { writeClientLog } from './logger'
 import type { Comment, Dashboard, HistoryItem, HistoryReportItem, Notification, Page, RecurringOccurrence, RecurringSeries, RecurringSeriesComment, Task, User } from './types'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
-import type { GlobalSearchResult, Note, HelpdeskRequest, HelpdeskSubmitter, HelpdeskEvent, HelpdeskNotification } from './types'
+import type { GlobalSearchResult, Note, HelpdeskRequest, PublicHelpdeskRequest, HelpdeskSubmitter, HelpdeskEvent, HelpdeskNotification } from './types'
 
 type Tokens = { access_token: string; refresh_token: string; expires_in: number; user: User }
 let accessToken: string | null = null
@@ -117,7 +117,7 @@ export const api = {
   linkHelpdeskTask:(id:string,task_id:string)=>request<HelpdeskRequest>('/helpdesk/requests/'+encodeURIComponent(id)+'/tasks',{method:'POST',body:JSON.stringify({task_id})}),
   helpdeskEvents:(id:string)=>request<{items:HelpdeskEvent[]}>('/helpdesk/requests/'+encodeURIComponent(id)+'/events'),
   publicHelpdeskForm:(token:string)=>request<{submitter:HelpdeskSubmitter}>('/helpdesk/form/'+encodeURIComponent(token),{},false),
-  publicHelpdeskRequests:(token:string)=>request<{items:HelpdeskRequest[]}>('/helpdesk/form/'+encodeURIComponent(token)+'/requests',{},false),
+  publicHelpdeskRequests:(token:string)=>request<{items:PublicHelpdeskRequest[]}>('/helpdesk/form/'+encodeURIComponent(token)+'/requests',{},false),
   submitHelpdesk:(token:string,input:unknown)=>request<HelpdeskRequest>('/helpdesk/form/'+encodeURIComponent(token)+'/requests',{method:'POST',body:JSON.stringify(input)},false),
   publicHelpdeskNotifications:(token:string)=>request<{items:HelpdeskNotification[]}>('/helpdesk/form/'+encodeURIComponent(token)+'/notifications',{},false),
   uploadHelpdeskAttachment:(token:string,id:string,file:File)=>{const body=new FormData();body.append('file',file);return request<{id:string;name:string;media_type:string;size_bytes:number}>('/helpdesk/form/'+encodeURIComponent(token)+'/requests/'+encodeURIComponent(id)+'/attachments',{method:'POST',body},false)},
