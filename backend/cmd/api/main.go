@@ -101,7 +101,7 @@ func main() {
  notesHandler := httpserver.NewNotesHandler(notesapp.NewService(notesRepository), pool)
  helpdeskRepository := postgres.NewHelpdeskRepository(pool)
  helpdeskService := helpdeskapp.NewService(helpdeskRepository)
- helpdeskHandler := httpserver.NewHelpdeskHandler(helpdeskService, pool)
+ helpdeskHandler := httpserver.NewHelpdeskHandler(helpdeskService, pool, []byte(cfg.JWTSecret))
 
 	router := httpserver.NewRouter(pool, tokenManager, authHandler, taskHandler,
 		userHandler, recurrenceHandler, notificationHandler, analyticsHandler, searchHandler, notesHandler, helpdeskHandler)
