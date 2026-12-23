@@ -58,6 +58,9 @@ const ERROR_TRANSLATIONS: Record<string, string> = {
   'authentication temporarily unavailable': 'Служба авторизации временно недоступна.',
 }
 async function request<T>(path:string, init:RequestInit = {}, retry=true):Promise<T> {
+  // После перезагрузки access-токен находится только в памяти; сначала обновляем сессию по refresh-токену.
+  // Это предотвращает пачку ожидаемых 401 на каждом первом запросе при открытии приложения.
+  if (retry && !accessToken && refreshToken) await refreshSession()
   const headers = new Headers(init.headers)
   if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type','application/json')
   if (accessToken) headers.set('Authorization',`Bearer ${accessToken}`)
