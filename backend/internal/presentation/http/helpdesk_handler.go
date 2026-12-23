@@ -26,7 +26,8 @@ func(h *HelpdeskHandler)CreateSubmitter(c *gin.Context){var in createSubmitterRe
 func tokenHash(token string)string{sum:=sha256.Sum256([]byte(token));return hex.EncodeToString(sum[:])}
 func(h *HelpdeskHandler)PublicForm(c *gin.Context){s,err:=h.service.PublicSubmitter(c.Request.Context(),tokenHash(c.Param("token")));if err!=nil{helpdeskError(c,err);return};c.JSON(200,gin.H{"submitter":s})}
 func(h *HelpdeskHandler)PublicSubmit(c *gin.Context){var in hd.SubmitInput;if err:=c.ShouldBindJSON(&in);err!=nil{c.JSON(400,gin.H{"error":"invalid request"});return};q,err:=h.service.Submit(c.Request.Context(),tokenHash(c.Param("token")),in);if err!=nil{helpdeskError(c,err);return};c.JSON(201,q)}
-func(h *HelpdeskHandler)PublicNotifications(c *gin.Context){hash:=tokenHash(c.Param("token"));items,err:=h.service.PublicNotifications(c.Request.Context(),hash);if err!=nil{helpdeskError(c,err);return};if err=h.service.MarkPublicNotificationsRead(c.Request.Context(),hash);err!=nil{c.JSON(500,gin.H{"error":"helpdesk operation failed"});return};c.JSON(200,gin.H{"items":items})}
+func(h *HelpdeskHandler)PublicNotifications(c *gin.Context){hash:=tokenHash(c.Param("token"))
+ c.Request.Body=http.MaxBytesReader(c.Writer,c.Request.Body,52<<20);items,err:=h.service.PublicNotifications(c.Request.Context(),hash);if err!=nil{helpdeskError(c,err);return};if err=h.service.MarkPublicNotificationsRead(c.Request.Context(),hash);err!=nil{c.JSON(500,gin.H{"error":"helpdesk operation failed"});return};c.JSON(200,gin.H{"items":items})}
 type updateDetailsRequest struct{Title string `json:"title" binding:"required"`;Description string `json:"description" binding:"required"`;Impact string `json:"impact" binding:"required"`}
 func(h *HelpdeskHandler)UpdateDetails(c *gin.Context){var in hd.DetailsInput;if err:=c.ShouldBindJSON(&in);err!=nil{c.JSON(400,gin.H{"error":"invalid request"});return};q,err:=h.service.UpdateDetails(c.Request.Context(),c.Param("id"),c.GetString("user_id"),in);if err!=nil{helpdeskError(c,err);return};c.JSON(200,q)}
 func(h *HelpdeskHandler)UpdateStatus(c *gin.Context){var in hd.StatusInput;if err:=c.ShouldBindJSON(&in);err!=nil{c.JSON(400,gin.H{"error":"invalid request"});return};q,err:=h.service.UpdateStatus(c.Request.Context(),c.Param("id"),c.GetString("user_id"),in);if err!=nil{helpdeskError(c,err);return};c.JSON(200,q)}
@@ -40,8 +41,8 @@ func(h *HelpdeskHandler)UploadAttachment(c *gin.Context){
  err:=h.pool.QueryRow(c.Request.Context(),`SELECT id::text FROM helpdesk_submitters WHERE access_token_hash=$1 AND is_active=TRUE`,hash).Scan(&submitterID)
  if err!=nil{c.JSON(404,gin.H{"error":"helpdesk item not found"});return}
  file,header,err:=c.Request.FormFile("file");if err!=nil{c.JSON(400,gin.H{"error":"file is required"});return};defer file.Close()
- if header.Size<1||header.Size>20<<20{c.JSON(413,gin.H{"error":"file size must be 1-20 MiB"});return}
- data,err:=io.ReadAll(io.LimitReader(file,(20<<20)+1));if err!=nil||len(data)==0||len(data)>20<<20{c.JSON(400,gin.H{"error":"invalid file"});return}
+ if header.Size<1||header.Size>50<<20{c.JSON(413,gin.H{"error":"file size must be 1-50 MiB"});return}
+ data,err:=io.ReadAll(io.LimitReader(file,(50<<20)+1));if err!=nil||len(data)==0||len(data)>50<<20{c.JSON(400,gin.H{"error":"invalid file"});return}
  media:=http.DetectContentType(data);if strings.Contains(media,"x-dosexec")||strings.Contains(media,"x-executable"){c.JSON(415,gin.H{"error":"unsupported file type"});return}
  name:=filepath.Base(header.Filename);if len(name)>255{name=name[:255]};sum:=sha256.Sum256(data);var aid string
  err=h.pool.QueryRow(c.Request.Context(),`INSERT INTO helpdesk_request_attachments(request_id,storage_key,original_name,media_type,size_bytes,sha256,data) SELECT $1,gen_random_uuid()::text,$2,$3,$4,$5,$6 WHERE EXISTS(SELECT 1 FROM helpdesk_requests WHERE id=$1 AND submitter_id=$7) RETURNING id::text` ,c.Param("id"),name,media,int64(len(data)),hex.EncodeToString(sum[:]),data,submitterID).Scan(&aid)
