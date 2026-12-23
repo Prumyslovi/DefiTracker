@@ -24,18 +24,18 @@ git pull --ff-only origin main
 
 Применяйте только ещё не применённые миграции из `database/migrations` по возрастанию номера. Не запускайте повторно миграции, которые создают объекты без `IF NOT EXISTS`.
 
-Для перехода на 2026.12.1.1, если миграция 009 уже применена, выполните:
+Для текущего состояния, когда миграции 010 и 011 уже успешно применены, а 012 завершилась ошибкой подключения и 013 ещё не запускалась, выполните только 012 и 013:
 
 ```powershell
 docker compose stop backend
-Get-Content .\database\migrations\010_helpdesk_encrypted_form_token.sql -Raw | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U defitracker_admin -d defitracker
-Get-Content .\database\migrations\011_helpdesk_completion_for_deferred.sql -Raw | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U defitracker_admin -d defitracker
 Get-Content .\database\migrations\012_helpdesk_status_normalization.sql -Raw | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U defitracker_admin -d defitracker
 Get-Content .\database\migrations\013_helpdesk_multiple_requests_per_task.sql -Raw | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U defitracker_admin -d defitracker
 docker compose up -d --build
 ```
 
-Миграция 012 идемпотентна. В показанном ранее запуске она не применилась, потому что была указана несуществующая роль `defitracker`; повторите её с `defitracker_admin`. Миграция 013 удаляет старое ограничение `UNIQUE(task_id)` у связей Helpdesk и создаёт индекс; её также можно повторить.
+Не запускайте 011 повторно: она создаёт функцию через `CREATE FUNCTION` и не предназначена для повторного выполнения. В предыдущей попытке 012 не применилась, поскольку была указана несуществующая роль `defitracker`; повторите её с `defitracker_admin`. Миграция 012 идемпотентна. Миграция 013 удаляет старое ограничение `UNIQUE(task_id)` у связей Helpdesk и создаёт индекс; её также можно повторить.
+
+Если вы настраиваете другую базу с нуля, применяйте только отсутствующие в ней миграции по возрастанию номера. Не копируйте команды вслепую: сначала установите, какие изменения уже присутствуют в схеме.
 
 Проверить, что уникального ограничения только на `task_id` больше нет:
 
