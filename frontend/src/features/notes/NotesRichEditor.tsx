@@ -5,7 +5,7 @@ import {Markdown} from '@tiptap/markdown'
 import {Bold,Underline as UnderlineIcon,List,ListOrdered} from 'lucide-react'
 
 type ReferenceKind='task'|'person'|'request'
-function toEditorMarkdown(value:string){return value.replace(referenceToken,(_all,kind,id,label)=>'['+String(label).replaceAll(']','\\]')+'](#'+kind+':'+id+')')}
+type ReferenceTrigger={kind:ReferenceKind;query:string;from:number;to:number}
 type PendingReference=ReferenceTrigger&{id:string;label:string;token:number}
 type Props={value:string;onChange:(value:string)=>void;onOpen?:(kind:string,id:string)=>void;onReferenceTrigger?:(trigger:ReferenceTrigger|null)=>void;pendingReference?:PendingReference|null;onReferenceInserted?:(token:number)=>void}
 const referenceToken=/\[\[(task|person|request):([0-9a-f-]{36})\|([^\]]+)\]\]/gi
