@@ -1403,3 +1403,28 @@ input,textarea,select{font-size:14px}
 
 .notes-rich-editor .tiptap a[href^="#task:"],.notes-rich-editor .tiptap a[href^="#person:"],.notes-rich-editor .tiptap a[href^="#request:"]{display:inline-flex;align-items:center;margin:0 2px;padding:1px 6px;border:1px solid color-mix(in srgb,var(--accent) 25%,transparent);border-radius:5px;background:color-mix(in srgb,var(--accent) 9%,transparent);color:var(--accent);font-weight:650;text-decoration:none;cursor:pointer}
 .notes-rich-editor .tiptap a[href^="#task:"]:hover,.notes-rich-editor .tiptap a[href^="#person:"]:hover,.notes-rich-editor .tiptap a[href^="#request:"]:hover{background:color-mix(in srgb,var(--accent) 17%,transparent)}
+
+
+/* Поле привязки заявок: компактный список с независимым поиском и множественным выбором. */
+.task-based-on-multiple{display:grid;gap:6px;max-height:250px;overflow:auto;padding:7px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2)}
+.task-based-on-multiple>label{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:8px;padding:8px;border-radius:7px;background:var(--surface);cursor:pointer}
+.task-based-on-multiple>label:hover{background:var(--surface-hover)}
+.task-based-on-multiple>label input{width:16px;height:16px;accent-color:var(--accent)}
+.task-based-on-multiple>label b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.task-based-on-multiple>label small{grid-column:3;color:var(--text-muted);font-size:10px}
+.task-based-on-selected-list{display:flex;flex-wrap:wrap;gap:6px}
+.task-based-on-selected-list>.task-based-on-selected{display:flex;align-items:center;gap:8px;max-width:100%;padding:5px 8px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2)}
+.task-based-on-selected-list>.task-based-on-selected b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+.helpdesk-attachment-list{display:grid;gap:8px}
+.helpdesk-attachment-items{display:flex;flex-wrap:wrap;gap:7px;overflow:hidden;max-height:44px;transition:max-height .24s ease}
+.helpdesk-attachment-list.is-expanded .helpdesk-attachment-items{max-height:1000px}
+.helpdesk-attachments-toggle{justify-self:start}
+.helpdesk-created-at{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:8px;background:var(--surface-2);color:var(--text-muted);font-size:11px}
+.helpdesk-detail-redesigned .helpdesk-impact-field{grid-column:1/-1}
+.helpdesk-detail-redesigned .helpdesk-impact-field select{max-width:none;width:100%}
+.helpdesk-impact-field select{min-height:44px}
+.helpdesk-detail-redesigned .helpdesk-detail-heading-main>p{margin-top:0}
+.helpdesk-impact-guidance{display:grid;gap:8px;margin:0 0 12px;padding:13px 15px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);font-size:12px;line-height:1.5}
+.helpdesk-impact-guidance p{margin:0}
+.helpdesk-confirm-impact{display:grid;gap:8px;font-size:12px;font-weight:700}
+.helpdesk-confirm-impact select{width:100%;min-height:44px}
