@@ -1416,8 +1416,8 @@ input,textarea,select{font-size:14px}
 .task-based-on-selected-list>.task-based-on-selected{display:flex;align-items:center;gap:8px;max-width:100%;padding:5px 8px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2)}
 .task-based-on-selected-list>.task-based-on-selected b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
 .helpdesk-attachment-list{display:grid;gap:8px}
-.helpdesk-attachment-items{display:flex;flex-wrap:wrap;gap:7px;overflow:hidden;max-height:44px;transition:max-height .24s ease}
-.helpdesk-attachment-list.is-expanded .helpdesk-attachment-items{max-height:1000px}
+.helpdesk-attachment-items{display:flex;flex-wrap:nowrap;gap:7px;overflow:hidden;max-height:44px;transition:max-height .24s ease}
+.helpdesk-attachment-list.is-expanded .helpdesk-attachment-items{flex-wrap:wrap;max-height:1000px}
 .helpdesk-attachments-toggle{justify-self:start}
 .helpdesk-created-at{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:8px;background:var(--surface-2);color:var(--text-muted);font-size:11px}
 .helpdesk-detail-redesigned .helpdesk-impact-field{grid-column:1/-1}
