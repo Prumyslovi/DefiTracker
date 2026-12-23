@@ -50,6 +50,17 @@ func(h *HelpdeskHandler)UploadAttachment(c *gin.Context){
  if err!=nil{c.JSON(404,gin.H{"error":"request not found"});return}
  c.JSON(201,gin.H{"id":aid,"name":name,"media_type":media,"size_bytes":len(data)})
 }
+func(h *HelpdeskHandler)UploadAdminAttachment(c *gin.Context){
+ c.Request.Body=http.MaxBytesReader(c.Writer,c.Request.Body,52<<20)
+ file,header,err:=c.Request.FormFile("file");if err!=nil{c.JSON(400,gin.H{"error":"file is required"});return};defer file.Close()
+ if header.Size<1||header.Size>50<<20{c.JSON(413,gin.H{"error":"file size must be 1-50 MiB"});return}
+ data,err:=io.ReadAll(io.LimitReader(file,(50<<20)+1));if err!=nil||len(data)==0||len(data)>50<<20{c.JSON(400,gin.H{"error":"invalid file"});return}
+ media:=http.DetectContentType(data);if strings.Contains(media,"x-dosexec")||strings.Contains(media,"x-executable"){c.JSON(415,gin.H{"error":"unsupported file type"});return}
+ name:=filepath.Base(header.Filename);if len(name)>255{name=name[:255]};sum:=sha256.Sum256(data);var aid string
+ err=h.pool.QueryRow(c.Request.Context(),`INSERT INTO helpdesk_request_attachments(request_id,storage_key,original_name,media_type,size_bytes,sha256,data) VALUES($1,gen_random_uuid()::text,$2,$3,$4,$5,$6) RETURNING id::text`,c.Param("id"),name,media,int64(len(data)),hex.EncodeToString(sum[:]),data).Scan(&aid)
+ if err!=nil{c.JSON(500,gin.H{"error":"could not store attachment"});return}
+ c.JSON(201,gin.H{"id":aid,"name":name,"media_type":media,"size_bytes":len(data)})
+}
 func(h *HelpdeskHandler)DownloadAttachment(c *gin.Context){
  var name,media string;var data []byte
  err:=h.pool.QueryRow(c.Request.Context(),`SELECT original_name,media_type,data FROM helpdesk_request_attachments WHERE id=$1 AND request_id=$2`,c.Param("attachment_id"),c.Param("id")).Scan(&name,&media,&data)
