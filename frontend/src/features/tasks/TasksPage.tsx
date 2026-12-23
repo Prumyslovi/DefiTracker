@@ -383,9 +383,8 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
         planned_start_date: draftStart, planned_due_date: draftDue,
         add_assignee_ids: draftAssignees.filter(id => !currentTask.assignee_ids.includes(id)),
         remove_assignee_ids: currentTask.assignee_ids.filter(id => !draftAssignees.includes(id)),
+        add_helpdesk_request_ids: draftHelpdeskRequestIDs,
       })
-      // Новые заявки привязываются отдельно: сервер автоматически переводит их в работу.
-      for(const requestID of draftHelpdeskRequestIDs) await api.linkHelpdeskTask(requestID,currentTask.id)
       return updated
     },
     onSuccess: updated => { setCurrentTask(updated); setEditing(false); setFormError(''); queryClient.invalidateQueries({queryKey:['task-helpdesk',currentTask.id]}); queryClient.invalidateQueries({queryKey:['helpdesk','requests']}); onChanged() },
@@ -516,11 +515,9 @@ export function CreateTask({ onClose, onCreated, userIdForCreate, initialStatus=
     mutationFn: async () => {
       const reason=initialStatus==='not_relevant'?window.prompt('Укажите причину, по которой задача неактуальна:')||'':''
       if(initialStatus==='not_relevant'&&!reason.trim())throw new Error('Создание отменено: для статуса «Неактуально» требуется причина.')
-      const created = await api.createTask({ title: title.trim(), description, priority, planned_start_date: start, planned_due_date: due, assignee_ids: assignees.length ? assignees : directory.data?.items.some(item=>item.id===userIdForCreate) ? [userIdForCreate] : [] })
+      const created = await api.createTask({ title: title.trim(), description, priority, planned_start_date: start, planned_due_date: due, assignee_ids: assignees.length ? assignees : directory.data?.items.some(item=>item.id===userIdForCreate) ? [userIdForCreate] : [], helpdesk_request_ids:basedOnRequests })
       const paths:Record<TaskStatus,TaskStatus[]>={planned:[],in_progress:['in_progress'],reassessment:['in_progress','reassessment'],testing:['in_progress','testing'],successful:['in_progress','testing','successful'],not_relevant:['not_relevant']}
       for(const status of paths[initialStatus]) await api.transition(created.id,status,reason)
-      // Каждая выбранная заявка связывается с созданной задачей; статус заявки обновит backend.
-      for(const requestID of basedOnRequests) await api.linkHelpdeskTask(requestID,created.id)
       return created
     },
     onSuccess: () => { queryClient.invalidateQueries({queryKey:['helpdesk','requests']}); setClosing(true); window.setTimeout(onCreated,180) },
