@@ -33,6 +33,7 @@ func(r *HelpdeskRepository)CreateSubmitter(ctx context.Context,first,last,dept,h
  err:=r.pool.QueryRow(ctx,`INSERT INTO helpdesk_submitters(first_name,last_name,department,access_token_hash,created_by) VALUES($1,$2,$3,$4,$5) RETURNING id::text,first_name,last_name,department,is_active,created_at`,first,last,dept,hash,actor).Scan(&s.ID,&s.FirstName,&s.LastName,&s.Department,&s.IsActive,&s.CreatedAt)
  if err!=nil{return nil,fmt.Errorf("create helpdesk submitter: %w",err)};return &s,nil
 }
+func(r *HelpdeskRepository)RotateSubmitterToken(ctx context.Context,id,hash string)error{tag,err:=r.pool.Exec(ctx,`UPDATE helpdesk_submitters SET access_token_hash=$2 WHERE id=$1`,id,hash);if err!=nil{return err};if tag.RowsAffected()==0{return hd.ErrNotFound};return nil}
 func(r *HelpdeskRepository)ListSubmitters(ctx context.Context)([]hd.Submitter,error){
  rows,err:=r.pool.Query(ctx,`SELECT id::text,first_name,last_name,department,is_active,created_at FROM helpdesk_submitters ORDER BY is_active DESC,last_name,first_name`);if err!=nil{return nil,err};defer rows.Close();out:=make([]hd.Submitter,0)
  for rows.Next(){var s hd.Submitter;if err:=rows.Scan(&s.ID,&s.FirstName,&s.LastName,&s.Department,&s.IsActive,&s.CreatedAt);err!=nil{return nil,err};out=append(out,s)};return out,rows.Err()
