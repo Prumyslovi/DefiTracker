@@ -137,6 +137,14 @@ docker compose cp database/migrations/004_recurring_series_management.sql postgr
 docker compose exec postgres psql -U defitracker_admin -d defitracker -f /tmp/004.sql
 ```
 
+Для версии с привязкой заявок к уведомлениям примените миграцию 009 на существующей базе. Скрипты из `database/init` выполняются PostgreSQL только при первом создании пустого тома и не обновляют уже существующий том автоматически.
+
+```bash
+docker compose stop backend
+docker compose cp database/migrations/009_notification_request_reference.sql postgres:/tmp/009.sql
+docker compose exec postgres psql -U defitracker_admin -d defitracker -v ON_ERROR_STOP=1 -f /tmp/009.sql
+```
+
 Затем пересоберите сервисы:
 
 ```bash
