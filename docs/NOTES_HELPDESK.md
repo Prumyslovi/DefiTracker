@@ -28,7 +28,10 @@ The left navigation contains Notes and Requests. Requests is the authenticated m
 - Accepted requests must have at least one linked ordinary task. Tasks can be created from the request or linked by ID.
 - A rejected/failed linked task does not complete or remove the request. The request is completed only when every linked task has status successful.
 - Completed requests leave the active list while their history remains available.
-- Requests can be filtered by status and sorted by date, impact or status, with card and compact-list layouts.
+- Requests can be filtered by status, searched by topic/description/employee/department, sorted by date, impact or status, and opened from a full-width status/topic/author/date selector; card and compact-list layouts are available.
+- The administrator request dialog supports attachments and opens the newly created request immediately so its status can be changed without returning to the list.
+- Employee directory rows show department, full name, current-session form URL, access state and icon actions. Existing bearer tokens are stored as hashes and cannot be recovered after reload; generating a replacement invalidates the previous link.
+- Admin notifications store the request ID and open the corresponding request modal from the Notifications page.
 
 ## Floating windows and object references
 - Notes are small non-modal floating windows and do not block navigation.
