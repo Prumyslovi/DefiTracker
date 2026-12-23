@@ -65,9 +65,9 @@ func(r *HelpdeskRepository)Submit(ctx context.Context,hash string,in hd.SubmitIn
 func(r *HelpdeskRepository)UpdateDetails(ctx context.Context,id,actor string,in hd.DetailsInput)(*hd.Request,error){
  tx,err:=r.pool.Begin(ctx);if err!=nil{return nil,err};defer tx.Rollback(ctx)
  var old map[string]any=make(map[string]any)
- err=tx.QueryRow(ctx,`SELECT jsonb_build_object('title',title,'description',description,'impact',impact,'comment',comment) FROM helpdesk_requests WHERE id=$1 AND status IN ('new','under_review') FOR UPDATE`,id).Scan(&old)
+ err=tx.QueryRow(ctx,`SELECT jsonb_build_object('title',title,'description',description,'impact',impact) FROM helpdesk_requests WHERE id=$1 AND status IN ('new','under_review') FOR UPDATE`,id).Scan(&old)
  if err==pgx.ErrNoRows{return nil,hd.ErrNotFound};if err!=nil{return nil,err}
- next:=map[string]any{"title":in.Title,"description":in.Description,"impact":in.Impact,"comment":in.Comment}
+ next:=map[string]any{"title":in.Title,"description":in.Description,"impact":in.Impact}
  oldJSON,_:=json.Marshal(old);newJSON,_:=json.Marshal(next)
  _,err=tx.Exec(ctx,`UPDATE helpdesk_requests SET title=$2,description=$3,impact=$4,comment=$5,updated_at=NOW() WHERE id=$1`,id,in.Title,in.Description,in.Impact);if err!=nil{return nil,err}
  _,err=tx.Exec(ctx,`INSERT INTO helpdesk_request_events(request_id,actor_id,event_type,old_value,new_value) VALUES($1,$2,'details_updated',$3::jsonb,$4::jsonb)`,id,actor,oldJSON,newJSON);if err!=nil{return nil,err}
