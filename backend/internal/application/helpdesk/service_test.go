@@ -34,3 +34,21 @@ func TestSubmitRejectsUnknownImpact(t *testing.T) {
  if !errors.Is(err,ErrInvalidInput) { t.Fatalf("expected ErrInvalidInput for legacy impact, got %v",err) }
 }
 
+
+
+type statusRecordingRepository struct {
+ Repository
+ called bool
+ input StatusInput
+}
+func(r *statusRecordingRepository)UpdateStatus(_ context.Context,id,actor string,in StatusInput)(*Request,error){
+ r.called=true;r.input=in
+ return &Request{ID:id,Status:in.Status},nil
+}
+func TestAcceptedStatusCanBeSetBeforeTaskLink(t *testing.T){
+ repo:=&statusRecordingRepository{}
+ service:=NewService(repo)
+ q,err:=service.UpdateStatus(context.Background(),testRequest,testActor,StatusInput{Status:"accepted"})
+ if err!=nil{t.Fatalf("accepting without linked tasks should be allowed: %v",err)}
+ if !repo.called||q==nil||q.Status!="accepted"{t.Fatalf("expected accepted status to reach repository, got %#v",q)}
+}
