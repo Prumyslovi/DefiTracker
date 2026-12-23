@@ -266,13 +266,27 @@ Get-ChildItem .\backups
 ```powershell
 docker compose stop backend
 docker compose cp ".\backups\ИМЯ-КОПИИ.dump" postgres:/tmp/defitracker-restore.dump
-docker compose exec postgres pg_restore -U defitracker_admin -d defitracker --clean --if-exists --no-owner --no-privileges /tmp/defitracker-restore.dump
+docker compose exec postgres pg_restore -U defitracker_admin -d defitracker --clean --if-exists --no-owner /tmp/defitracker-restore.dump
 docker compose exec postgres rm -f /tmp/defitracker-restore.dump
 docker compose up -d backend
 docker compose logs --tail=100 backend
 ```
 
 Храните копии отдельно от компьютера с приложением. Периодически проверяйте восстановление на отдельной тестовой базе. Копия, которую ни разу не проверяли восстановлением, не гарантирует возможность восстановления.
+
+Для ручного создания пустой базы в PostgreSQL используется команда:
+
+```sql
+CREATE DATABASE <имя_базы> OWNER defitracker_admin;
+```
+
+Например, создать отдельную тестовую базу:
+
+```sql
+CREATE DATABASE defitracker_test OWNER defitracker_admin;
+```
+
+В рабочей установке эту команду вручную выполнять не требуется: Docker создаёт базу `defitracker` при первом запуске пустого тома и сразу применяет начальную схему.
 
 ## 10. Тестовая база данных
 
@@ -281,7 +295,7 @@ docker compose logs --tail=100 backend
 Сначала создайте резервную копию схемы рабочей базы и отдельную базу:
 
 ```powershell
-docker compose exec -T postgres pg_dump -U defitracker_admin -d defitracker --schema-only --no-owner --no-privileges -f /tmp/defitracker-schema.sql
+docker compose exec -T postgres pg_dump -U defitracker_admin -d defitracker --schema-only --no-owner -f /tmp/defitracker-schema.sql
 docker compose exec postgres createdb -U defitracker_admin -O defitracker_admin defitracker_test
 docker compose exec postgres psql -v ON_ERROR_STOP=1 -U defitracker_admin -d defitracker_test -f /tmp/defitracker-schema.sql
 ```
