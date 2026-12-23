@@ -117,6 +117,7 @@ export const api = {
   linkHelpdeskTask:(id:string,task_id:string)=>request<HelpdeskRequest>('/helpdesk/requests/'+encodeURIComponent(id)+'/tasks',{method:'POST',body:JSON.stringify({task_id})}),
   helpdeskEvents:(id:string)=>request<{items:HelpdeskEvent[]}>('/helpdesk/requests/'+encodeURIComponent(id)+'/events'),
   publicHelpdeskForm:(token:string)=>request<{submitter:HelpdeskSubmitter}>('/helpdesk/form/'+encodeURIComponent(token),{},false),
+  publicHelpdeskRequests:(token:string)=>request<{items:HelpdeskRequest[]}>('/helpdesk/form/'+encodeURIComponent(token)+'/requests',{},false),
   submitHelpdesk:(token:string,input:unknown)=>request<HelpdeskRequest>('/helpdesk/form/'+encodeURIComponent(token)+'/requests',{method:'POST',body:JSON.stringify(input)},false),
   publicHelpdeskNotifications:(token:string)=>request<{items:HelpdeskNotification[]}>('/helpdesk/form/'+encodeURIComponent(token)+'/notifications',{},false),
   uploadHelpdeskAttachment:(token:string,id:string,file:File)=>{const body=new FormData();body.append('file',file);return request<{id:string;name:string;media_type:string;size_bytes:number}>('/helpdesk/form/'+encodeURIComponent(token)+'/requests/'+encodeURIComponent(id)+'/attachments',{method:'POST',body},false)},
