@@ -6,10 +6,6 @@ import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type HistoryItem, type Priori
 import { PageHeading } from '../../shared/ui/PageHeading'
 import { DatePicker } from '../../shared/ui/DatePicker'
 
-export const priorityClass: Record<Priority, string> = {
-  undefined: 'priority-undefined', low: 'priority-low', normal: 'priority-normal', high: 'priority-high', critical: 'priority-critical',
-}
-
 const BOARD_STATUSES = STATUSES
 const PRIORITY_OPTION_COLORS: Record<Priority,string> = { undefined:'#8290A3', low:'#8290A3', normal:'#4C9BE8', high:'#E4A84F', critical:'#E46D78' }
 const ALLOWED_TRANSITIONS: Record<TaskStatus, TaskStatus[]> = {
