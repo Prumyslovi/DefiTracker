@@ -26,7 +26,7 @@ The left navigation contains Notes and Requests. Requests is the authenticated m
 - Under review is an optional intermediate state. An administrator may instead directly reject, defer or accept a New request.
 - Rejection requires a reason and notifies the requester.
 - Deferral requires a reminder date. At the due time, the request returns to Under review and notifies both the requester and administrators.
-- Accepted requests must have at least one linked ordinary task. Tasks can be created from the request or linked by ID.
+- A request may be accepted before any task exists. Tasks can be created from the request or linked later; linking a task to a New, Under review or Deferred request automatically moves it to Accepted.
 - A rejected/failed linked task does not complete or remove the request. The request is completed only when every linked task has status successful.
 - Completed requests leave the active list while their history remains available.
 - Requests can be filtered by status, searched by topic/description/employee/department, sorted by date, impact or status, and opened from a full-width status/topic/author/date selector; card and compact-list layouts are available.
