@@ -1,42 +1,56 @@
-# Notes and Requests implementation
+# Заметки и заявки
 
-## Navigation
-The left navigation contains Notes and Requests. Requests is the authenticated management workspace; token-based public submission forms remain available to employees.
+## Навигация
+В левом меню доступны разделы «Заметки» и «Заявки». Раздел управления заявками доступен после авторизации; сотрудники отправляют обращения по персональным ссылкам.
 
-## Notes
-- Notes are private to their owner; all note and attachment reads, updates and deletes are owner-scoped.
-- Cards remain fixed-size, pinned first, with selectable header colors.
-- Each floating note has one writing surface; there is no duplicate read-only preview pane.
-- Changes are saved automatically after a short pause and flushed when the window closes.
-- The toolbar inserts bold, underline, bulleted-list and numbered-list Markdown.
-- Clipboard images and files can be attached. Images, PDF and plain-text/CSV files open in a separate read-only browser preview where supported; other formats download.
-- Attachments are limited to 50 MiB each. Delete is permanent.
-- Internal references use `[[task:<uuid>|<label>]]`, `[[person:<uuid>|<label>]]` and `[[request:<uuid>|<label>]]` tokens in storage and render as clickable chips in the editor and previews.
-- To search inline, type `д.задачи`, `д.сотрудники` or `д.заявки`; add a dot and search text (for example `д.задачи.демо`) to narrow suggestions. Matching is case-insensitive.
+## Заметки
+- Заметки личные: читать, изменять и удалять их может только автор.
+- Карточки имеют фиксированный базовый размер, закреплённые заметки отображаются первыми.
+- Каждая заметка открывается в независимом плавающем окне. Окно можно перемещать за шапку, свернуть до шапки и держать открытым при переходе между разделами.
+- Изменения сохраняются автоматически после короткой паузы и дополнительно сохраняются при закрытии окна.
+- Редактор поддерживает полужирный текст, подчёркивание, маркированные и нумерованные списки.
+- Изображения и файлы можно прикреплять через выбор файла или вставку изображения из буфера обмена.
+- Изображения, PDF и текстовые/CSV-файлы открываются в режиме просмотра, если браузер поддерживает такой формат. Остальные типы скачиваются. Просмотр не предоставляет редактирование вложения.
+- Вложения ограничены 50 МиБ на файл. Вложение можно удалить отдельно; удаление заметки безвозвратно удаляет и её вложения.
+- Внутренние ссылки хранятся как токены `[[task:<uuid>|<название>]]`, `[[person:<uuid>|<имя>]]` и `[[request:<uuid>|<тема>]]`. В редакторе и предпросмотре они отображаются как кликабельные переходы.
+- Для поиска ссылки прямо в тексте начните вводить `д.задачи`, `д.сотрудники` или `д.заявки`. После точки можно указать часть названия: например, `д.задачи.демо`. Поиск не зависит от регистра и пробелов. Выберите результат из контекстных подсказок.
 
-## Employee request form
-- A requester is a lightweight directory entry (first name, last name, department), not a DefiTracker login.
-- Admin creates an entry and receives a unique private form URL. Only a hash of the token is stored.
-- The form resolves the requester from the token; the browser cannot choose another requester.
-- Required: topic, detailed problem statement and impact (convenience, critical error, wishlist). There is no separate comment field.
-- Attachments are optional and limited to 50 MiB each.
+## Форма сотрудника
+- Заявитель — запись справочника (имя, фамилия, отдел), а не пользователь DefiTracker.
+- Администратор создаёт сотрудника и выдаёт персональную ссылку. Ссылку достаточно выдать один раз: она действует постоянно, пока администратор явно не перевыпустит её.
+- В базе хранится хеш токена, а не открытый адрес. Секретная ссылка показывается при выдаче — её нужно сохранить и передать сотруднику.
+- Перевыпуск ссылки отключает старую ссылку для новых отправок. Уже созданные заявки, вложения и история обработки не удаляются и продолжают работать.
+- Сотрудник заполняет тему, подробное описание проблемы, выбирает влияние и при необходимости прикладывает файлы. После отправки форма подтверждает регистрацию и показывает отправленную заявку в списке текущей страницы.
+- Влияние обязательно и должно отражать последствия для компании:
+  - **Риск финансовых потерь** — возможная потеря денег или товара, ошибки в оплатах, остатках, себестоимости и финансовых расчётах.
+  - **Невозможно работать** — операция физически недоступна: например, программа вылетает при создании документа или не работает сканирование из-за ошибки ПО. Не путать с неудобством.
+  - **Нормативные требования** — заблаговременная подготовка ИТ к изменениям закона или регламента: лицензии, настройка электронного документооборота и обучение сотрудников до даты вступления требований в силу.
+  - **Оптимизация времени** — сокращение времени регулярных операций и лишних действий, когда текущая работа остаётся возможной.
+  - **Удобство работы** — улучшение интерфейса или процесса без финансового риска и блокировки операции.
+- Если влияние выбрано некорректно, ИТ-отдел будет рассматривать заявку в последнюю очередь. Перед отправкой форма показывает подтверждение с возможностью изменить категорию.
 
-## Request workflow
-- A new submission starts with status New.
-- Under review is an optional intermediate state. An administrator may instead directly reject, defer or accept a New request.
-- Rejection requires a reason and notifies the requester.
-- Deferral requires a reminder date. At the due time, the request returns to Under review and notifies both the requester and administrators.
-- A request may be accepted before any task exists. Tasks can be created from the request or linked later; linking a task to a New, Under review or Deferred request automatically moves it to Accepted.
-- A rejected/failed linked task does not complete or remove the request. The request is completed only when every linked task has status successful.
-- Completed requests leave the active list while their history remains available.
-- Requests can be filtered by status, searched by topic/description/employee/department, sorted by date, impact or status, and opened from a full-width status/topic/author/date selector; card and compact-list layouts are available.
-- The administrator request dialog supports attachments and opens the newly created request immediately so its status can be changed without returning to the list.
-- Employee directory rows show department, full name, current-session form URL, access state and icon actions. Existing bearer tokens are stored as hashes and cannot be recovered after reload; generating a replacement invalidates the previous link.
-- Admin notifications store the request ID and open the corresponding request modal from the Notifications page.
+## Жизненный цикл заявки
+- Каждая новая заявка создаётся со статусом **«Новая»**.
+- **«На рассмотрении»** — необязательный промежуточный статус для уточнения деталей у автора. Заявку можно сразу принять, отложить или отклонить.
+- **«Принята»** — заявка находится в работе. Её можно вернуть на рассмотрение или отложить повторное рассмотрение.
+- **«Отложена»** — заявка остаётся в системе до выбранной даты. В срок она автоматически возвращается на рассмотрение; уведомления получают ИТ-отдел и заявитель.
+- **«Отказ»** требует обязательной причины и уведомления автора.
+- **«Выполнена»** устанавливается автоматически только после того, как все связанные задачи получили статус «Успешно».
+- Отклонение, перевод в «Неактуально» или неуспех одной из связанных задач не закрывает заявку.
+- Задачи можно привязать к заявке при создании задачи, при её редактировании или из карточки заявки. К одной задаче можно привязать несколько заявок. Связь отображается с обеих сторон.
+- Привязка задачи к новой, отложенной или находящейся на рассмотрении заявке переводит заявку в работу.
+- История обработки хранит смену статусов, уточнение деталей, причины отказа, привязку задач и автоматические напоминания.
 
-## Floating windows and object references
-- Notes are small non-modal floating windows and do not block navigation.
-- Multiple notes can remain open. Reopening an already-open note focuses its existing window.
-- Windows can be moved and minimized independently.
-- Task chips open the task dialog; employee chips open the employee context; request chips open the matching request (admin-only).
-- Task details expose the inverse relationship to linked requests.
+## Рабочее место администратора
+- Список заявок поддерживает фильтрацию по статусу, поиск по теме, описанию, сотруднику и отделу, сортировку по дате, влиянию и статусу.
+- Быстрый список показывает статус, тему, автора и дату. Доступны карточное и компактное представления.
+- В карточке заявки поля расположены в последовательности: тема, описание, влияние, вложения, дата создания, внутренний комментарий разработчика, история, связанные задачи и управление статусом.
+- Если вложений много, в строке отображается столько файлов, сколько помещается; остальные можно раскрыть и свернуть с анимацией.
+- Внутренний комментарий разработчика виден только ИТ-отделу.
+- В справочнике сотрудников данные отображаются одной строкой таблицы: отдел, ФИО, персональная ссылка, состояние доступа и действия.
+
+## Уведомления и переходы
+- Администраторы получают уведомления о новых заявках и сроках повторного рассмотрения.
+- Заявитель получает уведомления об отправке и изменениях статуса.
+- Двойной щелчок по уведомлению о заявке открывает раздел «Заявки» и соответствующую заявку в модальном окне.
+- В уведомлениях сохраняется идентификатор заявки, поэтому переход не зависит от текста уведомления.
