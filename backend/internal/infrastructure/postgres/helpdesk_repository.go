@@ -77,7 +77,7 @@ func(r *HelpdeskRepository)UpdateStatus(ctx context.Context,id,actor string,in h
  tx,err:=r.pool.Begin(ctx);if err!=nil{return nil,err};defer tx.Rollback(ctx)
  var old string;var submitter string
  err=tx.QueryRow(ctx,`SELECT status,submitter_id::text FROM helpdesk_requests WHERE id=$1 FOR UPDATE`,id).Scan(&old,&submitter);if err==pgx.ErrNoRows{return nil,hd.ErrNotFound};if err!=nil{return nil,err}
- allowed:=map[string]bool{"new":in.Status=="under_review","under_review":in.Status=="accepted"||in.Status=="rejected"||in.Status=="deferred","deferred":in.Status=="under_review"||in.Status=="rejected"||in.Status=="accepted","accepted":false}
+ allowed:=map[string]bool{"new":in.Status=="under_review"||in.Status=="accepted"||in.Status=="rejected"||in.Status=="deferred","under_review":in.Status=="accepted"||in.Status=="rejected"||in.Status=="deferred","deferred":in.Status=="under_review"||in.Status=="rejected"||in.Status=="accepted","accepted":false}
  if !allowed[old]{return nil,hd.ErrConflict}
  if in.Status=="accepted"{var count int;if err:=tx.QueryRow(ctx,`SELECT COUNT(*) FROM helpdesk_request_tasks WHERE request_id=$1`,id).Scan(&count);err!=nil{return nil,err};if count==0{return nil,hd.ErrConflict}}
  var deferred any;var reminder any
@@ -92,7 +92,7 @@ func(r *HelpdeskRepository)UpdateStatus(ctx context.Context,id,actor string,in h
 }
 func(r *HelpdeskRepository)LinkTask(ctx context.Context,id,task,actor string)(*hd.Request,error){
  tx,err:=r.pool.Begin(ctx);if err!=nil{return nil,err};defer tx.Rollback(ctx)
- var status string;if err:=tx.QueryRow(ctx,`SELECT status FROM helpdesk_requests WHERE id=$1 FOR UPDATE`,id).Scan(&status);err==pgx.ErrNoRows{return nil,hd.ErrNotFound}else if err!=nil{return nil,err};if status!="under_review"&&status!="accepted"{return nil,hd.ErrConflict}
+ var status string;if err:=tx.QueryRow(ctx,`SELECT status FROM helpdesk_requests WHERE id=$1 FOR UPDATE`,id).Scan(&status);err==pgx.ErrNoRows{return nil,hd.ErrNotFound}else if err!=nil{return nil,err};if status!="new"&&status!="under_review"&&status!="accepted"{return nil,hd.ErrConflict}
  var exists bool;if err:=tx.QueryRow(ctx,`SELECT EXISTS(SELECT 1 FROM tasks WHERE id=$1 AND type='standard' AND archived_at IS NULL)`,task).Scan(&exists);err!=nil{return nil,err};if !exists{return nil,hd.ErrNotFound}
  _,err=tx.Exec(ctx,`INSERT INTO helpdesk_request_tasks(request_id,task_id,linked_by) VALUES($1,$2,$3)`,id,task,actor);if err!=nil{return nil,hd.ErrConflict}
  if _,err=tx.Exec(ctx,`INSERT INTO helpdesk_request_events(request_id,actor_id,event_type,new_value) VALUES($1,$2,'task_linked',jsonb_build_object('task_id',$3::text))`,id,actor,task);err!=nil{return nil,err}
