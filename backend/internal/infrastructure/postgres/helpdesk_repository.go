@@ -13,10 +13,10 @@ type HelpdeskRepository struct{pool *pgxpool.Pool}
 func NewHelpdeskRepository(p *pgxpool.Pool)*HelpdeskRepository{return &HelpdeskRepository{pool:p}}
 func(r *HelpdeskRepository)loadAttachments(ctx context.Context,q *hd.Request)error{rows,err:=r.pool.Query(ctx,`SELECT id::text,original_name,media_type,size_bytes FROM helpdesk_request_attachments WHERE request_id=$1 ORDER BY created_at,id`,q.ID);if err!=nil{return err};defer rows.Close();q.Attachments=make([]hd.Attachment,0);for rows.Next(){var a hd.Attachment;if err:=rows.Scan(&a.ID,&a.Name,&a.MediaType,&a.Size);err!=nil{return err};q.Attachments=append(q.Attachments,a)};return rows.Err()}
 func(r *HelpdeskRepository)List(ctx context.Context)([]hd.Request,error){
- rows,err:=r.pool.Query(ctx,`SELECT q.id::text,q.submitter_id::text,s.first_name,s.last_name,s.department,q.title,q.description,q.impact,q.status,COALESCE(q.rejection_reason,''),q.deferred_until,q.next_reminder_at,q.submitted_at,q.updated_at FROM helpdesk_requests q JOIN helpdesk_submitters s ON s.id=q.submitter_id WHERE q.status<>'completed' ORDER BY CASE q.status WHEN 'new' THEN 0 WHEN 'under_review' THEN 1 WHEN 'accepted' THEN 2 WHEN 'deferred' THEN 3 ELSE 4 END,q.submitted_at DESC`)
+ rows,err:=r.pool.Query(ctx,`SELECT q.id::text,q.submitter_id::text,s.first_name,s.last_name,s.department,q.title,q.description,COALESCE(q.comment,''),q.impact,q.status,COALESCE(q.rejection_reason,''),q.deferred_until,q.next_reminder_at,q.submitted_at,q.updated_at FROM helpdesk_requests q JOIN helpdesk_submitters s ON s.id=q.submitter_id WHERE q.status<>'completed' ORDER BY CASE q.status WHEN 'new' THEN 0 WHEN 'under_review' THEN 1 WHEN 'accepted' THEN 2 WHEN 'deferred' THEN 3 ELSE 4 END,q.submitted_at DESC`)
  if err!=nil{return nil,fmt.Errorf("list helpdesk requests: %w",err)};defer rows.Close()
  out:=make([]hd.Request,0)
- for rows.Next(){var q hd.Request;if err:=rows.Scan(&q.ID,&q.SubmitterID,&q.FirstName,&q.LastName,&q.Department,&q.Title,&q.Description,&q.Impact,&q.Status,&q.RejectionReason,&q.DeferredUntil,&q.NextReminderAt,&q.SubmittedAt,&q.UpdatedAt);err!=nil{return nil,err};q.Tasks=[]hd.TaskLink{};if err:=r.loadTasks(ctx,&q);err!=nil{return nil,err};if err:=r.loadAttachments(ctx,&q);err!=nil{return nil,err};out=append(out,q)}
+ for rows.Next(){var q hd.Request;if err:=rows.Scan(&q.ID,&q.SubmitterID,&q.FirstName,&q.LastName,&q.Department,&q.Title,&q.Description,&q.DeveloperNote,&q.Impact,&q.Status,&q.RejectionReason,&q.DeferredUntil,&q.NextReminderAt,&q.SubmittedAt,&q.UpdatedAt);err!=nil{return nil,err};q.Tasks=[]hd.TaskLink{};if err:=r.loadTasks(ctx,&q);err!=nil{return nil,err};if err:=r.loadAttachments(ctx,&q);err!=nil{return nil,err};out=append(out,q)}
  return out,rows.Err()
 }
 func(r *HelpdeskRepository)Get(ctx context.Context,id string)(*hd.Request,error){
@@ -65,11 +65,11 @@ func(r *HelpdeskRepository)Submit(ctx context.Context,hash string,in hd.SubmitIn
 func(r *HelpdeskRepository)UpdateDetails(ctx context.Context,id,actor string,in hd.DetailsInput)(*hd.Request,error){
  tx,err:=r.pool.Begin(ctx);if err!=nil{return nil,err};defer tx.Rollback(ctx)
  var old map[string]any=make(map[string]any)
- err=tx.QueryRow(ctx,`SELECT jsonb_build_object('title',title,'description',description,'impact',impact) FROM helpdesk_requests WHERE id=$1 AND status IN ('new','under_review') FOR UPDATE`,id).Scan(&old)
+ err=tx.QueryRow(ctx,`SELECT jsonb_build_object('title',title,'description',description,'developer_note',COALESCE(comment,''),'impact',impact) FROM helpdesk_requests WHERE id=$1 AND status IN ('new','under_review') FOR UPDATE`,id).Scan(&old)
  if err==pgx.ErrNoRows{return nil,hd.ErrNotFound};if err!=nil{return nil,err}
- next:=map[string]any{"title":in.Title,"description":in.Description,"impact":in.Impact}
+ next:=map[string]any{"title":in.Title,"description":in.Description,"developer_note":in.DeveloperNote,"impact":in.Impact}
  oldJSON,_:=json.Marshal(old);newJSON,_:=json.Marshal(next)
- _,err=tx.Exec(ctx,`UPDATE helpdesk_requests SET title=$2,description=$3,impact=$4,updated_at=NOW() WHERE id=$1`,id,in.Title,in.Description,in.Impact);if err!=nil{return nil,err}
+ _,err=tx.Exec(ctx,`UPDATE helpdesk_requests SET title=$2,description=$3,comment=$4,impact=$5,updated_at=NOW() WHERE id=$1`,id,in.Title,in.Description,in.DeveloperNote,in.Impact);if err!=nil{return nil,err}
  _,err=tx.Exec(ctx,`INSERT INTO helpdesk_request_events(request_id,actor_id,event_type,old_value,new_value) VALUES($1,$2,'details_updated',$3::jsonb,$4::jsonb)`,id,actor,oldJSON,newJSON);if err!=nil{return nil,err}
  if err=tx.Commit(ctx);err!=nil{return nil,err};return r.Get(ctx,id)
 }
