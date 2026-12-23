@@ -145,6 +145,13 @@ docker compose cp database/migrations/009_notification_request_reference.sql pos
 docker compose exec postgres psql -U defitracker_admin -d defitracker -v ON_ERROR_STOP=1 -f /tmp/009.sql
 ```
 
+Для постоянного отображения персональных ссылок сотрудников примените миграцию 010. Она добавляет поле для шифротекста ссылки; существующие заявки и их вложения не изменяются. Секрет `JWT_SECRET` должен оставаться стабильным, поскольку от него выводится ключ шифрования ссылок.
+
+```bash
+docker compose cp database/migrations/010_helpdesk_encrypted_form_token.sql postgres:/tmp/010.sql
+docker compose exec postgres psql -U defitracker_admin -d defitracker -v ON_ERROR_STOP=1 -f /tmp/010.sql
+```
+
 Затем пересоберите сервисы:
 
 ```bash
