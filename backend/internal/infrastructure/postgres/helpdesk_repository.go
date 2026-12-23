@@ -13,7 +13,7 @@ type HelpdeskRepository struct{pool *pgxpool.Pool}
 func NewHelpdeskRepository(p *pgxpool.Pool)*HelpdeskRepository{return &HelpdeskRepository{pool:p}}
 func(r *HelpdeskRepository)loadAttachments(ctx context.Context,q *hd.Request)error{rows,err:=r.pool.Query(ctx,`SELECT id::text,original_name,media_type,size_bytes FROM helpdesk_request_attachments WHERE request_id=$1 ORDER BY created_at,id`,q.ID);if err!=nil{return err};defer rows.Close();q.Attachments=make([]hd.Attachment,0);for rows.Next(){var a hd.Attachment;if err:=rows.Scan(&a.ID,&a.Name,&a.MediaType,&a.Size);err!=nil{return err};q.Attachments=append(q.Attachments,a)};return rows.Err()}
 func(r *HelpdeskRepository)List(ctx context.Context)([]hd.Request,error){
- rows,err:=r.pool.Query(ctx,`SELECT q.id::text,q.submitter_id::text,s.first_name,s.last_name,s.department,q.title,q.description,q.impact,q.comment,q.status,COALESCE(q.rejection_reason,''),q.deferred_until,q.next_reminder_at,q.submitted_at,q.updated_at FROM helpdesk_requests q JOIN helpdesk_submitters s ON s.id=q.submitter_id WHERE q.status<>'completed' ORDER BY CASE q.status WHEN 'unclarified' THEN 0 WHEN 'under_review' THEN 1 WHEN 'accepted' THEN 2 WHEN 'deferred' THEN 3 ELSE 4 END,q.submitted_at DESC`)
+ rows,err:=r.pool.Query(ctx,`SELECT q.id::text,q.submitter_id::text,s.first_name,s.last_name,s.department,q.title,q.description,q.impact,q.comment,q.status,COALESCE(q.rejection_reason,''),q.deferred_until,q.next_reminder_at,q.submitted_at,q.updated_at FROM helpdesk_requests q JOIN helpdesk_submitters s ON s.id=q.submitter_id WHERE q.status<>'completed' ORDER BY CASE q.status WHEN 'new' THEN 0 WHEN 'under_review' THEN 1 WHEN 'accepted' THEN 2 WHEN 'deferred' THEN 3 ELSE 4 END,q.submitted_at DESC`)
  if err!=nil{return nil,fmt.Errorf("list helpdesk requests: %w",err)};defer rows.Close()
  out:=make([]hd.Request,0)
  for rows.Next(){var q hd.Request;if err:=rows.Scan(&q.ID,&q.SubmitterID,&q.FirstName,&q.LastName,&q.Department,&q.Title,&q.Description,&q.Impact,&q.Comment,&q.Status,&q.RejectionReason,&q.DeferredUntil,&q.NextReminderAt,&q.SubmittedAt,&q.UpdatedAt);err!=nil{return nil,err};q.Tasks=[]hd.TaskLink{};if err:=r.loadTasks(ctx,&q);err!=nil{return nil,err};if err:=r.loadAttachments(ctx,&q);err!=nil{return nil,err};out=append(out,q)}
@@ -47,8 +47,8 @@ func(r *HelpdeskRepository)CreateOnBehalf(ctx context.Context,submitterID,actor 
  if err:=tx.QueryRow(ctx,`SELECT is_active FROM helpdesk_submitters WHERE id=$1 FOR SHARE`,submitterID).Scan(&active);err==pgx.ErrNoRows{return nil,hd.ErrNotFound}else if err!=nil{return nil,err}
  if !active{return nil,hd.ErrConflict}
  var id string
- err=tx.QueryRow(ctx,`INSERT INTO helpdesk_requests(submitter_id,title,description,impact,comment) VALUES($1,$2,$3,$4,$5) RETURNING id::text`,submitterID,in.Title,in.Description,in.Impact,in.Comment).Scan(&id);if err!=nil{return nil,err}
- if _,err=tx.Exec(ctx,`INSERT INTO helpdesk_request_events(request_id,actor_id,event_type,new_value) VALUES($1,$2,'submitted_by_admin',jsonb_build_object('status','unclarified','source','admin'))`,id,actor);err!=nil{return nil,err}
+ err=tx.QueryRow(ctx,`INSERT INTO helpdesk_requests(submitter_id,title,description,impact,comment) VALUES($1,$2,$3,$4,'') RETURNING id::text`,submitterID,in.Title,in.Description,in.Impact).Scan(&id);if err!=nil{return nil,err}
+ if _,err=tx.Exec(ctx,`INSERT INTO helpdesk_request_events(request_id,actor_id,event_type,new_value) VALUES($1,$2,'submitted_by_admin',jsonb_build_object('status','new','source','admin'))`,id,actor);err!=nil{return nil,err}
  if _,err=tx.Exec(ctx,`INSERT INTO notifications(user_id,type,title,message) SELECT id,'helpdesk_submitted','Новая заявка Helpdesk',$1 FROM users WHERE role='admin' AND is_active=TRUE`,in.Title);err!=nil{return nil,err}
  if _,err=tx.Exec(ctx,`INSERT INTO helpdesk_submitter_notifications(submitter_id,request_id,title,message) VALUES($1,$2,'Заявка зарегистрирована','Руководитель зарегистрировал заявку от вашего имени.')`,submitterID,id);err!=nil{return nil,err}
  if err=tx.Commit(ctx);err!=nil{return nil,err};return r.Get(ctx,id)
@@ -57,19 +57,19 @@ func(r *HelpdeskRepository)Submit(ctx context.Context,hash string,in hd.SubmitIn
  tx,err:=r.pool.Begin(ctx);if err!=nil{return nil,err};defer tx.Rollback(ctx)
  var sid string;if err:=tx.QueryRow(ctx,`SELECT id::text FROM helpdesk_submitters WHERE access_token_hash=$1 AND is_active=TRUE FOR SHARE`,hash).Scan(&sid);err==pgx.ErrNoRows{return nil,hd.ErrNotFound}else if err!=nil{return nil,err}
  var id string
- err=tx.QueryRow(ctx,`INSERT INTO helpdesk_requests(submitter_id,title,description,impact,comment) VALUES($1,$2,$3,$4,$5) RETURNING id::text`,sid,in.Title,in.Description,in.Impact,in.Comment).Scan(&id);if err!=nil{return nil,err}
- if _,err=tx.Exec(ctx,`INSERT INTO helpdesk_request_events(request_id,event_type,new_value) VALUES($1,'submitted',jsonb_build_object('status','unclarified'))`,id);err!=nil{return nil,err}
+ err=tx.QueryRow(ctx,`INSERT INTO helpdesk_requests(submitter_id,title,description,impact,comment) VALUES($1,$2,$3,$4,'') RETURNING id::text`,sid,in.Title,in.Description,in.Impact).Scan(&id);if err!=nil{return nil,err}
+ if _,err=tx.Exec(ctx,`INSERT INTO helpdesk_request_events(request_id,event_type,new_value) VALUES($1,'submitted',jsonb_build_object('status','new'))`,id);err!=nil{return nil,err}
  if _,err=tx.Exec(ctx,`INSERT INTO notifications(user_id,type,title,message) SELECT id,'helpdesk_submitted','Новая заявка Helpdesk',$1 FROM users WHERE role='admin' AND is_active=TRUE`,in.Title);err!=nil{return nil,err}
  if err=tx.Commit(ctx);err!=nil{return nil,err};return r.Get(ctx,id)
 }
 func(r *HelpdeskRepository)UpdateDetails(ctx context.Context,id,actor string,in hd.DetailsInput)(*hd.Request,error){
  tx,err:=r.pool.Begin(ctx);if err!=nil{return nil,err};defer tx.Rollback(ctx)
  var old map[string]any=make(map[string]any)
- err=tx.QueryRow(ctx,`SELECT jsonb_build_object('title',title,'description',description,'impact',impact,'comment',comment) FROM helpdesk_requests WHERE id=$1 AND status IN ('unclarified','under_review') FOR UPDATE`,id).Scan(&old)
+ err=tx.QueryRow(ctx,`SELECT jsonb_build_object('title',title,'description',description,'impact',impact,'comment',comment) FROM helpdesk_requests WHERE id=$1 AND status IN ('new','under_review') FOR UPDATE`,id).Scan(&old)
  if err==pgx.ErrNoRows{return nil,hd.ErrNotFound};if err!=nil{return nil,err}
  next:=map[string]any{"title":in.Title,"description":in.Description,"impact":in.Impact,"comment":in.Comment}
  oldJSON,_:=json.Marshal(old);newJSON,_:=json.Marshal(next)
- _,err=tx.Exec(ctx,`UPDATE helpdesk_requests SET title=$2,description=$3,impact=$4,comment=$5,updated_at=NOW() WHERE id=$1`,id,in.Title,in.Description,in.Impact,in.Comment);if err!=nil{return nil,err}
+ _,err=tx.Exec(ctx,`UPDATE helpdesk_requests SET title=$2,description=$3,impact=$4,comment=$5,updated_at=NOW() WHERE id=$1`,id,in.Title,in.Description,in.Impact);if err!=nil{return nil,err}
  _,err=tx.Exec(ctx,`INSERT INTO helpdesk_request_events(request_id,actor_id,event_type,old_value,new_value) VALUES($1,$2,'details_updated',$3::jsonb,$4::jsonb)`,id,actor,oldJSON,newJSON);if err!=nil{return nil,err}
  if err=tx.Commit(ctx);err!=nil{return nil,err};return r.Get(ctx,id)
 }
@@ -77,7 +77,7 @@ func(r *HelpdeskRepository)UpdateStatus(ctx context.Context,id,actor string,in h
  tx,err:=r.pool.Begin(ctx);if err!=nil{return nil,err};defer tx.Rollback(ctx)
  var old string;var submitter string
  err=tx.QueryRow(ctx,`SELECT status,submitter_id::text FROM helpdesk_requests WHERE id=$1 FOR UPDATE`,id).Scan(&old,&submitter);if err==pgx.ErrNoRows{return nil,hd.ErrNotFound};if err!=nil{return nil,err}
- allowed:=map[string]bool{"unclarified":in.Status=="under_review","under_review":in.Status=="accepted"||in.Status=="rejected"||in.Status=="deferred","deferred":in.Status=="under_review"||in.Status=="rejected"||in.Status=="accepted","accepted":false}
+ allowed:=map[string]bool{"new":in.Status=="under_review","under_review":in.Status=="accepted"||in.Status=="rejected"||in.Status=="deferred","deferred":in.Status=="under_review"||in.Status=="rejected"||in.Status=="accepted","accepted":false}
  if !allowed[old]{return nil,hd.ErrConflict}
  if in.Status=="accepted"{var count int;if err:=tx.QueryRow(ctx,`SELECT COUNT(*) FROM helpdesk_request_tasks WHERE request_id=$1`,id).Scan(&count);err!=nil{return nil,err};if count==0{return nil,hd.ErrConflict}}
  var deferred any;var reminder any
