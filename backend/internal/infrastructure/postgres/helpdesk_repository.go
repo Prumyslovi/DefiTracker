@@ -80,7 +80,6 @@ func(r *HelpdeskRepository)UpdateStatus(ctx context.Context,id,actor string,in h
  err=tx.QueryRow(ctx,`SELECT status,submitter_id::text FROM helpdesk_requests WHERE id=$1 FOR UPDATE`,id).Scan(&old,&submitter);if err==pgx.ErrNoRows{return nil,hd.ErrNotFound};if err!=nil{return nil,err}
  allowed:=map[string]bool{"new":in.Status=="under_review"||in.Status=="accepted"||in.Status=="rejected"||in.Status=="deferred","under_review":in.Status=="accepted"||in.Status=="rejected"||in.Status=="deferred","deferred":in.Status=="under_review"||in.Status=="rejected"||in.Status=="accepted","accepted":false}
  if !allowed[old]{return nil,hd.ErrConflict}
- if in.Status=="accepted"{var count int;if err:=tx.QueryRow(ctx,`SELECT COUNT(*) FROM helpdesk_request_tasks WHERE request_id=$1`,id).Scan(&count);err!=nil{return nil,err};if count==0{return nil,hd.ErrConflict}}
  var deferred any;var reminder any
  if in.Status=="deferred"{deferred=in.DeferredUntil;reminder=in.DeferredUntil}
  _,err=tx.Exec(ctx,`UPDATE helpdesk_requests SET status=$2,rejection_reason=CASE WHEN $2='rejected' THEN $3 ELSE NULL END,deferred_until=$4,next_reminder_at=$5,reviewed_by=$6,accepted_by=CASE WHEN $2='accepted' THEN $6 ELSE accepted_by END,updated_at=NOW() WHERE id=$1`,id,in.Status,in.Reason,deferred,reminder,actor);if err!=nil{return nil,err}
@@ -89,9 +88,12 @@ func(r *HelpdeskRepository)UpdateStatus(ctx context.Context,id,actor string,in h
  title:="Обновление заявки";message:="Статус заявки изменён."
  switch in.Status{case "accepted":title="Заявка принята";message="Заявка принята в работу.";case "rejected":title="Заявка отклонена";message="Причина: "+in.Reason;case "deferred":title="Заявка отложена";message="Повторное рассмотрение: "+in.DeferredUntil.Format(time.RFC3339);case "under_review":title="Заявка на рассмотрении";message="Заявка возвращена на рассмотрение."}
  if in.Status=="accepted"{
-  var pending int
-  if err=tx.QueryRow(ctx,`SELECT COUNT(*) FROM helpdesk_request_tasks l JOIN tasks t ON t.id=l.task_id WHERE l.request_id=$1 AND t.status<>'successful'`,id).Scan(&pending);err!=nil{return nil,err}
-  if pending==0{
+  var linked,pending int
+  if err=tx.QueryRow(ctx,`SELECT COUNT(*) FROM helpdesk_request_tasks WHERE request_id=$1`,id).Scan(&linked);err!=nil{return nil,err}
+  if linked>0 {
+   if err=tx.QueryRow(ctx,`SELECT COUNT(*) FROM helpdesk_request_tasks l JOIN tasks t ON t.id=l.task_id WHERE l.request_id=$1 AND t.status<>'successful'`,id).Scan(&pending);err!=nil{return nil,err}
+  }
+  if linked>0&&pending==0{
    if _,err=tx.Exec(ctx,`UPDATE helpdesk_requests SET status='completed',completed_at=NOW(),updated_at=NOW() WHERE id=$1`,id);err!=nil{return nil,err}
    if _,err=tx.Exec(ctx,`INSERT INTO helpdesk_request_events(request_id,event_type,old_value,new_value) VALUES($1,'completed_automatically','{"status":"accepted"}'::jsonb,'{"status":"completed"}'::jsonb)`,id);err!=nil{return nil,err}
    title="Заявка выполнена";message="Все связанные задачи уже успешно завершены."
