@@ -1195,3 +1195,15 @@ input,textarea,select{font-size:14px}
 .helpdesk-impact-guidance p{margin:0}
 .helpdesk-impact-warning{margin:10px 0 0;padding:12px 14px;border:1px solid rgba(226,165,55,.55);border-left:4px solid #d99a2b;border-radius:8px;background:rgba(217,154,43,.10);color:var(--text,#eee);font-size:13px;line-height:1.45}
 .helpdesk-impact-warning b{color:#e5ad4f}
+
+
+/* Helpdesk: purpose notice and deliberate impact confirmation */
+.helpdesk-purpose-warning{margin:16px 0;padding:14px 16px;border:1px solid rgba(226,165,55,.58);border-left:4px solid #d99a2b;border-radius:9px;background:rgba(217,154,43,.12);color:var(--text,#eee);font-size:13px;line-height:1.5}
+.helpdesk-purpose-warning>b{display:block;margin-bottom:5px;color:#e5ad4f;font-size:13px}
+.helpdesk-purpose-warning p{margin:0}
+.helpdesk-confirm-backdrop{z-index:1200}
+.helpdesk-confirm-dialog{width:min(520px,calc(100vw - 32px));padding:22px;background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow)}
+.helpdesk-confirm-dialog h2{margin:0 0 12px;font-size:18px}
+.helpdesk-confirm-dialog>p{font-size:13px;line-height:1.5;color:var(--text-muted)}
+.helpdesk-confirm-actions{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:20px}
+@media(max-width:560px){.helpdesk-confirm-actions{flex-direction:column-reverse}.helpdesk-confirm-actions .button{width:100%;justify-content:center}}
