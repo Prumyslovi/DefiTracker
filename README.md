@@ -96,6 +96,8 @@
 
 ### Windows 10/11 + Docker Desktop
 
+Подробная пошаговая инструкция с командами для установки, запуска, логов, контейнеров и резервного копирования: [Установка на Windows 10](docs/INSTALLATION_WINDOWS10.md).
+
 1. Установите Git и Docker Desktop. Запустите Docker Desktop в режиме Linux containers.
 2. Клонируйте репозиторий:
 
