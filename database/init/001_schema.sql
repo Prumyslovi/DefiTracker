@@ -666,7 +666,7 @@ GRANT SELECT, INSERT, UPDATE ON helpdesk_submitter_notifications TO defitracker_
 REVOKE DELETE ON helpdesk_submitter_notifications FROM defitracker_app;
 
 CREATE OR REPLACE FUNCTION complete_helpdesk_request_when_tasks_finish()
-RETURNS TRIGGER LANGUAGE plpgsql AS $
+RETURNS TRIGGER LANGUAGE plpgsql AS $$
 DECLARE linked_request RECORD;
 BEGIN
  IF NEW.status <> 'successful' OR OLD.status = NEW.status THEN RETURN NEW; END IF;
@@ -687,7 +687,7 @@ BEGIN
   END IF;
  END LOOP;
  RETURN NEW;
-END; $;
+END; $$;
 CREATE TRIGGER trg_complete_helpdesk_request AFTER UPDATE OF status ON tasks
 FOR EACH ROW EXECUTE FUNCTION complete_helpdesk_request_when_tasks_finish();
 COMMIT;
