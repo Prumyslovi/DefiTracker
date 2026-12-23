@@ -554,6 +554,7 @@ CREATE TABLE helpdesk_submitters (
     last_name VARCHAR(100) NOT NULL,
     department VARCHAR(120) NOT NULL,
     access_token_hash CHAR(64) NOT NULL UNIQUE,
+    access_token_ciphertext BYTEA,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
