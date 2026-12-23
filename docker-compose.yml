@@ -19,7 +19,7 @@ services:
     networks:
       - defitracker-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U defitracker_admin -d defitracker"]
+      test: ["CMD-SHELL", "pg_isready -U defitracker_admin -d ${DB_NAME:-defitracker}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -38,7 +38,7 @@ services:
       GIN_MODE: "release"
       DB_HOST: postgres
       DB_PORT: "5432"
-      DB_NAME: defitracker
+      DB_NAME: ${DB_NAME:-defitracker}
       DB_USER: defitracker_app
       DB_PASSWORD: ${APP_DB_PASSWORD}
       DB_SSLMODE: disable
