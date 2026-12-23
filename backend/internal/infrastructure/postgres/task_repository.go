@@ -82,6 +82,7 @@ func (r *TaskRepository) Create(ctx context.Context, actor string, in taskapp.Cr
 	addedIDs, err := addAssignees(ctx, tx, t.ID, actor, in.AssigneeIDs)
 	if err != nil { return nil, err }
 	t.AssigneeIDs = addedIDs
+	if err:=linkHelpdeskRequestsTx(ctx,tx,t.ID,actor,in.HelpdeskRequestIDs);err!=nil{return nil,err}
 	for _, id := range addedIDs {
 		if id == actor { continue }
 		_, err = tx.Exec(ctx, `
@@ -97,6 +98,43 @@ func (r *TaskRepository) Create(ctx context.Context, actor string, in taskapp.Cr
 	if err := saveTaskVersion(ctx, tx, t, actor); err != nil { return nil, err }
 	if err := tx.Commit(ctx); err != nil { return nil, fmt.Errorf("commit task creation: %w", err) }
 	return t, nil
+}
+
+// linkHelpdeskRequestsTx связывает несколько заявок с задачей в той же транзакции.
+ // Так создание или редактирование задачи не оставляет частично сохранённые связи.
+func linkHelpdeskRequestsTx(ctx context.Context,tx pgx.Tx,taskID,actor string,requestIDs []string)error{
+ for _,requestID:=range requestIDs{
+  var status,submitterID string
+  err:=tx.QueryRow(ctx,`SELECT status::text,submitter_id::text FROM helpdesk_requests WHERE id=$1 FOR UPDATE`,requestID).Scan(&status,&submitterID)
+  if errors.Is(err,pgx.ErrNoRows){return taskapp.ErrNotFound}
+  if err!=nil{return fmt.Errorf("lock Helpdesk request: %w",err)}
+  if status!="new"&&status!="under_review"&&status!="deferred"&&status!="accepted"{return taskapp.ErrInvalidTransition}
+
+  var linked bool
+  if err:=tx.QueryRow(ctx,`SELECT EXISTS(SELECT 1 FROM helpdesk_request_tasks WHERE request_id=$1 AND task_id=$2)`,requestID,taskID).Scan(&linked);err!=nil{return err}
+  if !linked{
+   if _,err:=tx.Exec(ctx,`INSERT INTO helpdesk_request_tasks(request_id,task_id,linked_by) VALUES($1,$2,$3)`,requestID,taskID,actor);err!=nil{return fmt.Errorf("link Helpdesk request to task: %w",err)}
+   if _,err:=tx.Exec(ctx,`INSERT INTO helpdesk_request_events(request_id,actor_id,event_type,new_value) VALUES($1,$2,'task_linked',jsonb_build_object('task_id',$3::text))`,requestID,actor,taskID);err!=nil{return err}
+  }
+
+  if status=="new"||status=="under_review"||status=="deferred"{
+   if _,err:=tx.Exec(ctx,`UPDATE helpdesk_requests SET status='accepted',deferred_until=NULL,next_reminder_at=NULL,accepted_by=$2,updated_at=NOW() WHERE id=$1`,requestID,actor);err!=nil{return err}
+   if _,err:=tx.Exec(ctx,`INSERT INTO helpdesk_request_events(request_id,actor_id,event_type,old_value,new_value) VALUES($1,$2,'status_changed',jsonb_build_object('status',$3::text),jsonb_build_object('status','accepted'))`,requestID,actor,status);err!=nil{return err}
+   if _,err:=tx.Exec(ctx,`INSERT INTO helpdesk_submitter_notifications(submitter_id,request_id,title,message) VALUES($1,$2,'Заявка принята','На основании заявки создана задача. Заявка автоматически переведена в работу.')`,submitterID,requestID);err!=nil{return err}
+   status="accepted"
+  }
+
+  if status=="accepted"{
+   var pending int
+   if err:=tx.QueryRow(ctx,`SELECT COUNT(*) FROM helpdesk_request_tasks l JOIN tasks t ON t.id=l.task_id WHERE l.request_id=$1 AND t.status<>'successful'`,requestID).Scan(&pending);err!=nil{return err}
+   if pending==0{
+    if _,err:=tx.Exec(ctx,`UPDATE helpdesk_requests SET status='completed',completed_at=NOW(),updated_at=NOW() WHERE id=$1 AND status='accepted'`,requestID);err!=nil{return err}
+    if _,err:=tx.Exec(ctx,`INSERT INTO helpdesk_request_events(request_id,actor_id,event_type,old_value,new_value) VALUES($1,$2,'completed_automatically','{"status":"accepted"}'::jsonb,'{"status":"completed"}'::jsonb)`,requestID,actor);err!=nil{return err}
+    if _,err:=tx.Exec(ctx,`INSERT INTO helpdesk_submitter_notifications(submitter_id,request_id,title,message) VALUES($1,$2,'Заявка выполнена','Все задачи, связанные с заявкой, успешно завершены.')`,submitterID,requestID);err!=nil{return err}
+   }
+  }
+ }
+ return nil
 }
 
 func addAssignees(ctx context.Context, tx pgx.Tx, taskID, actor string, ids []string) ([]string, error) {
@@ -258,6 +296,7 @@ func (r *TaskRepository) Update(ctx context.Context, actor string, admin bool, i
 	if err != nil { return nil, err }
 	addedIDs, err := addAssignees(ctx, tx, id, actor, in.AddAssigneeIDs)
 	if err != nil { return nil, err }
+	if err:=linkHelpdeskRequestsTx(ctx,tx,id,actor,in.AddHelpdeskRequestIDs);err!=nil{return nil,err}
 	for _, assigneeID := range addedIDs {
 		if assigneeID == actor { continue }
 		_, err = tx.Exec(ctx, `
