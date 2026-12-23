@@ -1207,3 +1207,24 @@ input,textarea,select{font-size:14px}
 .helpdesk-confirm-dialog>p{font-size:13px;line-height:1.5;color:var(--text-muted)}
 .helpdesk-confirm-actions{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:20px}
 @media(max-width:560px){.helpdesk-confirm-actions{flex-direction:column-reverse}.helpdesk-confirm-actions .button{width:100%;justify-content:center}}
+
+
+/* Helpdesk layout refinements */
+.helpdesk-list-section>.section-heading{display:grid;grid-template-columns:minmax(0,1fr);justify-items:stretch;gap:12px}
+.helpdesk-list-controls{width:100%;display:flex;align-items:center;justify-content:flex-start;gap:9px;flex-wrap:wrap;padding:12px;background:var(--surface);border:1px solid var(--border);border-radius:10px}
+.helpdesk-list-controls select{flex:1 1 190px;max-width:260px;min-width:160px}
+.helpdesk-list-controls .button{flex:0 0 auto}
+.helpdesk-admin-create-backdrop{z-index:90}
+.helpdesk-admin-create-dialog{width:min(780px,95vw);max-height:90vh;overflow:auto;display:grid;gap:16px;padding:22px}
+.helpdesk-admin-create-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding-bottom:13px;border-bottom:1px solid var(--border)}
+.helpdesk-admin-create-heading h2{margin:0 0 5px}
+.helpdesk-admin-create-heading p{margin:0}
+.helpdesk-admin-create-dialog .helpdesk-admin-request-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+.helpdesk-directory{padding:0;overflow:hidden}
+.helpdesk-directory-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:15px 18px;border:0;background:transparent;color:var(--text);text-align:left}
+.helpdesk-directory-toggle>span:first-child{display:grid;gap:4px}
+.helpdesk-directory-toggle b{font-size:13px}
+.helpdesk-directory-toggle small{font-size:11px;color:var(--text-muted)}
+.helpdesk-directory-toggle>span:last-child{font-size:11px;color:var(--accent);white-space:nowrap}
+.helpdesk-directory .helpdesk-submitters{padding:0 18px 16px}
+@media(max-width:680px){.helpdesk-list-controls select{max-width:none;flex-basis:100%}.helpdesk-admin-create-dialog .helpdesk-admin-request-form{grid-template-columns:1fr}.helpdesk-admin-create-dialog .helpdesk-admin-request-form label{grid-column:1/-1}}
