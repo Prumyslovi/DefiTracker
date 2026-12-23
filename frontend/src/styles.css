@@ -1268,3 +1268,21 @@ input,textarea,select{font-size:14px}
 .task-based-on-selected{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border:1px solid var(--accent);border-radius:7px;background:var(--surface)}
 .task-based-on-selected span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
 @media(max-width:680px){.helpdesk-detail-body{grid-template-columns:1fr}.helpdesk-detail-body>*{grid-column:1/-1}.helpdesk-submitters-table-wrap{padding-left:8px;padding-right:8px}}
+
+/* Tiptap-based WYSIWYG Markdown editor inside floating notes */
+.notes-rich-editor{display:flex;flex:1;min-height:0;flex-direction:column;overflow:hidden}
+.notes-rich-toolbar{display:flex;align-items:center;gap:4px;padding:5px 8px;border-bottom:1px solid var(--border);background:var(--surface)}
+.notes-rich-toolbar button{width:29px;height:28px;display:grid;place-items:center;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--text-muted)}
+.notes-rich-toolbar button:hover,.notes-rich-toolbar button.active{background:var(--surface-3);border-color:var(--border);color:var(--text)}
+.notes-rich-editor .tiptap{flex:1;min-height:0;overflow:auto;padding:12px 14px;outline:none;color:var(--text);font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.notes-rich-editor .tiptap p{margin:0 0 8px}
+.notes-rich-editor .tiptap p:last-child{margin-bottom:0}
+.notes-rich-editor .tiptap ul,.notes-rich-editor .tiptap ol{padding-left:24px;margin:6px 0 10px}
+.notes-rich-editor .tiptap li{padding-left:3px;margin:3px 0}
+.notes-rich-editor .tiptap li p{margin:0}
+.notes-rich-editor .tiptap ul ul,.notes-rich-editor .tiptap ol ol,.notes-rich-editor .tiptap ul ol,.notes-rich-editor .tiptap ol ul{margin:3px 0}
+.notes-rich-editor .tiptap strong{font-weight:750}
+.notes-rich-editor .tiptap u{text-decoration-thickness:1px;text-underline-offset:2px}
+.notes-rich-editor .tiptap:focus{outline:none}
+.notes-rich-editor .tiptap p.is-editor-empty:first-child:before{content:attr(data-placeholder);float:left;color:var(--text-muted);pointer-events:none;height:0}
+.notes-rich-editor-loading{flex:1;min-height:120px;padding:14px;color:var(--text-muted);font-size:12px}
