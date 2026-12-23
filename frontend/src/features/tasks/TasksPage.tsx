@@ -327,6 +327,8 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
   const [draftStart, setDraftStart] = useState(dateValue(task.planned_start_date))
   const [draftDue, setDraftDue] = useState(dateValue(task.planned_due_date))
   const [draftAssignees, setDraftAssignees] = useState<string[]>(task.assignee_ids)
+  const [draftHelpdeskRequestIDs,setDraftHelpdeskRequestIDs]=useState<string[]>([])
+  const [draftRequestSearch,setDraftRequestSearch]=useState('')
   const [formError, setFormError] = useState('')
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null)
   const [editingCommentText, setEditingCommentText] = useState('')
@@ -359,6 +361,9 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
   const history = useQuery({ queryKey: ['history', currentTask.id], queryFn: () => api.history(currentTask.id) })
   const comments = useQuery({ queryKey: ['comments', currentTask.id], queryFn: () => api.comments(currentTask.id) })
   const helpdeskLinks = useQuery({ queryKey: ['task-helpdesk', currentTask.id], queryFn: () => api.taskHelpdeskRequests(currentTask.id), enabled:user.role==='admin' })
+  const helpdeskRequests = useQuery({queryKey:['helpdesk','requests'],queryFn:api.helpdeskRequests,enabled:user.role==='admin'&&editing})
+  const existingRequestIDs=new Set((helpdeskLinks.data?.items??[]).map(item=>item.id))
+  const eligibleHelpdeskRequests=(helpdeskRequests.data?.items??[]).filter(q=>['new','under_review','deferred'].includes(q.status)&&!existingRequestIDs.has(q.id)&&(q.title+' '+q.last_name+' '+q.first_name+' '+q.department).toLocaleLowerCase('ru-RU').includes(draftRequestSearch.toLocaleLowerCase('ru-RU')))
   const usersById = new Map((directory.data?.items ?? []).map(item => [item.id, item]))
   const canEdit = user.role === 'admin' || currentTask.created_by === user.id
   const canTransition = user.role === 'admin' || currentTask.assignee_ids.includes(user.id)
@@ -372,13 +377,18 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
     },
   })
   const update = useMutation({
-    mutationFn: () => api.updateTask(currentTask.id, {
-      title: draftTitle.trim(), description: draftDescription, priority: draftPriority,
-      planned_start_date: draftStart, planned_due_date: draftDue,
-      add_assignee_ids: draftAssignees.filter(id => !currentTask.assignee_ids.includes(id)),
-      remove_assignee_ids: currentTask.assignee_ids.filter(id => !draftAssignees.includes(id)),
-    }),
-    onSuccess: updated => { setCurrentTask(updated); setEditing(false); setFormError(''); onChanged() },
+    mutationFn: async () => {
+      const updated=await api.updateTask(currentTask.id, {
+        title: draftTitle.trim(), description: draftDescription, priority: draftPriority,
+        planned_start_date: draftStart, planned_due_date: draftDue,
+        add_assignee_ids: draftAssignees.filter(id => !currentTask.assignee_ids.includes(id)),
+        remove_assignee_ids: currentTask.assignee_ids.filter(id => !draftAssignees.includes(id)),
+      })
+      // Новые заявки привязываются отдельно: сервер автоматически переводит их в работу.
+      for(const requestID of draftHelpdeskRequestIDs) await api.linkHelpdeskTask(requestID,currentTask.id)
+      return updated
+    },
+    onSuccess: updated => { setCurrentTask(updated); setEditing(false); setFormError(''); queryClient.invalidateQueries({queryKey:['task-helpdesk',currentTask.id]}); queryClient.invalidateQueries({queryKey:['helpdesk','requests']}); onChanged() },
   })
   const addComment = useMutation({
     mutationFn: () => api.addComment(currentTask.id, comment.trim()),
@@ -398,7 +408,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
   function beginEditing() {
     setDraftTitle(currentTask.title); setDraftDescription(currentTask.description); setDraftPriority(currentTask.priority)
     setDraftStart(dateValue(currentTask.planned_start_date)); setDraftDue(dateValue(currentTask.planned_due_date))
-    setDraftAssignees(currentTask.assignee_ids); setFormError(''); setEditing(true)
+    setDraftAssignees(currentTask.assignee_ids); setDraftHelpdeskRequestIDs([]); setDraftRequestSearch(''); setFormError(''); setEditing(true)
   }
   function saveChanges() {
     if (!draftTitle.trim()) { setFormError('Укажите название задачи.'); return }
@@ -438,6 +448,14 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
           <section className="dialog-section"><div className="section-heading"><h3>Исполнители</h3><span>{editing?draftAssignees.length:currentTask.assignee_ids.length}</span></div>
             {editing?<AssigneePicker selected={draftAssignees} users={directory.data?.items??[]} onChange={setDraftAssignees}/>:<div className="task-assignee-list">{currentTask.assignee_ids.length?currentTask.assignee_ids.map(id=>{const assignee=usersById.get(id);return <span className="assignee-chip" key={id}><span className="avatar small-avatar">{assignee?.first_name?.[0]??'U'}{assignee?.last_name?.[0]??''}</span>{assignee?assignee.first_name+' '+assignee.last_name:id.slice(0,8)}</span>}):<span className="muted">Исполнители не назначены.</span>}</div>}{currentTask.type==='regular'&&<small className="task-cycle-note">Период серии · № {currentTask.cycle_number}</small>}
           </section>
+          {editing&&user.role==='admin'&&<section className="dialog-section task-based-on-field">
+            <div className="section-heading"><h3>На основании</h3><span>{(helpdeskLinks.data?.items.length??0)+draftHelpdeskRequestIDs.length}</span></div>
+            {(helpdeskLinks.data?.items??[]).length>0&&<div className="task-based-on-selected-list"><small className="muted">Уже привязаны к задаче:</small>{helpdeskLinks.data?.items.map(q=><span className="task-based-on-selected" key={q.id}><b>{q.title}</b><small>{q.status}</small></span>)}</div>}
+            <small className="muted">Можно добавить несколько новых, отложенных или находящихся на рассмотрении заявок. Существующие связи сохраняются.</small>
+            <input type="search" value={draftRequestSearch} onChange={e=>setDraftRequestSearch(e.target.value)} placeholder="Найти заявку по теме, сотруднику или отделу…"/>
+            <div className="task-based-on-results task-based-on-multiple">{helpdeskRequests.isLoading?<small className="muted">Загружаем заявки…</small>:eligibleHelpdeskRequests.length?eligibleHelpdeskRequests.map(q=><label key={q.id}><input type="checkbox" checked={draftHelpdeskRequestIDs.includes(q.id)} onChange={e=>setDraftHelpdeskRequestIDs(old=>e.target.checked?[...old,q.id]:old.filter(id=>id!==q.id))}/><span className={'helpdesk-status status-'+q.status}>{q.status==='new'?'Новая':q.status==='deferred'?'Отложена':'На рассмотрении'}</span><b>{q.title}</b><small>{q.last_name} {q.first_name} · {q.department}</small></label>):<small className="muted">Подходящих заявок не найдено.</small>}</div>
+            {helpdeskRequests.error&&<p className="form-error">Не удалось загрузить список заявок.</p>}
+          </section>}
           {editing&&<>{(formError||update.error)&&<p className="form-error">{formError||update.error?.message}</p>}<div className="dialog-footer task-edit-actions"><button type="button" className="button secondary" onClick={()=>setEditing(false)}>Отмена</button><button type="button" className="button primary" disabled={!draftTitle.trim()||update.isPending} onClick={saveChanges}>Сохранить</button></div></>}
 
 
@@ -487,7 +505,7 @@ export function CreateTask({ onClose, onCreated, userIdForCreate, initialStatus=
   const [start, setStart] = useState('')
   const [due, setDue] = useState('')
   const [assignees, setAssignees] = useState<string[]>([])
-  const [basedOnRequest, setBasedOnRequest] = useState('')
+  const [basedOnRequests, setBasedOnRequests] = useState<string[]>([])
   const [requestSearch, setRequestSearch] = useState('')
   const [formError, setFormError] = useState('')
   const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
@@ -501,7 +519,8 @@ export function CreateTask({ onClose, onCreated, userIdForCreate, initialStatus=
       const created = await api.createTask({ title: title.trim(), description, priority, planned_start_date: start, planned_due_date: due, assignee_ids: assignees.length ? assignees : directory.data?.items.some(item=>item.id===userIdForCreate) ? [userIdForCreate] : [] })
       const paths:Record<TaskStatus,TaskStatus[]>={planned:[],in_progress:['in_progress'],reassessment:['in_progress','reassessment'],testing:['in_progress','testing'],successful:['in_progress','testing','successful'],not_relevant:['not_relevant']}
       for(const status of paths[initialStatus]) await api.transition(created.id,status,reason)
-      if(basedOnRequest) await api.linkHelpdeskTask(basedOnRequest,created.id)
+      // Каждая выбранная заявка связывается с созданной задачей; статус заявки обновит backend.
+      for(const requestID of basedOnRequests) await api.linkHelpdeskTask(requestID,created.id)
       return created
     },
     onSuccess: () => { queryClient.invalidateQueries({queryKey:['helpdesk','requests']}); setClosing(true); window.setTimeout(onCreated,180) },
@@ -529,10 +548,10 @@ export function CreateTask({ onClose, onCreated, userIdForCreate, initialStatus=
           {directory.error && <p className="form-error">Не удалось загрузить список сотрудников.</p>}
         </div>
         {currentUser?.role==='admin'&&<div className="task-based-on-field">
-          <div className="field-label">На основании <small>Необязательно · новые, на рассмотрении и отложенные заявки</small></div>
+          <div className="field-label">На основании <small>Необязательно · можно выбрать несколько заявок: новые, на рассмотрении и отложенные</small></div>
           <input type="search" value={requestSearch} onChange={e=>setRequestSearch(e.target.value)} placeholder="Найти заявку по теме, сотруднику или отделу…"/>
-          {basedOnRequest&&<div className="task-based-on-selected"><span>{eligibleRequests.find(q=>q.id===basedOnRequest)?.title??helpdeskRequests.data?.items.find(q=>q.id===basedOnRequest)?.title??'Заявка выбрана'}</span><button type="button" className="button small secondary" onClick={()=>setBasedOnRequest('')}>Убрать</button></div>}
-          {!basedOnRequest&&<div className="task-based-on-results">{helpdeskRequests.isLoading?<small className="muted">Загружаем заявки…</small>:eligibleRequests.length?eligibleRequests.map(q=><button type="button" key={q.id} onClick={()=>setBasedOnRequest(q.id)}><span className={'helpdesk-status status-'+q.status}>{q.status==='new'?'Новая':q.status==='deferred'?'Отложена':'На рассмотрении'}</span><b>{q.title}</b><small>{q.last_name} {q.first_name} · {q.department}</small></button>):<small className="muted">Подходящих заявок не найдено.</small>}</div>}
+          {basedOnRequests.length>0&&<div className="task-based-on-selected-list">{basedOnRequests.map(id=>{const q=eligibleRequests.find(item=>item.id===id)??helpdeskRequests.data?.items.find(item=>item.id===id);return <span className="task-based-on-selected" key={id}><b>{q?.title??'Заявка выбрана'}</b><button type="button" className="icon-btn" title="Убрать заявку" onClick={()=>setBasedOnRequests(old=>old.filter(item=>item!==id))}>×</button></span>})}</div>}
+          <div className="task-based-on-results task-based-on-multiple">{helpdeskRequests.isLoading?<small className="muted">Загружаем заявки…</small>:eligibleRequests.length?eligibleRequests.map(q=><label key={q.id}><input type="checkbox" checked={basedOnRequests.includes(q.id)} onChange={e=>setBasedOnRequests(old=>e.target.checked?[...old,q.id]:old.filter(id=>id!==q.id))}/><span className={'helpdesk-status status-'+q.status}>{q.status==='new'?'Новая':q.status==='deferred'?'Отложена':'На рассмотрении'}</span><b>{q.title}</b><small>{q.last_name} {q.first_name} · {q.department}</small></label>):<small className="muted">Подходящих заявок не найдено.</small>}</div>
           {helpdeskRequests.error&&<p className="form-error">Не удалось загрузить список заявок.</p>}
         </div>}
         {(formError || mutation.error) && <p className="form-error">{formError || mutation.error?.message}</p>}
