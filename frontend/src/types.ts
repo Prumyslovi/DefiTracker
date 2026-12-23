@@ -76,7 +76,7 @@ export interface GlobalSearchResult {
 
 export interface NoteAttachment { id:string; name:string; media_type:string; size_bytes:number; created_at:string }
 export interface Note { id:string; title:string; content:string; color:string; is_pinned:boolean; created_at:string; updated_at:string; attachments:NoteAttachment[] }
-export type HelpdeskStatus='unclarified'|'under_review'|'accepted'|'rejected'|'deferred'|'completed'
+export type HelpdeskStatus='new'|'under_review'|'accepted'|'rejected'|'deferred'|'completed'
 export interface HelpdeskSubmitter { id:string; first_name:string; last_name:string; department:string; is_active:boolean; created_at:string }
 export interface HelpdeskAttachment { id:string; name:string; media_type:string; size_bytes:number }
 export interface HelpdeskTaskLink { task_id:string; title:string; status:TaskStatus; linked_at:string }
