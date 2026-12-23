@@ -1228,3 +1228,11 @@ input,textarea,select{font-size:14px}
 .helpdesk-directory-toggle>span:last-child{font-size:11px;color:var(--accent);white-space:nowrap}
 .helpdesk-directory .helpdesk-submitters{padding:0 18px 16px}
 @media(max-width:680px){.helpdesk-list-controls select{max-width:none;flex-basis:100%}.helpdesk-admin-create-dialog .helpdesk-admin-request-form{grid-template-columns:1fr}.helpdesk-admin-create-dialog .helpdesk-admin-request-form label{grid-column:1/-1}}
+
+.helpdesk-admin-files{display:grid;gap:7px;min-width:0;color:var(--text-muted);font-size:11px;font-weight:600}
+.helpdesk-admin-files small{font-weight:400}
+.note-attachment-item{display:inline-flex;align-items:center;gap:3px;max-width:100%;border:1px solid var(--border);border-radius:7px;background:var(--surface-2);overflow:hidden}
+.note-floating-attachments .note-attachment-item>button{border:0;border-radius:0;background:transparent;padding:6px 7px}
+.note-attachment-item>button:first-child{min-width:0}
+.note-attachment-item>button:first-child span{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note-floating-attachments .note-attachment-item>.note-attachment-delete{padding:6px;color:var(--danger);border-left:1px solid var(--border)}
