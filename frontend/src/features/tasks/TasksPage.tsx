@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarDays, ChevronLeft, ChevronRight, CircleAlert, LayoutGrid, Link2, List, MoreHorizontal, Pencil, Plus, SlidersHorizontal, Users, X } from 'lucide-react'
-import { api } from '../../api'
+import { api, getStoredUser } from '../../api'
 import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type HistoryItem, type Priority, type Task, type TaskStatus, type User } from '../../types'
 import { PageHeading } from '../../shared/ui/PageHeading'
 import { DatePicker } from '../../shared/ui/DatePicker'
@@ -479,6 +479,7 @@ export function CreateTask({ onClose, onCreated, userIdForCreate, initialStatus=
   }, [onClose])
   const [closing,setClosing]=useState(false)
   const requestClose=()=>{if(closing)return;setClosing(true);window.setTimeout(onClose,180)}
+  const currentUser = getStoredUser()
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [priority, setPriority] = useState<Priority>('normal')
@@ -489,7 +490,7 @@ export function CreateTask({ onClose, onCreated, userIdForCreate, initialStatus=
   const [requestSearch, setRequestSearch] = useState('')
   const [formError, setFormError] = useState('')
   const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
-  const helpdeskRequests = useQuery({queryKey:['helpdesk','requests'],queryFn:api.helpdeskRequests})
+  const helpdeskRequests = useQuery({queryKey:['helpdesk','requests'],queryFn:api.helpdeskRequests,enabled:currentUser?.role==='admin'})
   const eligibleRequests = (helpdeskRequests.data?.items??[]).filter(q=>['new','under_review','deferred'].includes(q.status) && (q.title+' '+q.last_name+' '+q.first_name+' '+q.department).toLocaleLowerCase('ru-RU').includes(requestSearch.toLocaleLowerCase('ru-RU')))
   useEffect(()=>{if(directory.data?.items.some(item=>item.id===userIdForCreate)&&assignees.length===0)setAssignees([userIdForCreate])},[directory.data,userIdForCreate])
   const mutation = useMutation({
@@ -526,13 +527,13 @@ export function CreateTask({ onClose, onCreated, userIdForCreate, initialStatus=
           {directory.isLoading ? <p className="muted">Загружаем список сотрудников…</p> : <AssigneePicker selected={assignees} users={directory.data?.items ?? []} onChange={setAssignees} />}
           {directory.error && <p className="form-error">Не удалось загрузить список сотрудников.</p>}
         </div>
-        <div className="task-based-on-field">
+        {currentUser?.role==='admin'&&<div className="task-based-on-field">
           <div className="field-label">На основании <small>Необязательно · новые, на рассмотрении и отложенные заявки</small></div>
           <input type="search" value={requestSearch} onChange={e=>setRequestSearch(e.target.value)} placeholder="Найти заявку по теме, сотруднику или отделу…"/>
           {basedOnRequest&&<div className="task-based-on-selected"><span>{eligibleRequests.find(q=>q.id===basedOnRequest)?.title??helpdeskRequests.data?.items.find(q=>q.id===basedOnRequest)?.title??'Заявка выбрана'}</span><button type="button" className="button small secondary" onClick={()=>setBasedOnRequest('')}>Убрать</button></div>}
           {!basedOnRequest&&<div className="task-based-on-results">{helpdeskRequests.isLoading?<small className="muted">Загружаем заявки…</small>:eligibleRequests.length?eligibleRequests.slice(0,30).map(q=><button type="button" key={q.id} onClick={()=>setBasedOnRequest(q.id)}><span className={'helpdesk-status status-'+q.status}>{q.status==='new'?'Новая':q.status==='deferred'?'Отложена':'На рассмотрении'}</span><b>{q.title}</b><small>{q.last_name} {q.first_name} · {q.department}</small></button>):<small className="muted">Подходящих заявок не найдено.</small>}</div>}
           {helpdeskRequests.error&&<p className="form-error">Не удалось загрузить список заявок.</p>}
-        </div>
+        </div>}
         {(formError || mutation.error) && <p className="form-error">{formError || mutation.error?.message}</p>}
       </div>
       <div className="dialog-footer create-dialog-actions"><button type="button" className="button secondary" onClick={requestClose}>Отмена</button><button type="submit" className="button primary" disabled={!title.trim() || mutation.isPending}>Создать задачу</button></div>
