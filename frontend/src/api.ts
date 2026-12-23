@@ -50,6 +50,10 @@ const ERROR_TRANSLATIONS: Record<string, string> = {
   'invalid status transition': 'Такой переход между статусами недопустим.',
   'reason is required': 'Укажите причину изменения статуса.',
   'task operation failed': 'Не удалось выполнить операцию с задачей.',
+  'helpdesk transition conflict': 'Статус заявки уже изменился или такой переход сейчас недопустим. Обновите заявку и повторите действие.',
+  'invalid helpdesk input': 'Проверьте заполнение полей заявки.',
+  'helpdesk item not found': 'Заявка или сотрудник не найдены.',
+  'helpdesk operation failed': 'Не удалось выполнить операцию с заявкой. Повторите попытку или проверьте журнал backend.',
   'too many login attempts': 'Слишком много попыток входа. Попробуйте позже.',
   'authentication temporarily unavailable': 'Служба авторизации временно недоступна.',
 }
