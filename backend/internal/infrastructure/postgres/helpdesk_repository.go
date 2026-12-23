@@ -138,6 +138,26 @@ func(r *HelpdeskRepository)Events(ctx context.Context,id string)([]hd.Event,erro
  rows,err:=r.pool.Query(ctx,`SELECT id::text,actor_id::text,event_type,COALESCE(old_value::text,''),COALESCE(new_value::text,''),COALESCE(reason,''),created_at FROM helpdesk_request_events WHERE request_id=$1 ORDER BY created_at DESC,id DESC`,id);if err!=nil{return nil,err};defer rows.Close();out:=make([]hd.Event,0)
  for rows.Next(){var e hd.Event;if err:=rows.Scan(&e.ID,&e.ActorID,&e.Type,&e.OldValue,&e.NewValue,&e.Reason,&e.CreatedAt);err!=nil{return nil,err};out=append(out,e)};return out,rows.Err()
 }
+// PublicRequests возвращает историю обращений только сотрудника, которому принадлежит ссылка.
+func(r *HelpdeskRepository)PublicRequests(ctx context.Context,hash string)([]hd.Request,error){
+ rows,err:=r.pool.Query(ctx,`SELECT q.id::text,q.submitter_id::text,s.first_name,s.last_name,s.department,q.title,q.description,COALESCE(q.comment,''),q.impact,q.status,COALESCE(q.rejection_reason,''),q.deferred_until,q.next_reminder_at,q.submitted_at,q.updated_at
+ FROM helpdesk_requests q
+ JOIN helpdesk_submitters s ON s.id=q.submitter_id
+ WHERE s.access_token_hash=$1 AND s.is_active=TRUE
+ ORDER BY q.submitted_at DESC,q.id DESC`,hash)
+ if err!=nil{return nil,fmt.Errorf("list public helpdesk requests: %w",err)}
+ defer rows.Close()
+ out:=make([]hd.Request,0)
+ for rows.Next(){
+  var q hd.Request
+  if err:=rows.Scan(&q.ID,&q.SubmitterID,&q.FirstName,&q.LastName,&q.Department,&q.Title,&q.Description,&q.DeveloperNote,&q.Impact,&q.Status,&q.RejectionReason,&q.DeferredUntil,&q.NextReminderAt,&q.SubmittedAt,&q.UpdatedAt);err!=nil{return nil,err}
+  q.Tasks=[]hd.TaskLink{}
+  if err:=r.loadTasks(ctx,&q);err!=nil{return nil,err}
+  if err:=r.loadAttachments(ctx,&q);err!=nil{return nil,err}
+  out=append(out,q)
+ }
+ return out,rows.Err()
+}
 func(r *HelpdeskRepository)PublicNotifications(ctx context.Context,hash string)([]hd.Notification,error){
  rows,err:=r.pool.Query(ctx,`SELECT n.id::text,n.request_id::text,n.title,n.message,n.created_at,n.read_at FROM helpdesk_submitter_notifications n JOIN helpdesk_submitters s ON s.id=n.submitter_id WHERE s.access_token_hash=$1 AND s.is_active=TRUE ORDER BY n.created_at DESC LIMIT 100`,hash);if err!=nil{return nil,err};defer rows.Close();out:=make([]hd.Notification,0)
  for rows.Next(){var n hd.Notification;if err:=rows.Scan(&n.ID,&n.RequestID,&n.Title,&n.Message,&n.CreatedAt,&n.ReadAt);err!=nil{return nil,err};out=append(out,n)};return out,rows.Err()
