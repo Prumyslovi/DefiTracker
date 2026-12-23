@@ -28,15 +28,15 @@ func(r *HelpdeskRepository)loadTasks(ctx context.Context,q *hd.Request)error{
  rows,err:=r.pool.Query(ctx,`SELECT t.id::text,t.title,t.status::text,l.linked_at FROM helpdesk_request_tasks l JOIN tasks t ON t.id=l.task_id WHERE l.request_id=$1 ORDER BY l.linked_at`,q.ID);if err!=nil{return err};defer rows.Close()
  for rows.Next(){var t hd.TaskLink;if err:=rows.Scan(&t.TaskID,&t.Title,&t.Status,&t.LinkedAt);err!=nil{return err};q.Tasks=append(q.Tasks,t)};return rows.Err()
 }
-func(r *HelpdeskRepository)CreateSubmitter(ctx context.Context,first,last,dept,hash,actor string)(*hd.Submitter,error){
+func(r *HelpdeskRepository)CreateSubmitter(ctx context.Context,first,last,dept,hash string,ciphertext []byte,actor string)(*hd.Submitter,error){
  var s hd.Submitter
- err:=r.pool.QueryRow(ctx,`INSERT INTO helpdesk_submitters(first_name,last_name,department,access_token_hash,created_by) VALUES($1,$2,$3,$4,$5) RETURNING id::text,first_name,last_name,department,is_active,created_at`,first,last,dept,hash,actor).Scan(&s.ID,&s.FirstName,&s.LastName,&s.Department,&s.IsActive,&s.CreatedAt)
+ err:=r.pool.QueryRow(ctx,`INSERT INTO helpdesk_submitters(first_name,last_name,department,access_token_hash,access_token_ciphertext,created_by) VALUES($1,$2,$3,$4,$5,$6) RETURNING id::text,first_name,last_name,department,is_active,created_at`,first,last,dept,hash,ciphertext,actor).Scan(&s.ID,&s.FirstName,&s.LastName,&s.Department,&s.IsActive,&s.CreatedAt)
  if err!=nil{return nil,fmt.Errorf("create helpdesk submitter: %w",err)};return &s,nil
 }
-func(r *HelpdeskRepository)RotateSubmitterToken(ctx context.Context,id,hash string)error{tag,err:=r.pool.Exec(ctx,`UPDATE helpdesk_submitters SET access_token_hash=$2 WHERE id=$1`,id,hash);if err!=nil{return err};if tag.RowsAffected()==0{return hd.ErrNotFound};return nil}
+func(r *HelpdeskRepository)RotateSubmitterToken(ctx context.Context,id,hash string,ciphertext []byte)error{tag,err:=r.pool.Exec(ctx,`UPDATE helpdesk_submitters SET access_token_hash=$2,access_token_ciphertext=$3 WHERE id=$1`,id,hash,ciphertext);if err!=nil{return err};if tag.RowsAffected()==0{return hd.ErrNotFound};return nil}
 func(r *HelpdeskRepository)ListSubmitters(ctx context.Context)([]hd.Submitter,error){
- rows,err:=r.pool.Query(ctx,`SELECT id::text,first_name,last_name,department,is_active,created_at FROM helpdesk_submitters ORDER BY is_active DESC,last_name,first_name`);if err!=nil{return nil,err};defer rows.Close();out:=make([]hd.Submitter,0)
- for rows.Next(){var s hd.Submitter;if err:=rows.Scan(&s.ID,&s.FirstName,&s.LastName,&s.Department,&s.IsActive,&s.CreatedAt);err!=nil{return nil,err};out=append(out,s)};return out,rows.Err()
+ rows,err:=r.pool.Query(ctx,`SELECT id::text,first_name,last_name,department,is_active,created_at,access_token_ciphertext FROM helpdesk_submitters ORDER BY is_active DESC,last_name,first_name`);if err!=nil{return nil,err};defer rows.Close();out:=make([]hd.Submitter,0)
+ for rows.Next(){var s hd.Submitter;if err:=rows.Scan(&s.ID,&s.FirstName,&s.LastName,&s.Department,&s.IsActive,&s.CreatedAt,&s.AccessTokenCiphertext);err!=nil{return nil,err};out=append(out,s)};return out,rows.Err()
 }
 func(r *HelpdeskRepository)PublicSubmitter(ctx context.Context,hash string)(*hd.Submitter,error){
  var s hd.Submitter;err:=r.pool.QueryRow(ctx,`SELECT id::text,first_name,last_name,department,is_active,created_at FROM helpdesk_submitters WHERE access_token_hash=$1 AND is_active=TRUE`,hash).Scan(&s.ID,&s.FirstName,&s.LastName,&s.Department,&s.IsActive,&s.CreatedAt)
