@@ -1,5 +1,7 @@
 # ДефиТрекер
 
+![Значок ДефиТрекер](docs/assets/defitracker-icon.svg)
+
 ДефиТрекер — self-hosted система задач для небольших команд. Приложение разворачивается на собственном сервере и использует PostgreSQL.
 
 Система предназначена для постановки задач, назначения исполнителей, контроля сроков и статусов, ведения комментариев и истории изменений, а также управления повторяющимися задачами.
@@ -103,78 +105,15 @@
 
 ## Установка и запуск
 
-### Windows 10/11 + Docker Desktop
+Инструкции рассчитаны на полностью чистую машину — без ранее установленного проекта и базы данных:
 
-Подробная пошаговая инструкция с командами для установки, запуска, логов, контейнеров и резервного копирования: [Установка на Windows 10](docs/INSTALLATION_WINDOWS10.md).
+- [Установка на Windows 10/11](docs/SETUP.md) — Git, Docker Desktop, получение проекта, создание рабочей и тестовой БД, запуск, журналы, резервное копирование и восстановление.
+- [Установка на Debian 13](docs/SETUP_DEBIAN_13.md) — Docker Engine, Compose plugin, развёртывание сервера, сетевой доступ, база данных и обслуживание.
+- [Администрирование баз данных](docs/DATABASE_ADMINISTRATION.md) — миграции существующих баз, тестовые данные и дополнительные операции PostgreSQL.
 
-1. Установите Git и Docker Desktop. Запустите Docker Desktop в режиме Linux containers.
-2. Клонируйте репозиторий:
+В обоих сценариях PostgreSQL запускается в Docker-контейнере. Для чистой базы начальная схема создаётся автоматически из `database/init/001_schema.sql`; файлы из `database/migrations` применяются только при обновлении существующей базы.
 
-~~~powershell
-cd C:\Projects
-git clone https://github.com/Prumyslovi/DefiTracker.git
-cd .\DefiTracker
-git switch main
-~~~
-
-3. Создайте конфигурацию:
-
-~~~powershell
-Copy-Item .env.example .env
-~~~
-
-4. Откройте `.env` и замените все шаблонные пароли и секреты на уникальные случайные значения.
-5. Проверьте конфигурацию и запустите приложение:
-
-~~~powershell
-docker compose config
-docker compose up -d --build
-docker compose ps
-~~~
-
-6. Создайте первого администратора:
-
-~~~powershell
-docker compose run --rm --no-deps backend bootstrap-admin
-~~~
-
-7. Откройте http://localhost:3000 и войдите под созданной учётной записью.
-
-### Debian 12/13 + Docker Engine
-
-Установите Docker Engine и Compose plugin из официального репозитория Docker. Подробные команды установки приведены в [инструкции развёртывания Debian](docs/DEPLOYMENT_DEBIAN.md).
-
-После установки Docker:
-
-~~~bash
-git clone https://github.com/Prumyslovi/DefiTracker.git
-cd DefiTracker
-git switch main
-cp .env.example .env
-chmod 600 .env
-~~~
-
-Отредактируйте `.env`: задайте уникальные значения `POSTGRES_ADMIN_PASSWORD`, `APP_DB_PASSWORD`, `JWT_SECRET` и пароль администратора. Затем:
-
-~~~bash
-docker compose config
-docker compose up -d --build
-docker compose run --rm --no-deps backend bootstrap-admin
-docker compose ps
-~~~
-
-Откройте `http://АДРЕС-СЕРВЕРА:3000` из разрешённой локальной сети. Не открывайте PostgreSQL и backend API в сеть сотрудников: в Compose они привязаны к localhost хоста. Для производственного развёртывания изучите [инструкцию Debian](docs/DEPLOYMENT_DEBIAN.md).
-
-### Адреса и порты
-
-Порты хоста настраиваются в корневом `.env`: `POSTGRES_PORT` (по умолчанию 5433), `BACKEND_PORT` (8080), `FRONTEND_PORT` (3000). Если порт занят, укажите другой свободный номер, например `FRONTEND_PORT=13000`; внутренние порты контейнеров и адреса взаимодействия сервисов не меняются. После изменения выполните `docker compose up -d --build`.
-
-| Компонент | Адрес при локальном запуске |
-|---|---|
-| Веб-интерфейс | http://localhost:3000 |
-| Backend liveness | http://localhost:8080/health/live |
-| Backend readiness | http://localhost:8080/health/ready |
-| PostgreSQL с хоста | 127.0.0.1:5433 |
+Значок приложения: [SVG-файл](docs/assets/defitracker-icon.svg).
 
 ## Обновление и обслуживание
 
@@ -224,7 +163,7 @@ Seed не запускается автоматически. Он добавля
 - [Архитектура и правила модульности](docs/ARCHITECTURE.md)
 - [API: сценарии и поведение](docs/API.md)
 - [Контракты API](docs/API_CONTRACTS.md)
-- [Развёртывание на Debian](docs/DEPLOYMENT_DEBIAN.md)
+- [Установка на Debian 13](docs/SETUP_DEBIAN_13.md)
 - [Версионирование и ветки](docs/VERSIONING.md)
 
 ## Безопасность и данные
