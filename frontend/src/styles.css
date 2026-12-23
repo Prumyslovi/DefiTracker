@@ -1240,3 +1240,31 @@ input,textarea,select{font-size:14px}
 .note-floating-title{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:7px 3px;font-weight:700;cursor:grab;user-select:none}
 .note-floating-header:has(.note-floating-title){cursor:grab}
 .note-floating-window.minimized .note-floating-header{border-radius:12px}
+
+/* Helpdesk: compact detail layout and readable employee directory */
+.helpdesk-submitters-table-wrap{overflow-x:auto;padding:0 16px 16px}
+.helpdesk-submitters-table{width:100%;border-collapse:collapse;min-width:620px;font-size:12px}
+.helpdesk-submitters-table th,.helpdesk-submitters-table td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--border);vertical-align:middle}
+.helpdesk-submitters-table th{color:var(--text-muted);font-size:10px;text-transform:uppercase;letter-spacing:.55px;font-weight:700}
+.helpdesk-submitters-table tbody tr:last-child td{border-bottom:0}
+.helpdesk-submitters-table td:first-child{color:var(--text-muted)}
+.helpdesk-detail .dialog-header>div:first-child{display:grid;justify-items:start;gap:8px;min-width:0}
+.helpdesk-detail .dialog-header .helpdesk-status{display:inline-flex;width:max-content;max-width:100%;align-items:center;white-space:nowrap}
+.helpdesk-detail .helpdesk-edit-title{width:min(520px,100%);max-width:100%}
+.helpdesk-detail-body{grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}
+.helpdesk-detail-body>.helpdesk-detail-field:first-child,.helpdesk-detail-body>.helpdesk-detail-field:nth-child(2),.helpdesk-detail-body>.helpdesk-detail-actions,.helpdesk-detail-body>.helpdesk-detail-field:has(.helpdesk-history-event),.helpdesk-detail-body>.helpdesk-detail-field:has(.helpdesk-linked-task){grid-column:1/-1}
+.helpdesk-detail-body>.helpdesk-detail-field textarea{width:100%;min-height:110px;resize:vertical}
+.helpdesk-detail-body>.helpdesk-detail-field:first-child textarea{min-height:150px}
+.helpdesk-detail-body>.helpdesk-detail-field:nth-child(2) textarea{min-height:125px}
+.task-based-on-field{display:grid;gap:8px;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2)}
+.task-based-on-field>.field-label{display:flex;flex-direction:column;gap:3px}
+.task-based-on-field>.field-label small{font-size:10px;color:var(--text-muted);font-weight:400}
+.task-based-on-results{display:grid;gap:5px;max-height:210px;overflow:auto}
+.task-based-on-results>button{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:5px 9px;padding:9px 10px;border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text);text-align:left}
+.task-based-on-results>button:hover{border-color:var(--accent)}
+.task-based-on-results>button .helpdesk-status{grid-row:span 2;white-space:nowrap}
+.task-based-on-results>button b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+.task-based-on-results>button small{color:var(--text-muted);font-size:10px}
+.task-based-on-selected{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border:1px solid var(--accent);border-radius:7px;background:var(--surface)}
+.task-based-on-selected span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+@media(max-width:680px){.helpdesk-detail-body{grid-template-columns:1fr}.helpdesk-detail-body>*{grid-column:1/-1}.helpdesk-submitters-table-wrap{padding-left:8px;padding-right:8px}}
