@@ -50,6 +50,17 @@ func(r *HelpdeskRepository)Submit(ctx context.Context,hash string,in hd.SubmitIn
  if _,err=tx.Exec(ctx,`INSERT INTO notifications(user_id,type,title,message) SELECT id,'helpdesk_submitted','Новая заявка Helpdesk',$1 FROM users WHERE role='admin' AND is_active=TRUE`,in.Title);err!=nil{return nil,err}
  if err=tx.Commit(ctx);err!=nil{return nil,err};return r.Get(ctx,id)
 }
+func(r *HelpdeskRepository)UpdateDetails(ctx context.Context,id,actor string,in hd.DetailsInput)(*hd.Request,error){
+ tx,err:=r.pool.Begin(ctx);if err!=nil{return nil,err};defer tx.Rollback(ctx)
+ var old map[string]any=make(map[string]any)
+ err=tx.QueryRow(ctx,`SELECT jsonb_build_object('title',title,'description',description,'impact',impact,'comment',comment) FROM helpdesk_requests WHERE id=$1 AND status IN ('unclarified','under_review') FOR UPDATE`,id).Scan(&old)
+ if err==pgx.ErrNoRows{return nil,hd.ErrNotFound};if err!=nil{return nil,err}
+ next:=map[string]any{"title":in.Title,"description":in.Description,"impact":in.Impact,"comment":in.Comment}
+ oldJSON,_:=json.Marshal(old);newJSON,_:=json.Marshal(next)
+ _,err=tx.Exec(ctx,`UPDATE helpdesk_requests SET title=$2,description=$3,impact=$4,comment=$5,updated_at=NOW() WHERE id=$1`,id,in.Title,in.Description,in.Impact,in.Comment);if err!=nil{return nil,err}
+ _,err=tx.Exec(ctx,`INSERT INTO helpdesk_request_events(request_id,actor_id,event_type,old_value,new_value) VALUES($1,$2,'details_updated',$3::jsonb,$4::jsonb)`,id,actor,oldJSON,newJSON);if err!=nil{return nil,err}
+ if err=tx.Commit(ctx);err!=nil{return nil,err};return r.Get(ctx,id)
+}
 func(r *HelpdeskRepository)UpdateStatus(ctx context.Context,id,actor string,in hd.StatusInput)(*hd.Request,error){
  tx,err:=r.pool.Begin(ctx);if err!=nil{return nil,err};defer tx.Rollback(ctx)
  var old string;var submitter string

@@ -8,6 +8,13 @@ func(s *Service)CreateSubmitter(ctx context.Context,first,last,dept,hash,actor s
 func(s *Service)ListSubmitters(ctx context.Context)([]Submitter,error){return s.repo.ListSubmitters(ctx)}
 func(s *Service)PublicSubmitter(ctx context.Context,hash string)(*Submitter,error){if len(hash)!=64{return nil,ErrNotFound};return s.repo.PublicSubmitter(ctx,hash)}
 func(s *Service)Submit(ctx context.Context,hash string,in SubmitInput)(*Request,error){in.Title=strings.TrimSpace(in.Title);in.Description=strings.TrimSpace(in.Description);in.Comment=strings.TrimSpace(in.Comment);if len(hash)!=64||in.Title==""||len(in.Title)>255||in.Description==""||len(in.Description)>50000||len(in.Comment)>10000{return nil,ErrInvalidInput};switch in.Impact{case "convenience","critical_error","wishlist":default:return nil,ErrInvalidInput};return s.repo.Submit(ctx,hash,in)}
+func(s *Service)UpdateDetails(ctx context.Context,id,actor string,in DetailsInput)(*Request,error){
+ if !domain.ValidUUID(id)||!domain.ValidUUID(actor){return nil,ErrInvalidInput}
+ in.Title=strings.TrimSpace(in.Title);in.Description=strings.TrimSpace(in.Description);in.Comment=strings.TrimSpace(in.Comment)
+ if in.Title==""||len(in.Title)>255||in.Description==""||len(in.Description)>50000||len(in.Comment)>10000{return nil,ErrInvalidInput}
+ switch in.Impact{case "convenience","critical_error","wishlist":default:return nil,ErrInvalidInput}
+ return s.repo.UpdateDetails(ctx,id,actor,in)
+}
 func(s *Service)UpdateStatus(ctx context.Context,id,actor string,in StatusInput)(*Request,error){if !domain.ValidUUID(id)||!domain.ValidUUID(actor){return nil,ErrInvalidInput};in.Reason=strings.TrimSpace(in.Reason);switch in.Status{case "under_review","accepted":case "rejected":if in.Reason==""{return nil,ErrInvalidInput};case "deferred":if in.DeferredUntil==nil||!in.DeferredUntil.After(time.Now()){return nil,ErrInvalidInput};default:return nil,ErrInvalidInput};return s.repo.UpdateStatus(ctx,id,actor,in)}
 func(s *Service)LinkTask(ctx context.Context,id,task,actor string)(*Request,error){if !domain.ValidUUID(id)||!domain.ValidUUID(task)||!domain.ValidUUID(actor){return nil,ErrInvalidInput};return s.repo.LinkTask(ctx,id,task,actor)}
 func(s *Service)Events(ctx context.Context,id string)([]Event,error){if !domain.ValidUUID(id){return nil,ErrInvalidInput};return s.repo.Events(ctx,id)}
