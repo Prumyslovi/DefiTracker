@@ -149,7 +149,7 @@ docker compose run --rm --no-deps backend bootstrap-admin
 ~~~bash
 git clone https://github.com/Prumyslovi/DefiTracker.git
 cd DefiTracker
-git switch development
+git switch main
 cp .env.example .env
 chmod 600 .env
 ~~~
@@ -180,12 +180,12 @@ docker compose ps
 
 При обновлении существующей базы со старой версии проверьте её схему. Для обновления существующей базы применяйте только ещё не применённые миграции строго по возрастанию номера от имени `defitracker_admin`. Для функций заметок и Helpdesk применяются миграции 005–013; миграция 013 снимает ограничение «одна заявка на задачу». Новая база получает актуальную схему из `database/init/001_schema.sql`. Перед обновлением сделайте резервную копию; не удаляйте постоянный Docker volume. Не удаляйте volume PostgreSQL при обновлении.
 
-Получение интеграционной версии:
+Получение стабильной версии:
 
 ~~~powershell
 git fetch origin
 git switch development
-git pull --ff-only origin development
+git pull --ff-only origin main
 docker compose up -d --build
 docker compose ps
 ~~~
