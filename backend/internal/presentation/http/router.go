@@ -68,6 +68,7 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
  adminHelpdesk.GET("/requests/:id", helpdeskHandler.Get)
  adminHelpdesk.GET("/submitters", helpdeskHandler.Submitters)
  adminHelpdesk.POST("/submitters", helpdeskHandler.CreateSubmitter)
+ adminHelpdesk.POST("/submitters/:id/link", helpdeskHandler.RotateSubmitterLink)
  adminHelpdesk.PATCH("/requests/:id/status", helpdeskHandler.UpdateStatus)
  adminHelpdesk.PATCH("/requests/:id/details", helpdeskHandler.UpdateDetails)
  adminHelpdesk.POST("/requests/:id/tasks", helpdeskHandler.LinkTask)
