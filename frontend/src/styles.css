@@ -1001,8 +1001,6 @@ input,textarea,select{font-size:14px}
 .kanban-count{min-width:24px;height:24px;font-size:14px!important}
 .task-calendar-item>span{font-size:14px!important}
 .settings-font-size input[type=number]{font-size:16px}
-:root[data-theme=light],
-:root[data-theme=light] .muted,:root[data-theme=light] small,
 @media(prefers-reduced-motion:reduce){.modal-backdrop,.task-dialog,.create-dialog,.filter-modal,.shortcut-help-dialog,.action-toast,.notification-toast,.task-view-enter,.report-results,.task-card-shell,.notification-item,.archive-row,.history-item,.comment,.kanban-column,.theme-option,.documentation-item p,.column-context-menu,.task-context-menu{animation:none!important}.documentation-item::details-content{transition:none!important}}
 
 /* Readability floor: interface text never falls below 14 CSS pixels. */
