@@ -11,7 +11,8 @@ The left navigation contains Notes and Requests. Requests is the authenticated m
 - The toolbar inserts bold, underline, bulleted-list and numbered-list Markdown.
 - Clipboard images and files can be attached. Images, PDF and plain-text/CSV files open in a separate read-only browser preview where supported; other formats download.
 - Attachments are limited to 50 MiB each. Delete is permanent.
-- Internal references use `[[task:<uuid>|<label>]]`, `[[person:<uuid>|<label>]]` and `[[request:<uuid>|<label>]]` tokens.
+- Internal references use `[[task:<uuid>|<label>]]`, `[[person:<uuid>|<label>]]` and `[[request:<uuid>|<label>]]` tokens in storage and render as clickable chips in the editor and previews.
+- To search inline, type `д.задачи`, `д.сотрудники` or `д.заявки`; add a dot and search text (for example `д.задачи.демо`) to narrow suggestions. Matching is case-insensitive.
 
 ## Employee request form
 - A requester is a lightweight directory entry (first name, last name, department), not a DefiTracker login.
