@@ -1298,3 +1298,64 @@ input,textarea,select{font-size:14px}
 .helpdesk-request-card.status-accepted{border-top:3px solid #35b98a}
 .helpdesk-request-card.status-deferred{border-top:3px solid #9b83e5}
 .helpdesk-request-card.status-rejected{border-top:3px solid #dc6262}
+
+
+/* Requests workspace: compact directory, searchable request picker and task-like dialogs. */
+.helpdesk-section-title{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.helpdesk-directory-toggle>span:first-child>b{display:flex;align-items:center;gap:8px}
+.helpdesk-submitters-table{table-layout:auto;min-width:780px}
+.helpdesk-submitters-table td{white-space:nowrap}
+.helpdesk-submitters-table td:nth-child(3){min-width:260px;max-width:440px}
+.helpdesk-employee-link{display:block;max-width:430px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--accent);font-size:11px}
+.helpdesk-table-actions{display:flex;align-items:center;gap:4px}
+.helpdesk-table-actions .icon-btn{width:30px;height:30px}
+.helpdesk-access-active,.helpdesk-access-disabled{display:inline-flex;padding:4px 8px;border-radius:20px;font-size:10px;font-weight:700}
+.helpdesk-access-active{background:#35b98a20;color:#55c8a0}
+.helpdesk-access-disabled{background:#dc626220;color:#ed8585}
+.helpdesk-directory-note{margin:8px 0 0;color:var(--text-muted);font-size:10px;line-height:1.5}
+.helpdesk-list-section>.section-heading{display:grid;grid-template-columns:1fr;gap:10px}
+.helpdesk-list-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;padding:11px;border:1px solid var(--border);border-radius:11px;background:var(--surface)}
+.helpdesk-list-controls>select{min-width:150px;flex:0 1 190px}
+.helpdesk-search{display:flex;align-items:center;gap:8px;flex:1 1 260px;min-width:200px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);color:var(--text-muted)}
+.helpdesk-search input{width:100%;min-width:0;border:0!important;background:transparent!important;box-shadow:none!important;padding:9px 0!important;color:var(--text)}
+.helpdesk-request-select{display:grid;gap:7px}
+.helpdesk-request-select label{font-size:11px;font-weight:700;color:var(--text-muted)}
+.helpdesk-request-select select{width:100%;min-height:44px;font-size:12px}
+.helpdesk-request-card-meta{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.helpdesk-request-card-meta small{color:var(--text-muted);font-size:10px}
+.helpdesk-request-list.is-list .helpdesk-request-card{grid-template-columns:minmax(155px,190px) minmax(180px,1fr) minmax(180px,2fr) minmax(170px,1fr)}
+.helpdesk-detail-redesigned{width:min(820px,96vw);max-height:92vh}
+.helpdesk-detail-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:20px 22px;border-bottom:1px solid var(--border)}
+.helpdesk-detail-heading-main{display:grid;gap:9px;min-width:0;flex:1}
+.helpdesk-detail-heading .helpdesk-edit-title{width:min(560px,100%);max-width:100%;font-size:18px;font-weight:700}
+.helpdesk-detail-heading p{margin:0;font-size:11px}
+.helpdesk-detail-redesigned .helpdesk-detail-body{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:18px 22px}
+.helpdesk-detail-redesigned .helpdesk-full{grid-column:1/-1}
+.helpdesk-detail-redesigned .helpdesk-detail-field>label{display:grid;gap:7px;font-size:11px;font-weight:700;color:var(--text-muted)}
+.helpdesk-detail-redesigned .helpdesk-detail-field textarea{width:100%;min-height:100px;resize:vertical}
+.helpdesk-detail-redesigned .helpdesk-detail-field:first-child textarea{min-height:145px}
+.helpdesk-detail-redesigned .helpdesk-detail-field:nth-child(2) textarea{min-height:110px}
+.helpdesk-save-details{align-self:end}
+.helpdesk-attachment-list{display:flex;flex-wrap:wrap;gap:7px}
+.helpdesk-status-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.helpdesk-defer-control{display:flex;align-items:end;gap:7px;flex:1 1 310px}
+.helpdesk-defer-control label{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px;flex:1;color:var(--text-muted);font-size:10px}
+.helpdesk-defer-control input{grid-column:1/-1;width:100%}
+.helpdesk-reject-control{display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--border)}
+.helpdesk-reject-control label{display:grid;gap:6px;color:var(--text-muted);font-size:11px;font-weight:700}
+.helpdesk-reject-control textarea{width:100%;min-height:64px;resize:vertical}
+.helpdesk-detail-actions{grid-column:1/-1}
+.helpdesk-detail-actions> b{font-size:12px}
+.helpdesk-detail-redesigned .helpdesk-link-task{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end}
+.helpdesk-detail-redesigned .helpdesk-link-task>label{display:grid;gap:6px;color:var(--text-muted);font-size:11px}
+.helpdesk-detail-redesigned .helpdesk-create-task-inline{grid-column:1/-1}
+@media(max-width:700px){
+ .helpdesk-detail-redesigned .helpdesk-detail-body{grid-template-columns:1fr;padding:14px}
+ .helpdesk-detail-redesigned .helpdesk-detail-body>*{grid-column:1/-1}
+ .helpdesk-detail-heading{padding:15px}
+ .helpdesk-list-controls>select{flex:1 1 100%;max-width:none}
+ .helpdesk-search{flex-basis:100%}
+ .helpdesk-defer-control{flex-direction:column;align-items:stretch}
+ .helpdesk-status-actions{align-items:stretch;flex-direction:column}
+ .helpdesk-detail-redesigned .helpdesk-link-task{grid-template-columns:1fr}
+}
