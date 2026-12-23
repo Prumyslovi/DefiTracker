@@ -25,7 +25,7 @@ export interface HistoryItem {
   reason?: string; actor_id?: string; created_at: string
 }
 export interface Notification {
-  id: string; task_id?: string; type: string; title: string; message: string
+  id: string; task_id?: string; request_id?: string; type: string; title: string; message: string
   is_read: boolean; created_at: string; read_at?: string
 }
 export interface TrendPoint { date:string; created:number; completed:number }
