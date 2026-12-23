@@ -485,8 +485,12 @@ export function CreateTask({ onClose, onCreated, userIdForCreate, initialStatus=
   const [start, setStart] = useState('')
   const [due, setDue] = useState('')
   const [assignees, setAssignees] = useState<string[]>([])
+  const [basedOnRequest, setBasedOnRequest] = useState('')
+  const [requestSearch, setRequestSearch] = useState('')
   const [formError, setFormError] = useState('')
   const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
+  const helpdeskRequests = useQuery({queryKey:['helpdesk','requests'],queryFn:api.helpdeskRequests})
+  const eligibleRequests = (helpdeskRequests.data?.items??[]).filter(q=>['new','under_review','deferred'].includes(q.status) && (q.title+' '+q.last_name+' '+q.first_name+' '+q.department).toLocaleLowerCase('ru-RU').includes(requestSearch.toLocaleLowerCase('ru-RU')))
   useEffect(()=>{if(directory.data?.items.some(item=>item.id===userIdForCreate)&&assignees.length===0)setAssignees([userIdForCreate])},[directory.data,userIdForCreate])
   const mutation = useMutation({
     mutationFn: async () => {
@@ -495,6 +499,7 @@ export function CreateTask({ onClose, onCreated, userIdForCreate, initialStatus=
       const created = await api.createTask({ title: title.trim(), description, priority, planned_start_date: start, planned_due_date: due, assignee_ids: assignees.length ? assignees : directory.data?.items.some(item=>item.id===userIdForCreate) ? [userIdForCreate] : [] })
       const paths:Record<TaskStatus,TaskStatus[]>={planned:[],in_progress:['in_progress'],reassessment:['in_progress','reassessment'],testing:['in_progress','testing'],successful:['in_progress','testing','successful'],not_relevant:['not_relevant']}
       for(const status of paths[initialStatus]) await api.transition(created.id,status,reason)
+      if(basedOnRequest) await api.linkHelpdeskTask(basedOnRequest,created.id)
       return created
     },
     onSuccess: () => { setClosing(true); window.setTimeout(onCreated,180) },
@@ -520,6 +525,13 @@ export function CreateTask({ onClose, onCreated, userIdForCreate, initialStatus=
         <div className="assignee-field"><div className="field-label">Исполнители <small>Можно выбрать нескольких</small></div>
           {directory.isLoading ? <p className="muted">Загружаем список сотрудников…</p> : <AssigneePicker selected={assignees} users={directory.data?.items ?? []} onChange={setAssignees} />}
           {directory.error && <p className="form-error">Не удалось загрузить список сотрудников.</p>}
+        </div>
+        <div className="task-based-on-field">
+          <div className="field-label">На основании <small>Необязательно · новые, на рассмотрении и отложенные заявки</small></div>
+          <input type="search" value={requestSearch} onChange={e=>setRequestSearch(e.target.value)} placeholder="Найти заявку по теме, сотруднику или отделу…"/>
+          {basedOnRequest&&<div className="task-based-on-selected"><span>{eligibleRequests.find(q=>q.id===basedOnRequest)?.title??helpdeskRequests.data?.items.find(q=>q.id===basedOnRequest)?.title??'Заявка выбрана'}</span><button type="button" className="button small secondary" onClick={()=>setBasedOnRequest('')}>Убрать</button></div>}
+          {!basedOnRequest&&<div className="task-based-on-results">{helpdeskRequests.isLoading?<small className="muted">Загружаем заявки…</small>:eligibleRequests.length?eligibleRequests.slice(0,30).map(q=><button type="button" key={q.id} onClick={()=>setBasedOnRequest(q.id)}><span className={'helpdesk-status status-'+q.status}>{q.status==='new'?'Новая':q.status==='deferred'?'Отложена':'На рассмотрении'}</span><b>{q.title}</b><small>{q.last_name} {q.first_name} · {q.department}</small></button>):<small className="muted">Подходящих заявок не найдено.</small>}</div>}
+          {helpdeskRequests.error&&<p className="form-error">Не удалось загрузить список заявок.</p>}
         </div>
         {(formError || mutation.error) && <p className="form-error">{formError || mutation.error?.message}</p>}
       </div>
