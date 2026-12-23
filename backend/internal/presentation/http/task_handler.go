@@ -32,6 +32,7 @@ type createTaskRequest struct {
 	PlannedStartDate string `json:"planned_start_date"`
 	PlannedDueDate string `json:"planned_due_date"`
 	AssigneeIDs []string `json:"assignee_ids"`
+	HelpdeskRequestIDs []string `json:"helpdesk_request_ids"`
 }
 
 type updateTaskRequest struct {
@@ -42,6 +43,7 @@ type updateTaskRequest struct {
 	PlannedDueDate *string `json:"planned_due_date"`
 	AddAssigneeIDs []string `json:"add_assignee_ids"`
 	RemoveAssigneeIDs []string `json:"remove_assignee_ids"`
+	AddHelpdeskRequestIDs []string `json:"add_helpdesk_request_ids"`
 }
 
 type statusRequest struct {
@@ -59,13 +61,14 @@ func (h *TaskHandler) Create(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
 		return
 	}
+	if len(req.HelpdeskRequestIDs)>0 && c.GetString("user_role")!="admin" { c.JSON(http.StatusForbidden,gin.H{"error":"forbidden"});return }
 	start, err := taskapp.ParseDate(req.PlannedStartDate)
 	if err != nil { taskError(c, err); return }
 	due, err := taskapp.ParseDate(req.PlannedDueDate)
 	if err != nil { taskError(c, err); return }
 	result, err := h.service.Create(c.Request.Context(), c.GetString("user_id"), taskapp.CreateInput{
 		Title: req.Title, Description: req.Description, Priority: req.Priority,
-		PlannedStartDate: start, PlannedDueDate: due, AssigneeIDs: req.AssigneeIDs,
+		PlannedStartDate: start, PlannedDueDate: due, AssigneeIDs: req.AssigneeIDs, HelpdeskRequestIDs:req.HelpdeskRequestIDs,
 	})
 	if err != nil { taskError(c, err); return }
 	c.JSON(http.StatusCreated, result)
@@ -110,6 +113,7 @@ func (h *TaskHandler) Update(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error":"invalid request"})
 		return
 	}
+	if len(req.AddHelpdeskRequestIDs)>0 && c.GetString("user_role")!="admin" { c.JSON(http.StatusForbidden,gin.H{"error":"forbidden"});return }
 	var start **time.Time
 	var due **time.Time
 	if req.PlannedStartDate != nil {
@@ -124,7 +128,7 @@ func (h *TaskHandler) Update(c *gin.Context) {
 	}
 	result, err := h.service.Update(c.Request.Context(), c.GetString("user_id"), c.GetString("user_role"), c.Param("id"), taskapp.UpdateInput{
 		Title:req.Title, Description:req.Description, Priority:req.Priority,
-		PlannedStartDate:start, PlannedDueDate:due, AddAssigneeIDs:req.AddAssigneeIDs, RemoveAssigneeIDs:req.RemoveAssigneeIDs,
+		PlannedStartDate:start, PlannedDueDate:due, AddAssigneeIDs:req.AddAssigneeIDs, RemoveAssigneeIDs:req.RemoveAssigneeIDs, AddHelpdeskRequestIDs:req.AddHelpdeskRequestIDs,
 	})
 	if err != nil { taskError(c, err); return }
 	c.JSON(http.StatusOK, result)
