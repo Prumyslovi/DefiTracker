@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useState} from 'react'
 import {useSearchParams} from 'react-router-dom'
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query'
-import {Bell,Plus,Copy,Clock,CheckCircle2,Paperclip,Send,Link2,RefreshCw,Search,ExternalLink,RotateCw,Users,ClipboardList,X,CalendarClock,Settings} from 'lucide-react'
+import {Bell,Plus,Copy,Clock,CheckCircle2,Paperclip,Send,RefreshCw,Search,ExternalLink,RotateCw,Users,ClipboardList,X,CalendarClock,Settings} from 'lucide-react'
 import {api} from '../../api'
 import type {HelpdeskRequest,HelpdeskStatus} from '../../types'
 
