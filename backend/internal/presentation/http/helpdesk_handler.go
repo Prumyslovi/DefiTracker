@@ -5,6 +5,7 @@ import(
  "crypto/aes"
  "crypto/cipher"
  "io"
+ "log"
  "path/filepath"
  "crypto/sha256"
  "encoding/hex"
@@ -45,7 +46,7 @@ func(h *HelpdeskHandler)PublicNotifications(c *gin.Context){hash:=tokenHash(c.Pa
  c.Request.Body=http.MaxBytesReader(c.Writer,c.Request.Body,52<<20);items,err:=h.service.PublicNotifications(c.Request.Context(),hash);if err!=nil{helpdeskError(c,err);return};if err=h.service.MarkPublicNotificationsRead(c.Request.Context(),hash);err!=nil{c.JSON(500,gin.H{"error":"helpdesk operation failed"});return};c.JSON(200,gin.H{"items":items})}
 type updateDetailsRequest struct{Title string `json:"title" binding:"required"`;Description string `json:"description" binding:"required"`;Impact string `json:"impact" binding:"required"`}
 func(h *HelpdeskHandler)UpdateDetails(c *gin.Context){var in hd.DetailsInput;if err:=c.ShouldBindJSON(&in);err!=nil{c.JSON(400,gin.H{"error":"invalid request"});return};q,err:=h.service.UpdateDetails(c.Request.Context(),c.Param("id"),c.GetString("user_id"),in);if err!=nil{helpdeskError(c,err);return};c.JSON(200,q)}
-func(h *HelpdeskHandler)UpdateStatus(c *gin.Context){var in hd.StatusInput;if err:=c.ShouldBindJSON(&in);err!=nil{c.JSON(400,gin.H{"error":"invalid request"});return};q,err:=h.service.UpdateStatus(c.Request.Context(),c.Param("id"),c.GetString("user_id"),in);if err!=nil{helpdeskError(c,err);return};c.JSON(200,q)}
+func(h *HelpdeskHandler)UpdateStatus(c *gin.Context){var in hd.StatusInput;if err:=c.ShouldBindJSON(&in);err!=nil{c.JSON(400,gin.H{"error":"invalid request"});return};q,err:=h.service.UpdateStatus(c.Request.Context(),c.Param("id"),c.GetString("user_id"),in);if err!=nil{log.Printf("Ошибка изменения статуса заявки: request_id=%s actor_id=%s status=%s error=%+v",c.Param("id"),c.GetString("user_id"),in.Status,err);helpdeskError(c,err);return};c.JSON(200,q)}
 type linkTaskRequest struct{TaskID string `json:"task_id" binding:"required"`}
 func(h *HelpdeskHandler)LinkTask(c *gin.Context){var in linkTaskRequest;if err:=c.ShouldBindJSON(&in);err!=nil{c.JSON(400,gin.H{"error":"invalid request"});return};q,err:=h.service.LinkTask(c.Request.Context(),c.Param("id"),in.TaskID,c.GetString("user_id"));if err!=nil{helpdeskError(c,err);return};c.JSON(200,q)}
 func(h *HelpdeskHandler)Events(c *gin.Context){items,err:=h.service.Events(c.Request.Context(),c.Param("id"));if err!=nil{helpdeskError(c,err);return};c.JSON(200,gin.H{"items":items})}
