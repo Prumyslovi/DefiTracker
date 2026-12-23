@@ -2,6 +2,7 @@ package http
 
 import (
 	"errors"
+	"log"
 	"time"
 	"net/http"
 	"strconv"
@@ -215,6 +216,7 @@ func taskError(c *gin.Context, err error) {
 	case errors.Is(err, taskapp.ErrReasonRequired):
 		c.JSON(http.StatusUnprocessableEntity, gin.H{"error":"reason is required"})
 	default:
+		log.Printf("Ошибка операции задачи: request_id=%s method=%s path=%s error=%v", c.GetString(requestIDKey), c.Request.Method, redactSensitivePath(c.Request.URL.Path), err)
 		c.JSON(http.StatusInternalServerError, gin.H{"error":"task operation failed"})
 	}
 }
