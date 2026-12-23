@@ -40,6 +40,7 @@ type UpdateInput struct {
 	PlannedDueDate   **time.Time
 	AddAssigneeIDs   []string
 	RemoveAssigneeIDs []string
+	AddHelpdeskRequestIDs []string
 }
 
 type Filter struct {
