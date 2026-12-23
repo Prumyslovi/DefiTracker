@@ -43,7 +43,7 @@ docker compose version
 
 ## Переменные окружения
 
-Скопируйте шаблон `.env.example` в `.env` в корне проекта и замените все значения секретов. Минимально нужны:
+Скопируйте шаблон `.env.example` в `.env` в корне проекта и замените все значения секретов. Если стандартные порты заняты, измените `POSTGRES_PORT` (5433), `BACKEND_PORT` (8080) и/или `FRONTEND_PORT` (3000); меняются только host-порты, внутренняя сеть Docker остаётся прежней. Минимально нужны:
 
 ```bash
 cp .env.example .env
@@ -77,7 +77,7 @@ chmod 600 .env
 ```bash
 git clone https://github.com/Prumyslovi/DefiTracker.git
 cd DefiTracker
-git switch development
+git switch main
 cp .env.example .env
 chmod 600 .env
 ```
