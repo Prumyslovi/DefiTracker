@@ -101,7 +101,7 @@ export const api = {
   deleteNote:(id:string)=>request<void>('/notes/'+encodeURIComponent(id),{method:'DELETE'}),
   uploadNoteAttachment:(id:string,file:File)=>{const body=new FormData();body.append('file',file);return request<{id:string;name:string;media_type:string;size_bytes:number}>('/notes/'+encodeURIComponent(id)+'/attachments',{method:'POST',body})},
   downloadNoteAttachment:async(id:string,attachmentId:string)=>{const path='/notes/'+encodeURIComponent(id)+'/attachments/'+encodeURIComponent(attachmentId);let response=await fetch(API_BASE+path,{headers:accessToken?{Authorization:'Bearer '+accessToken}:{}});if(response.status===401&&refreshToken&&await refreshSession())response=await fetch(API_BASE+path,{headers:accessToken?{Authorization:'Bearer '+accessToken}:{}});if(!response.ok)throw new Error('Не удалось открыть вложение');return response.blob()},
-  helpdeskRequests:()=>request<{items:HelpdeskRequest[];unclarified_count:number;deferred_count:number}>('/helpdesk/requests'),
+  helpdeskRequests:()=>request<{items:HelpdeskRequest[];new_count:number;deferred_count:number}>('/helpdesk/requests'),
   helpdeskRequest:(id:string)=>request<HelpdeskRequest>('/helpdesk/requests/'+encodeURIComponent(id)),
   helpdeskSubmitters:()=>request<{items:HelpdeskSubmitter[]}>('/helpdesk/submitters'),
   createHelpdeskSubmitter:(input:unknown)=>request<{submitter:HelpdeskSubmitter;form_token:string}>('/helpdesk/submitters',{method:'POST',body:JSON.stringify(input)}),
