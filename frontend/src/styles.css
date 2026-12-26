@@ -656,7 +656,7 @@ input[type=date]:hover::-webkit-calendar-picker-indicator{opacity:1}
 .task-calendar-day.today{background:color-mix(in srgb,var(--accent) 7%,var(--surface))}
 .task-calendar-date{font-size:12px;font-weight:650}
 .task-calendar-day.today .task-calendar-date{color:var(--accent)}
-.task-calendar-items{display:grid;gap:4px;margin-top:6px}
+.task-calendar-items{display:grid;grid-template-rows:repeat(3,minmax(24px,auto));gap:4px;margin-top:6px}
 .task-calendar-item{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;border:0;border-left:3px solid var(--accent);border-radius:4px;padding:4px 6px;background:var(--surface-3);color:var(--text);font-size:10px}
 .task-calendar-item:hover{background:color-mix(in srgb,var(--accent) 16%,var(--surface-3))}
 .task-calendar-hint{margin:12px 0 0;color:var(--text-muted);font-size:11px}
