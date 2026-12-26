@@ -5,7 +5,7 @@ import "context"
 type Repository interface {
 	Create(context.Context,string,CreateInput)(*Meeting,error)
 	List(context.Context,string)([]Meeting,error)
-	PublicList(context.Context,string)([]Meeting,error)
+	PublicList(context.Context,string)([]PublicMeeting,error)
 	ListSubmitters(context.Context)([]SubmitterOption,error)
 	RespondInternal(context.Context,string,string,ResponseInput)error
 	RespondSubmitter(context.Context,string,string,ResponseInput)error
