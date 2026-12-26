@@ -1,8 +1,13 @@
 package http
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"io"
 	"log"
+	"path/filepath"
+	"strings"
 	"time"
 	"net/http"
 	"strconv"
@@ -17,6 +22,75 @@ type TaskHandler struct{ service *taskapp.Service; pool *pgxpool.Pool }
 
 func NewTaskHandler(service *taskapp.Service, pool *pgxpool.Pool) *TaskHandler {
 	return &TaskHandler{service: service, pool: pool}
+}
+
+type TaskAttachment struct {
+	ID string `json:"id"`
+	Name string `json:"name"`
+	MediaType string `json:"media_type"`
+	Size int64 `json:"size_bytes"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+func (h *TaskHandler) ensureTaskAccess(c *gin.Context) bool {
+	if _, err := h.service.Get(c.Request.Context(), c.GetString("user_id"), c.GetString("user_role"), c.Param("id")); err != nil {
+		taskError(c, err)
+		return false
+	}
+	return true
+}
+
+func (h *TaskHandler) ListAttachments(c *gin.Context) {
+	if !h.ensureTaskAccess(c) { return }
+	rows, err := h.pool.Query(c.Request.Context(), `SELECT id::text,original_name,media_type,size_bytes,created_at FROM task_attachments WHERE task_id=$1 ORDER BY created_at,id`, c.Param("id"))
+	if err != nil { c.JSON(http.StatusInternalServerError, gin.H{"error":"task attachments unavailable"}); return }
+	defer rows.Close()
+	items := make([]TaskAttachment, 0)
+	for rows.Next() {
+		var item TaskAttachment
+		if err := rows.Scan(&item.ID,&item.Name,&item.MediaType,&item.Size,&item.CreatedAt); err != nil { c.JSON(http.StatusInternalServerError, gin.H{"error":"task attachments unavailable"}); return }
+		items = append(items,item)
+	}
+	if err := rows.Err(); err != nil { c.JSON(http.StatusInternalServerError, gin.H{"error":"task attachments unavailable"}); return }
+	c.JSON(http.StatusOK, gin.H{"items":items})
+}
+
+func (h *TaskHandler) UploadAttachment(c *gin.Context) {
+	if !h.ensureTaskAccess(c) { return }
+	c.Request.Body = http.MaxBytesReader(c.Writer,c.Request.Body,52<<20)
+	file,header,err := c.Request.FormFile("file")
+	if err != nil { c.JSON(http.StatusBadRequest,gin.H{"error":"file is required"}); return }
+	defer file.Close()
+	if header.Size < 1 || header.Size > 50<<20 { c.JSON(http.StatusRequestEntityTooLarge,gin.H{"error":"file size must be 1-50 MiB"}); return }
+	data,err := io.ReadAll(io.LimitReader(file,(50<<20)+1))
+	if err != nil || len(data)==0 || len(data)>50<<20 { c.JSON(http.StatusBadRequest,gin.H{"error":"invalid file"}); return }
+	media := http.DetectContentType(data)
+	if strings.Contains(media,"x-dosexec") || strings.Contains(media,"x-executable") || strings.Contains(media,"x-sh") { c.JSON(http.StatusUnsupportedMediaType,gin.H{"error":"unsupported file type"}); return }
+	name := filepath.Base(header.Filename)
+	if len(name)>255 { name=name[:255] }
+	sum := sha256.Sum256(data)
+	var id string
+	err = h.pool.QueryRow(c.Request.Context(),`INSERT INTO task_attachments(task_id,uploaded_by,storage_key,original_name,media_type,size_bytes,sha256,data) VALUES($1,$2,gen_random_uuid()::text,$3,$4,$5,$6,$7) RETURNING id::text`,c.Param("id"),c.GetString("user_id"),name,media,int64(len(data)),hex.EncodeToString(sum[:]),data).Scan(&id)
+	if err != nil { c.JSON(http.StatusInternalServerError,gin.H{"error":"could not store task attachment"}); return }
+	c.JSON(http.StatusCreated,TaskAttachment{ID:id,Name:name,MediaType:media,Size:int64(len(data)),CreatedAt:time.Now()})
+}
+
+func (h *TaskHandler) DownloadAttachment(c *gin.Context) {
+	if !h.ensureTaskAccess(c) { return }
+	var name,media string
+	var data []byte
+	err := h.pool.QueryRow(c.Request.Context(),`SELECT original_name,media_type,data FROM task_attachments WHERE id=$1 AND task_id=$2`,c.Param("attachment_id"),c.Param("id")).Scan(&name,&media,&data)
+	if err != nil { c.JSON(http.StatusNotFound,gin.H{"error":"attachment not found"}); return }
+	c.Header("Content-Disposition","attachment")
+	c.Data(http.StatusOK,media,data)
+}
+
+func (h *TaskHandler) DeleteAttachment(c *gin.Context) {
+	if !h.ensureTaskAccess(c) { return }
+	tag,err := h.pool.Exec(c.Request.Context(),`DELETE FROM task_attachments WHERE id=$1 AND task_id=$2`,c.Param("attachment_id"),c.Param("id"))
+	if err != nil { c.JSON(http.StatusInternalServerError,gin.H{"error":"could not delete task attachment"}); return }
+	if tag.RowsAffected()==0 { c.JSON(http.StatusNotFound,gin.H{"error":"attachment not found"}); return }
+	c.Status(http.StatusNoContent)
 }
 
 type HelpdeskRequestLink struct { ID string `json:"id"`; Title string `json:"title"`; Status string `json:"status"`; SubmittedAt time.Time `json:"submitted_at"` }
