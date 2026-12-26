@@ -118,6 +118,7 @@ export const api = {
   updateHelpdeskDetails:(id:string,input:unknown)=>request<HelpdeskRequest>('/helpdesk/requests/'+encodeURIComponent(id)+'/details',{method:'PATCH',body:JSON.stringify(input)}),
   helpdeskStatus:(id:string,input:unknown)=>request<HelpdeskRequest>('/helpdesk/requests/'+encodeURIComponent(id)+'/status',{method:'PATCH',body:JSON.stringify(input)}),
   linkHelpdeskTask:(id:string,task_id:string)=>request<HelpdeskRequest>('/helpdesk/requests/'+encodeURIComponent(id)+'/tasks',{method:'POST',body:JSON.stringify({task_id})}),
+  unlinkHelpdeskTask:(id:string,task_id:string)=>request<void>('/helpdesk/requests/'+encodeURIComponent(id)+'/tasks/'+encodeURIComponent(task_id),{method:'DELETE'}),
   helpdeskEvents:(id:string)=>request<{items:HelpdeskEvent[]}>('/helpdesk/requests/'+encodeURIComponent(id)+'/events'),
   publicHelpdeskForm:(token:string)=>request<{submitter:HelpdeskSubmitter}>('/helpdesk/form/'+encodeURIComponent(token),{},false),
   publicHelpdeskRequests:(token:string)=>request<{items:PublicHelpdeskRequest[]}>('/helpdesk/form/'+encodeURIComponent(token)+'/requests',{},false),
