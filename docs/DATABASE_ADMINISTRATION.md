@@ -13,37 +13,63 @@ docker compose exec postgres psql -U defitracker_admin -d defitracker -c "SELECT
 
 Используйте `defitracker_admin` для административных SQL-команд. Роль `defitracker` не создаётся и для подключения не подходит.
 
-## 2. Миграции существующей базы
+## 2. Обновление текущей базы с демонстрационными данными
 
-Сначала обновите репозиторий:
+В текущей конфигурации используется одна база PostgreSQL — `defitracker`. В ней находятся демонстрационные данные. Отдельная база для выполнения этого обновления не нужна: миграции применяются непосредственно к `defitracker`, а существующие записи и идентификаторы сохраняются.
+
+Перед обновлением сделайте резервную копию:
 
 ```powershell
-git switch main
-git pull --ff-only origin main
+New-Item -ItemType Directory -Force .\backups | Out-Null
+$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+docker compose exec -T postgres pg_dump -U defitracker_admin -d defitracker > ".\backups\defitracker-before-update-$stamp.sql"
+if ($LASTEXITCODE -ne 0) { throw "Не удалось создать резервную копию базы" }
 ```
 
-Применяйте только ещё не применённые миграции из `database/migrations` по возрастанию номера. Не запускайте повторно миграции, которые создают объекты без `IF NOT EXISTS`.
-
-Для текущего состояния, когда миграции 010 и 011 уже успешно применены, а 012 завершилась ошибкой подключения и 013 ещё не запускалась, выполните только 012 и 013:
+Проверьте подключение и остановите backend на время изменения структуры:
 
 ```powershell
+docker compose exec postgres psql -U defitracker_admin -d defitracker -c "SELECT current_database(), current_user;"
 docker compose stop backend
-Get-Content .\database\migrations\012_helpdesk_status_normalization.sql -Raw | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U defitracker_admin -d defitracker
-Get-Content .\database\migrations\013_helpdesk_multiple_requests_per_task.sql -Raw | docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U defitracker_admin -d defitracker
-docker compose up -d --build
 ```
 
-Не запускайте 011 повторно: она создаёт функцию через `CREATE FUNCTION` и не предназначена для повторного выполнения. В предыдущей попытке 012 не применилась, поскольку была указана несуществующая роль `defitracker`; повторите её с `defitracker_admin`. Миграция 012 идемпотентна. Миграция 013 удаляет старое ограничение `UNIQUE(task_id)` у связей Helpdesk и создаёт индекс; её также можно повторить.
-
-Если вы настраиваете другую базу с нуля, применяйте только отсутствующие в ней миграции по возрастанию номера. Не копируйте команды вслепую: сначала установите, какие изменения уже присутствуют в схеме.
-
-Проверить, что уникального ограничения только на `task_id` больше нет:
+Для состояния базы, в котором миграции 010 и 011 уже применены, а 012 завершилась ошибкой подключения и 013 ещё не запускалась, выполните миграции 012–021 по порядку:
 
 ```powershell
-docker compose exec postgres psql -U defitracker_admin -d defitracker -c "SELECT conname FROM pg_constraint WHERE conrelid = 'helpdesk_request_tasks'::regclass AND contype = 'u';"
+$migrations = @(
+    "012_helpdesk_status_normalization.sql",
+    "013_helpdesk_multiple_requests_per_task.sql",
+    "014_helpdesk_unlink_task.sql",
+    "015_helpdesk_schema_normalization.sql",
+    "016_helpdesk_attachment_delete.sql",
+    "017_task_attachments.sql",
+    "018_director_reports.sql",
+    "019_meetings_and_participants.sql",
+    "020_helpdesk_token_history.sql",
+    "021_attachment_content_storage.sql"
+)
+
+foreach ($file in $migrations) {
+    Get-Content ".\database\migrations\$file" -Raw |
+        docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U defitracker_admin -d defitracker
+
+    if ($LASTEXITCODE -ne 0) {
+        throw "Ошибка миграции $file. Остановитесь и проверьте состояние базы; не запускайте следующие миграции."
+    }
+}
+
+docker compose up -d --build backend
 ```
 
-Составной первичный ключ пары заявка-задача сохраняется.
+Миграция 021 добавляет содержимое файлов в таблицы вложений заметок и Helpdesk. Она специально останавливается без изменений, если в этих таблицах уже есть старые записи: нельзя подменять содержимое существующих файлов пустыми данными. В таком случае сохраните резервную копию и сначала восстановите содержимое этих вложений.
+
+Не запускайте миграции повторно вслепую. Если часть миграций уже применялась, сначала проверьте структуру базы и пропустите уже выполненные изменения. Миграции 011 и некоторые более ранние изменения не предназначены для повторного выполнения.
+
+Проверить, что составной первичный ключ пары заявка-задача сохранён, а старого уникального ограничения только на `task_id` больше нет:
+
+```powershell
+docker compose exec postgres psql -U defitracker_admin -d defitracker -c "SELECT conname, contype FROM pg_constraint WHERE conrelid = 'helpdesk_request_tasks'::regclass ORDER BY conname;"
+```
 
 ## 3. Создание отдельной тестовой базы
 
