@@ -175,7 +175,7 @@ export function AnalyticsPage() {
   const planningTasks = teamTasks.filter(task => task.status === 'planned').sort(dueOrder)
   const unassignedTasks = teamTasks.filter(task => task.assignee_ids.length === 0 && isOpenTask(task)).sort(urgencyOrder)
   const upcomingDeadlines = teamTasks.filter(task => Boolean(task.planned_due_date) && isOpenTask(task) && String(task.planned_due_date).slice(0, 10) >= today && String(task.planned_due_date).slice(0, 10) <= deadlineEnd).sort(dueOrder)
-  const teamMeetings = (meetingsQuery.data?.items ?? []).filter(meeting => !employee || meeting.internal_participants.some(person => person.user_id === employee))
+  const teamMeetings = (meetingsQuery.data?.items ?? []).filter(meeting => !employee || meeting.internal_participants.some(person => person.user_id === employee && person.response !== 'not_attending'))
   const upcomingMeetings = teamMeetings.filter(meeting => meeting.status === 'scheduled' && new Date(meeting.starts_at).getTime() >= Date.now() && new Date(meeting.starts_at).getTime() <= deadlineLimit.getTime()).sort((a, b) => a.starts_at.localeCompare(b.starts_at))
   const todayMeetings = teamMeetings.filter(meeting => meeting.status === 'scheduled' && toLocalDate(new Date(meeting.starts_at)) === today)
   const rescheduledMeetings = teamMeetings.filter(meeting => meeting.status === 'scheduled' && (
@@ -224,7 +224,7 @@ export function AnalyticsPage() {
         <div className="panel-heading"><div><h2>Загруженность по участникам</h2><p className="muted">Активные задачи по статусам и время встреч за выбранный период</p></div><span>{data.employee_load.length} сотрудников</span></div>
         {data.employee_load.length === 0 ? <div className="chart-empty">Нет сотрудников для отображения</div> : <div className="employee-load-list">{data.employee_load.map(person => {
           const total = taskTotal(person)
-          const meetings = person.meetings_by_status?.scheduled ?? 0
+          const meetings = person.meetings_count
           const meetingHours = (person.meetings_minutes / 60).toLocaleString('ru-RU', { maximumFractionDigits: 1 })
           return <button type="button" className="employee-load-row dashboard-employee-button" key={person.user_id} onClick={() => setEmployee(person.user_id)}>
             <div className="employee-load-heading"><b>{person.last_name} {person.first_name}</b><span>{person.open_tasks} активных задач · {meetings} встреч · {meetingHours} ч.</span></div>
