@@ -25,7 +25,7 @@ export interface HistoryItem {
   reason?: string; actor_id?: string; created_at: string
 }
 export interface Notification {
-  id: string; task_id?: string; request_id?: string; type: string; title: string; message: string
+  id: string; task_id?: string; request_id?: string; meeting_id?: string; type: string; title: string; message: string
   is_read: boolean; created_at: string; read_at?: string
 }
 export interface TrendPoint { date:string; created:number; completed:number }
@@ -84,3 +84,11 @@ export interface PublicHelpdeskRequest { id:string; title:string; impact:Helpdes
 export interface HelpdeskRequest { id:string; submitter_id:string; first_name:string; last_name:string; department:string; title:string; description:string; developer_note?:string; impact:'financial_risk'|'work_blocked'|'regulatory'|'time_optimization'|'work_convenience'; status:HelpdeskStatus; rejection_reason?:string; deferred_until?:string; next_reminder_at?:string; submitted_at:string; updated_at:string; tasks:HelpdeskTaskLink[]; attachments?:HelpdeskAttachment[] }
 export interface HelpdeskEvent { id:string; actor_id?:string; event_type:string; old_value?:string; new_value?:string; reason?:string; created_at:string }
 export interface HelpdeskNotification { id:string; request_id?:string; meeting_id?:string; title:string; message:string; created_at:string; read_at?:string }
+export type MeetingResponse = 'pending'|'attending'|'not_attending'|'time_proposed'
+export interface MeetingParticipant { user_id:string; first_name:string; last_name:string; response:MeetingResponse; proposed_start_at?:string; proposed_end_at?:string; response_comment?:string; responded_at?:string }
+export interface MeetingSubmitterParticipant { submitter_id:string; first_name:string; last_name:string; department:string; response:MeetingResponse; proposed_start_at?:string; proposed_end_at?:string; response_comment?:string; responded_at?:string }
+export interface MeetingExternalParticipant { id:string; company:string; first_name:string; last_name:string; contact:string }
+export interface Meeting { id:string; title:string; purpose:string; description:string; starts_at:string; ends_at:string; status:'scheduled'|'cancelled'; created_by:string; created_at:string; updated_at:string; internal_participants:MeetingParticipant[]; submitter_participants:MeetingSubmitterParticipant[]; external_participants:MeetingExternalParticipant[] }
+export interface MeetingCreateInput { title:string; purpose:string; description:string; starts_at:string; ends_at:string; internal_participant_ids:string[]; submitter_ids:string[]; external_participants:Omit<MeetingExternalParticipant,'id'>[] }
+export interface MeetingResponseInput { response:MeetingResponse; proposed_start_at?:string|null; proposed_end_at?:string|null; comment?:string }
+
