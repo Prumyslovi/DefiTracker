@@ -374,6 +374,19 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
 
   useEffect(()=>{if(!archiveConfirm){setArchiveReady(false);return}const timer=window.setTimeout(()=>setArchiveReady(true),3000);return()=>window.clearTimeout(timer)},[archiveConfirm])
 
+  useEffect(()=>{
+    const onNoteCreated=(event:Event)=>{
+      if(!editing)return
+      const detail=(event as CustomEvent<{id:string;title:string}>).detail
+      if(!detail?.id)return
+      const safeTitle=(detail.title||'Новая заметка').replaceAll('\\\\',' ').replaceAll(']',' ').replaceAll('|',' ').trim()
+      const token='[[note:'+detail.id+'|'+safeTitle+']]'
+      setDraftDescription(value=>(value&&!value.endsWith('\\n')?'\\n':'')+token)
+    }
+    window.addEventListener('defitracker:note-created',onNoteCreated)
+    return()=>window.removeEventListener('defitracker:note-created',onNoteCreated)
+  },[editing])
+
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
     const handleKeyDown = (event: KeyboardEvent) => {
