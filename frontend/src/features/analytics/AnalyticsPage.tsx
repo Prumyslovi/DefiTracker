@@ -107,7 +107,7 @@ export function AnalyticsPage() {
   })
   const data = query.data
   const selectedEmployee = directory.data?.items.find(user => user.id === employee)
-  const hotTasks=(hotTasksQuery.data??[]).filter(task=>['critical','high'].includes(task.priority)&&!['successful','not_relevant'].includes(task.status)).sort((a,b)=>{const priority={critical:0,high:1,normal:2,low:3};const order=priority[a.priority]-priority[b.priority];if(order!==0)return order;return (a.planned_due_date??'9999-12-31').localeCompare(b.planned_due_date??'9999-12-31')}).slice(0,5)
+  const hotTasks=(hotTasksQuery.data??[]).filter(task=>['critical','high'].includes(task.priority)&&!['successful','not_relevant'].includes(task.status)).sort((a,b)=>{const priority:Record<string,number>={critical:0,high:1,normal:2,low:3};const order=(priority[a.priority??'normal']??9)-(priority[b.priority??'normal']??9);if(order!==0)return order;return (a.planned_due_date??'9999-12-31').localeCompare(b.planned_due_date??'9999-12-31')}).slice(0,5)
   const upcomingMeetings=(meetingsQuery.data?.items??[]).filter(meeting=>meeting.status==='scheduled'&&new Date(meeting.starts_at).getTime()>=Date.now()&&(!employee||meeting.internal_participants.some(person=>person.user_id===employee))).sort((a,b)=>a.starts_at.localeCompare(b.starts_at)).slice(0,5)
   const helpdeskItems=helpdeskQuery.data?.items??[]
   const taskTotal = (user: Dashboard['employee_load'][number]) => Object.values(user.tasks_by_status ?? {}).reduce((sum, count) => sum + (count ?? 0), 0)
