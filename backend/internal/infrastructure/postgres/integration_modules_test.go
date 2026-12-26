@@ -369,18 +369,19 @@ func TestMeetingInvitationsResponsesAndReschedulePostgres(t *testing.T) {
 	meetingDate := start.In(moscow)
 	dashboard, err := NewAnalyticsRepository(appPool).Dashboard(ctx, "", meetingDate, meetingDate)
 	if err != nil { t.Fatalf("загрузка аналитики встреч: %v", err) }
-	var inviteeLoad *analyticsapp.EmployeeLoad
-	for i := range dashboard.EmployeeLoad {
-		if dashboard.EmployeeLoad[i].UserID == invitee {
-			inviteeLoad = &dashboard.EmployeeLoad[i]
-			break
+	foundInvitee := false
+	for _, employee := range dashboard.EmployeeLoad {
+		if employee.UserID != invitee {
+			continue
 		}
+		foundInvitee = true
+		if employee.MeetingsByStatus["scheduled"] != 1 || employee.MeetingsByResponse["attending"] != 1 {
+			t.Fatalf("нагрузка должна учитывать запланированную встречу и подтверждённое участие: %+v", employee)
+		}
+		break
 	}
-	if inviteeLoad == nil {
+	if !foundInvitee {
 		t.Fatalf("участник встречи отсутствует в нагрузке команды: %+v", dashboard.EmployeeLoad)
-	}
-	if inviteeLoad.MeetingsByStatus["scheduled"] != 1 || inviteeLoad.MeetingsByResponse["attending"] != 1 {
-		t.Fatalf("нагрузка должна учитывать запланированную встречу и подтверждённое участие: %+v", inviteeLoad)
 	}
 }
 
