@@ -66,4 +66,5 @@ func(s *Service)RespondSubmitter(ctx context.Context,tokenHash,meetingID string,
 	if err:=validateResponse(in);err!=nil{return err}
 	return s.repo.RespondSubmitter(ctx,tokenHash,meetingID,in)
 }
-\nfunc(s *Service)ListSubmitters(ctx context.Context)([]SubmitterOption,error){return s.repo.ListSubmitters(ctx)}\n
+
+func(s *Service)ListSubmitters(ctx context.Context)([]SubmitterOption,error){return s.repo.ListSubmitters(ctx)}
