@@ -79,14 +79,23 @@ func(r *AnalyticsRepository)Dashboard(ctx context.Context,assignedTo string,from
 			COALESCE((
 				SELECT jsonb_agg(jsonb_build_object(
 					'user_id',u.id::text,'first_name',u.first_name,'last_name',u.last_name,
-					'open_tasks',COALESCE(x.open_tasks,0),'overdue_tasks',COALESCE(x.overdue_tasks,0)
+					'open_tasks',COALESCE(x.open_tasks,0),'overdue_tasks',COALESCE(x.overdue_tasks,0),
+					'tasks_by_status',COALESCE(x.tasks_by_status,'{}'::jsonb)
 				) ORDER BY u.last_name,u.first_name)
 				FROM users u
 				LEFT JOIN (
 					SELECT a.user_id,
 						COUNT(DISTINCT v.id) FILTER (WHERE v.status NOT IN ('successful','not_relevant')) AS open_tasks,
 						COUNT(DISTINCT v.id) FILTER (WHERE v.status NOT IN ('successful','not_relevant')
-							AND v.planned_due_date<(NOW() AT TIME ZONE 'Europe/Moscow')::date) AS overdue_tasks
+							AND v.planned_due_date<(NOW() AT TIME ZONE 'Europe/Moscow')::date) AS overdue_tasks,
+						jsonb_build_object(
+							'planned',COUNT(DISTINCT v.id) FILTER (WHERE v.status='planned'),
+							'in_progress',COUNT(DISTINCT v.id) FILTER (WHERE v.status='in_progress'),
+							'reassessment',COUNT(DISTINCT v.id) FILTER (WHERE v.status='reassessment'),
+							'testing',COUNT(DISTINCT v.id) FILTER (WHERE v.status='testing'),
+							'successful',COUNT(DISTINCT v.id) FILTER (WHERE v.status='successful'),
+							'not_relevant',COUNT(DISTINCT v.id) FILTER (WHERE v.status='not_relevant')
+						) AS tasks_by_status
 					FROM task_assignees a JOIN visible_tasks v ON v.id=a.task_id GROUP BY a.user_id
 				) x ON x.user_id=u.id
 				WHERE u.is_active=TRUE AND ($1::uuid IS NULL OR u.id=$1)
