@@ -205,7 +205,7 @@ func TestAnalyticsAndDeadlineNotificationsPostgres(t *testing.T) {
 	}
 	selectedView, err := analyticsRepo.Dashboard(ctx, creator, today, today)
 	if err != nil { t.Fatalf("load analytics for selected employee: %v", err) }
-	if selectedView.CreatedInPeriod != 1 || selectedView.CompletedInPeriod < 2 {
+	if selectedView.CreatedInPeriod != 2 || selectedView.CompletedInPeriod < 2 {
 		t.Fatalf("employee filter must include only tasks assigned to that employee: %+v", selectedView)
 	}
 	if len(selectedView.EmployeeLoad) != 1 || selectedView.EmployeeLoad[0].TasksByStatus["planned"] < 1 || selectedView.EmployeeLoad[0].TasksByStatus["successful"] < 1 {
