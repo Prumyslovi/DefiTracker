@@ -8,7 +8,7 @@ import StarterKit from '@tiptap/starter-kit'
 import {Markdown} from '@tiptap/markdown'
 import {Bold,Underline as UnderlineIcon,List,ListOrdered,ListTodo,Code} from 'lucide-react'
 
-type ReferenceKind='task'|'person'|'request'
+type ReferenceKind='task'|'person'|'request'|'note'
 type ReferenceTrigger={kind:ReferenceKind;query:string;from:number;to:number}
 type PendingReference={kind:ReferenceKind;from:number;to:number;id:string;label:string;token:number}
 function NotesCodeBlockView({node}:NodeViewProps){
@@ -41,7 +41,7 @@ export function NotesRichEditor({value,onChange,onOpen,onReferenceTrigger,pendin
   contentType:'markdown',
   editorProps:{
    attributes:{class:'notes-rich-editor-content',role:'textbox','aria-label':'Текст заметки','data-placeholder':'Запишите мысль…'},
-   handleClick:(_view,_pos,event)=>{const anchor=(event.target as HTMLElement).closest('a');const match=anchor?.getAttribute('href')?.match(/^#(task|person|request):([0-9a-f-]{36})$/i);if(match){event.preventDefault();onOpen?.(match[1].toLowerCase(),match[2]);return true}return false},
+   handleClick:(_view,_pos,event)=>{const anchor=(event.target as HTMLElement).closest('a');const match=anchor?.getAttribute('href')?.match(/^#(task|person|request|note):([0-9a-f-]{36})$/i);if(match){event.preventDefault();onOpen?.(match[1].toLowerCase(),match[2]);return true}return false},
   },
   onUpdate:({editor})=>{onChange(toStoredMarkdown(editor.getMarkdown()));detectReference(editor,onReferenceTrigger)},
   onSelectionUpdate:({editor})=>detectReference(editor,onReferenceTrigger),
