@@ -1464,6 +1464,14 @@ input,textarea,select{font-size:14px}
 .director-report-month{display:grid;gap:5px;min-width:145px;color:var(--text-muted);font-size:11px}
 .director-report-month input{min-width:0}
 .director-report-actions{display:flex;flex-wrap:wrap;gap:8px}
+.director-report-filters{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(220px,1fr);gap:12px}
+.director-report-filters fieldset{display:grid;gap:8px;min-width:0;margin:0;padding:10px 12px;border:1px solid var(--border);border-radius:8px}
+.director-report-filters legend{padding:0 5px;color:var(--text-muted);font-size:11px;font-weight:650}
+.director-report-filters label{display:flex;align-items:center;gap:7px;min-width:0;color:var(--text);font-size:11px}
+.director-report-filters input{accent-color:var(--accent)}
+.director-report-filter-list{display:flex;flex-wrap:wrap;gap:8px 14px;max-height:112px;overflow:auto}
+@media(max-width:680px){.director-report-filters{grid-template-columns:1fr}}
+
 .director-report-saved{margin:0;color:var(--text-muted);font-size:10px}
 .director-report-editor{min-height:320px;border:1px solid var(--border);border-radius:9px;overflow:hidden;background:var(--surface-2)}
 .director-report-editor .notes-rich-editor{min-height:320px}
