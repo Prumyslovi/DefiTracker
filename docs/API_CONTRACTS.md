@@ -71,6 +71,40 @@ All active team members can read all active tasks, comments and task history. Th
 
 Series reminder lead time is a calendar-day offset (0–30). Standard tasks retain the one-day default. Series comments are separate from comments on generated occurrence tasks. Updating the series is transactional and writes an immutable event/version record.
 
+## Заявки Helpdesk
+
+Административные маршруты требуют роль администратора. Публичные маршруты используют персональный токен заявителя и не требуют учётной записи в приложении.
+
+| Метод | Маршрут | Назначение | Доступ |
+|---|---|---|---|
+| GET | /helpdesk/requests | Список заявок и счётчики статусов | Администратор |
+| POST | /helpdesk/requests | Зарегистрировать заявку от имени сотрудника | Администратор |
+| GET | /helpdesk/requests/:id | Получить заявку, задачи и вложения | Администратор |
+| GET | /helpdesk/submitters | Список заявителей | Администратор |
+| POST | /helpdesk/submitters | Создать заявителя и персональную ссылку | Администратор |
+| POST | /helpdesk/submitters/:id/link | Перевыпустить персональную ссылку | Администратор |
+| PATCH | /helpdesk/requests/:id/details | Изменить описание, влияние и примечание разработчику | Администратор |
+| PATCH | /helpdesk/requests/:id/status | Изменить статус с проверкой допустимого перехода | Администратор |
+| POST | /helpdesk/requests/:id/tasks | Связать заявку с задачей | Администратор |
+| DELETE | /helpdesk/requests/:id/tasks/:task_id | Удалить связь заявки с задачей | Администратор |
+| GET | /helpdesk/requests/:id/events | История обработки заявки | Администратор |
+| POST | /helpdesk/requests/:id/attachments | Добавить вложение к заявке | Администратор |
+| GET | /helpdesk/requests/:id/attachments/:attachment_id | Открыть или скачать вложение | Администратор |
+| DELETE | /helpdesk/requests/:id/attachments/:attachment_id | Удалить вложение | Администратор |
+| GET | /helpdesk/form/:token | Данные заявителя для публичной формы | Персональная ссылка |
+| GET | /helpdesk/form/:token/requests | Заявки заявителя с перечнем вложений | Персональная ссылка |
+| POST | /helpdesk/form/:token/requests | Отправить заявку | Персональная ссылка |
+| POST | /helpdesk/form/:token/requests/:id/attachments | Добавить вложение | Персональная ссылка |
+| GET | /helpdesk/form/:token/requests/:id/attachments/:attachment_id | Открыть или скачать своё вложение | Персональная ссылка |
+| DELETE | /helpdesk/form/:token/requests/:id/attachments/:attachment_id | Удалить своё вложение | Персональная ссылка |
+| GET | /helpdesk/form/:token/notifications | Уведомления заявителя | Персональная ссылка |
+
+Новая заявка получает статус «Не уточнена». Из него разрешён только переход в «На рассмотрении»: сначала руководитель уточняет сведения и фиксирует описание для разработчика. Из статуса «На рассмотрении» заявку можно принять, отклонить с обязательной причиной или отложить до выбранной даты. Заявитель получает уведомления об изменениях.
+
+Заявки и задачи связаны отношением «многие ко многим». Заявка автоматически становится выполненной, когда все связанные с ней задачи успешно завершены.
+
+Вложения хранятся в PostgreSQL вместе с метаданными и контрольной суммой. В кабинете заявителя и административной карточке можно открыть или скачать файл, удалить его и добавить новые вложения. Для публичных операций сервер проверяет токен, принадлежность заявки заявителю и принадлежность файла заявке.
+
 ## Notifications
 
 | Method | Route | Purpose | Access |
