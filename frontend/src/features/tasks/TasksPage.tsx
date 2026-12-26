@@ -5,6 +5,7 @@ import { api, getStoredUser } from '../../api'
 import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type HistoryItem, type Priority, type Task, type TaskStatus, type User, type Note } from '../../types'
 import { PageHeading } from '../../shared/ui/PageHeading'
 import { DatePicker } from '../../shared/ui/DatePicker'
+import { FileAttachmentList } from '../../shared/ui/FileAttachmentList'
 import { priorityClass } from './taskStyles'
 
 const BOARD_STATUSES = STATUSES
@@ -362,6 +363,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
   const [draftRequestSearch,setDraftRequestSearch]=useState('')
   const [noteToInsert,setNoteToInsert]=useState('')
   const [formError, setFormError] = useState('')
+  const [attachmentError,setAttachmentError]=useState('')
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null)
   const [editingCommentText, setEditingCommentText] = useState('')
   const [archiveConfirm,setArchiveConfirm]=useState(false)
@@ -392,6 +394,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
   const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
   const history = useQuery({ queryKey: ['history', currentTask.id], queryFn: () => api.history(currentTask.id) })
   const comments = useQuery({ queryKey: ['comments', currentTask.id], queryFn: () => api.comments(currentTask.id) })
+  const taskAttachments=useQuery({queryKey:['task-attachments',currentTask.id],queryFn:()=>api.taskAttachments(currentTask.id)})
   const helpdeskLinks = useQuery({ queryKey: ['task-helpdesk', currentTask.id], queryFn: () => api.taskHelpdeskRequests(currentTask.id), enabled:user.role==='admin' })
   const notes = useQuery({queryKey:['notes'],queryFn:api.notes,enabled:editing})
   const helpdeskRequests = useQuery({queryKey:['helpdesk','requests'],queryFn:api.helpdeskRequests,enabled:user.role==='admin'&&editing})
@@ -436,6 +439,27 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
   const archive = useMutation({ mutationFn: () => api.archive(currentTask.id, true), onSuccess: () => { onChanged(); requestClose() } })
   const unarchive = useMutation({ mutationFn: () => api.archive(currentTask.id, false), onSuccess: () => { onChanged(); requestClose() } })
   const priorityUpdate=useMutation({mutationFn:(priority:Priority)=>api.updateTask(currentTask.id,{priority}),onSuccess:updated=>{setCurrentTask(updated);onChanged()}})
+
+  async function addTaskAttachments(files:File[]) {
+    let failed=0
+    for(const file of files){try{await api.uploadTaskAttachment(currentTask.id,file)}catch{failed++}}
+    await queryClient.invalidateQueries({queryKey:['task-attachments',currentTask.id]})
+    setAttachmentError(failed?'Не удалось загрузить часть файлов. Проверьте размер и повторите добавление.':'')
+  }
+  async function openTaskAttachment(item:{id:string;name:string;media_type:string}) {
+    const viewable=['image/png','image/jpeg','image/gif','image/webp','application/pdf','text/plain','text/csv'].includes(item.media_type)
+    const popup=viewable?window.open('about:blank','_blank'):null
+    try {
+      const blob=await api.downloadTaskAttachment(currentTask.id,item.id)
+      const url=URL.createObjectURL(blob)
+      if(viewable&&popup){popup.opener=null;popup.location.href=url;window.setTimeout(()=>URL.revokeObjectURL(url),60000)}
+      else{popup?.close();const link=document.createElement('a');link.href=url;link.download=item.name;link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000)}
+    }catch{popup?.close();setAttachmentError('Не удалось открыть вложение.')}
+  }
+  async function removeTaskAttachment(item:{id:string}) {
+    try{await api.deleteTaskAttachment(currentTask.id,item.id);await queryClient.invalidateQueries({queryKey:['task-attachments',currentTask.id]});setAttachmentError('')}
+    catch{setAttachmentError('Не удалось удалить вложение.')}
+  }
 
   function beginEditing() {
     setDraftTitle(currentTask.title); setDraftDescription(currentTask.description); setDraftPriority(currentTask.priority)
