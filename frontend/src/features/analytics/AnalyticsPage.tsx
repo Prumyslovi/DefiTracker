@@ -140,7 +140,7 @@ export function AnalyticsPage() {
   const period = useMemo(() => {
     const end = toLocalDate(new Date())
     if (periodMode === 'all') return { from: '1970-01-01', to: end }
-    if (periodMode === 'custom') return { from: customFrom || end, to: customTo >= customFrom ? customTo : customFrom }
+    if (periodMode === 'custom') { const from = customFrom || end; const requestedTo = customTo || end; return { from, to: requestedTo >= from ? requestedTo : from } }
     const days = periodMode === 'day' ? 0 : periodMode === 'week' ? 6 : periodMode === 'two_weeks' ? 13 : 29
     return { from: dateDaysAgo(end, days), to: end }
   }, [periodMode, customFrom, customTo])
