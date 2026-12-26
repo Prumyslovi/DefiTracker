@@ -54,6 +54,7 @@ func validateResponse(in ResponseInput)error{
 }
 func(s *Service)RespondInternal(ctx context.Context,userID,meetingID string,in ResponseInput)error{
 	if !domain.ValidUUID(userID)||!domain.ValidUUID(meetingID){return ErrInvalidInput}
+	in.Comment=strings.TrimSpace(in.Comment)
 	if err:=validateResponse(in);err!=nil{return err}
 	return s.repo.RespondInternal(ctx,userID,meetingID,in)
 }
@@ -68,6 +69,7 @@ func(s *Service)PublicList(ctx context.Context,tokenHash string)([]PublicMeeting
 }
 func(s *Service)RespondSubmitter(ctx context.Context,tokenHash,meetingID string,in ResponseInput)error{
 	if len(tokenHash)!=64||!domain.ValidUUID(meetingID){return ErrInvalidInput}
+	in.Comment=strings.TrimSpace(in.Comment)
 	if err:=validateResponse(in);err!=nil{return err}
 	return s.repo.RespondSubmitter(ctx,tokenHash,meetingID,in)
 }
