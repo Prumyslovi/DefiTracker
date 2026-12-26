@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Activity, AlertTriangle, CheckCircle2, Clock3, ListTodo, TrendingUp } from 'lucide-react'
 import { api } from '../../api'
-import { PRIORITY_LABELS, STATUS_LABELS, type Dashboard, type Priority, type TaskStatus } from '../../types'
+import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type Dashboard, type Priority, type TaskStatus } from '../../types'
 import { PageHeading } from '../../shared/ui/PageHeading'
 import { dateDaysAgo, toLocalDate } from '../../shared/lib/date'
 
@@ -91,7 +91,8 @@ export function AnalyticsPage() {
   })
   const data = query.data
   const selectedEmployee = directory.data?.items.find(user => user.id === employee)
-  const maxLoad = Math.max(1, ...(data?.employee_load ?? []).map(user => user.open_tasks))
+  const taskTotal = (user: Dashboard['employee_load'][number]) => Object.values(user.tasks_by_status ?? {}).reduce((sum, count) => sum + (count ?? 0), 0)
+  const maxLoad = Math.max(1, ...(data?.employee_load ?? []).map(taskTotal))
   return <div className="page-stack analytics-page">
     <PageHeading title="Аналитика" subtitle="Показатели команды, динамика и распределение нагрузки"/>
     <div className="analytics-toolbar">
@@ -131,10 +132,17 @@ export function AnalyticsPage() {
         <Distribution title="Состояние сроков" values={{on_time:Math.max(0,data.open_tasks-data.overdue_tasks),overdue:data.overdue_tasks}} labels={{on_time:"В срок",overdue:"Просрочено"}} colors={{on_time:"#35B58A",overdue:"#E46D78"}}/>
       </div>
       <section className="panel analytics-load">
-        <div className="panel-heading"><div><h2>Распределение нагрузки</h2><p className="muted">Текущие активные задачи по исполнителям</p></div><span>{data.employee_load.length} сотрудников</span></div>
-        {data.employee_load.length === 0 ? <div className="chart-empty">Нет сотрудников для отображения</div> : <div className="load-list">{data.employee_load.map(user => <div className="load-row" key={user.user_id}>
-          <span>{user.first_name} {user.last_name}</span><div className="load-track"><i style={{ width: `${user.open_tasks / maxLoad * 100}%` }}/></div><b>{user.open_tasks}</b><small>{user.overdue_tasks} просрочено</small>
-        </div>)}</div>}
+        <div className="panel-heading"><div><h2>Загруженность по участникам</h2><p className="muted">Распределение задач по текущим статусам; число рядом с фамилией — всего задач</p></div><span>{data.employee_load.length} сотрудников</span></div>
+        {data.employee_load.length === 0 ? <div className="chart-empty">Нет сотрудников для отображения</div> : <div className="employee-load-list">{data.employee_load.map(user => {
+          const total = taskTotal(user)
+          return <div className="employee-load-row" key={user.user_id}>
+            <div className="employee-load-heading"><b>{user.last_name} {user.first_name}</b><span>{total} задач</span></div>
+            <div className="employee-load-track" role="img" aria-label={user.last_name + ' ' + user.first_name + ': ' + STATUSES.map(status => STATUS_LABELS[status] + ' — ' + (user.tasks_by_status?.[status] ?? 0)).join(', ')}>
+              {STATUSES.map(status => { const count = user.tasks_by_status?.[status] ?? 0; return count > 0 ? <i key={status} title={STATUS_LABELS[status] + ': ' + count} style={{ width: (count / Math.max(1,total) * 100) + '%', background: STATUS_COLORS[status] }}/> : null })}
+            </div>
+            <div className="employee-load-counts">{STATUSES.filter(status => (user.tasks_by_status?.[status] ?? 0) > 0).map(status => <span key={status}><i style={{ background: STATUS_COLORS[status] }}/>{STATUS_LABELS[status]}: <b>{user.tasks_by_status?.[status]}</b></span>)}{user.overdue_tasks > 0 && <span className="employee-load-overdue">Просрочено: <b>{user.overdue_tasks}</b></span>}</div>
+          </div>
+        })}</div>}
       </section>
       <section className="analytics-footnote"><Clock3 size={16}/><p>Средняя длительность завершённого цикла: <b>{data.average_cycle_hours.toLocaleString('ru-RU', { maximumFractionDigits: 1 })} ч.</b> Нагрузка и просрочки показывают текущее состояние. Созданные и завершённые циклы относятся к выбранному периоду{selectedEmployee ? ` сотрудника ${selectedEmployee.first_name} ${selectedEmployee.last_name}` : ' команды'}.</p></section>
     </>}
