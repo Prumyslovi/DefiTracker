@@ -46,8 +46,7 @@ $migrations = @(
     "018_director_reports.sql",
     "019_meetings_and_participants.sql",
     "020_helpdesk_token_history.sql",
-    "021_attachment_content_storage.sql",
-    "022_helpdesk_notification_links.sql"
+    "021_attachment_content_storage.sql"
 )
 
 foreach ($file in $migrations) {
