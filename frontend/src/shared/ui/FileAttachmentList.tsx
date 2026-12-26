@@ -1,4 +1,5 @@
-import { FileText, Paperclip, X } from 'lucide-react'
+import { useState } from 'react'
+import { FileText, Paperclip, X, Eye, ChevronDown, ChevronUp } from 'lucide-react'
 
 export interface FileAttachment {
   id: string
@@ -15,12 +16,20 @@ interface FileAttachmentListProps {
   onAdd?: (files: File[]) => void
   onRemoveSelected?: (index: number) => void
   addLabel?: string
+  maxVisible?: number
 }
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return bytes + ' Б'
   if (bytes < 1024 * 1024) return (bytes / 1024).toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + ' КБ'
   return (bytes / (1024 * 1024)).toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + ' МБ'
+}
+
+function previewSelectedFile(file: File) {
+  const url = URL.createObjectURL(file)
+  const opened = window.open(url, '_blank')
+  if (opened) opened.opener = null
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
 export function FileAttachmentList({
@@ -31,19 +40,31 @@ export function FileAttachmentList({
   onAdd,
   onRemoveSelected,
   addLabel = 'Добавить файлы',
+  maxVisible = 4,
 }: FileAttachmentListProps) {
+  const [expanded, setExpanded] = useState(false)
+  const visibleItems = expanded ? items : items.slice(0, maxVisible)
+  const selectedLimit = expanded ? selectedFiles.length : Math.max(0, maxVisible - visibleItems.length)
+  const visibleSelectedFiles = selectedFiles.slice(0, selectedLimit)
+  const hiddenCount = items.length + selectedFiles.length - visibleItems.length - visibleSelectedFiles.length
+
   return <div className="file-attachment-manager">
-    {items.map(item => <div className="file-attachment-row" key={item.id}>
+    {visibleItems.map(item => <div className="file-attachment-row" key={item.id}>
       <button type="button" className="file-attachment-open" disabled={!onOpen} onClick={() => onOpen?.(item)} title="Открыть файл">
         <FileText size={15}/>
         <span><b>{item.name}</b><small>{formatSize(item.size_bytes)}</small></span>
       </button>
       {onRemove && <button type="button" className="file-attachment-remove" onClick={() => onRemove(item)} title="Удалить файл" aria-label={'Удалить файл ' + item.name}><X size={14}/></button>}
     </div>)}
-    {selectedFiles.map((file, index) => <div className="file-attachment-row is-selected" key={file.name + '-' + file.size + '-' + index}>
-      <span className="file-attachment-open"><FileText size={15}/><span><b>{file.name}</b><small>{formatSize(file.size)}</small></span></span>
+    {visibleSelectedFiles.map((file, index) => <div className="file-attachment-row is-selected" key={file.name + '-' + file.size + '-' + index}>
+      <button type="button" className="file-attachment-open" onClick={() => previewSelectedFile(file)} title="Предпросмотр выбранного файла">
+        <FileText size={15}/>
+        <span><b>{file.name}</b><small>{formatSize(file.size)}</small></span>
+      </button>
       {onRemoveSelected && <button type="button" className="file-attachment-remove" onClick={() => onRemoveSelected(index)} title="Убрать выбранный файл" aria-label={'Убрать файл ' + file.name}><X size={14}/></button>}
     </div>)}
+    {hiddenCount > 0 && <button type="button" className="file-attachment-overflow" onClick={() => setExpanded(true)}><span>+{hiddenCount} файлов</span><ChevronDown size={13}/></button>}
+    {expanded && hiddenCount === 0 && items.length + selectedFiles.length > maxVisible && <button type="button" className="file-attachment-overflow" onClick={() => setExpanded(false)}><span>Свернуть список</span><ChevronUp size={13}/></button>}
     {items.length === 0 && selectedFiles.length === 0 && !onAdd && <span className="muted">Файлы не прикреплены.</span>}
     {onAdd && <label className="file-attachment-add"><Paperclip size={14}/><span>{addLabel}</span><input type="file" multiple onChange={event => {
       const input = event.currentTarget
