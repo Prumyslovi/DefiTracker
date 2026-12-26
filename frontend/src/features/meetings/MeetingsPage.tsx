@@ -12,7 +12,6 @@ function localDateTime(date:Date){
 }
 function formatMeetingTime(value:string){return new Date(value).toLocaleString('ru-RU',{dateStyle:'medium',timeStyle:'short'})}
 const responseLabels={pending:'Ожидает ответа',attending:'Идёт',not_attending:'Не идёт',time_proposed:'Предложено другое время'}
-const responseColors={pending:'neutral',attending:'success',not_attending:'danger',time_proposed:'warning'}
 
 export function MeetingsPage({user}:{user:User}){
  const qc=useQueryClient()
