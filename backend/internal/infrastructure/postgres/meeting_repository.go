@@ -132,7 +132,7 @@ func(r *MeetingRepository)RespondSubmitter(ctx context.Context,tokenHash,meeting
 func(r *MeetingRepository)AcceptProposal(ctx context.Context,actorID,meetingID,participantType,participantID string)error{
  tx,err:=r.pool.Begin(ctx);if err!=nil{return err};defer tx.Rollback(ctx)
  var title string
- err=tx.QueryRow(ctx,`SELECT title FROM meetings WHERE id=$1 AND created_by=$2 AND status='scheduled' FOR UPDATE`,meetingID,actorID).Scan(&title)
+ err=tx.QueryRow(ctx,`SELECT m.title FROM meetings m WHERE m.id=$1 AND m.status='scheduled' AND EXISTS (SELECT 1 FROM meeting_internal_participants p WHERE p.meeting_id=m.id AND p.user_id=$2) FOR UPDATE`,meetingID,actorID).Scan(&title)
  if errors.Is(err,pgx.ErrNoRows){return meetingapp.ErrNotFound};if err!=nil{return err}
  var starts,ends interface{}
  if participantType=="internal"{
