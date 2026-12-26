@@ -110,3 +110,23 @@ Task descriptions may contain `[[note:<uuid>|<title>]]` tokens. The UI inserts t
 Note bodies support `[[task:<uuid>|<title>]]`, `[[person:<uuid>|<name>]]` and `[[request:<uuid>|<title>]]`. The editor can create these references from text triggers `д.задачи`, `д.сотрудники` and `д.заявки` by selecting an autocomplete result.
 
 Helpdesk request/task relationships are many-to-many. The pair `(request_id, task_id)` is unique; neither side is individually unique. PATCH /tasks/:id accepts `add_helpdesk_request_ids` with multiple UUIDs.
+
+
+## Встречи и приглашения
+
+Встречи являются отдельными записями и не используют даты задач. Время начала и окончания передаётся в ISO 8601 с часовым поясом.
+
+Внутренние маршруты (требуют авторизации):
+
+- `GET /api/v1/meetings` — встречи команды и сведения об участниках.
+- `GET /api/v1/meetings/submitters` — активные заявители Helpdesk, которых можно пригласить.
+- `POST /api/v1/meetings` — создание встречи. Тело запроса содержит `title`, `purpose`, `description`, `starts_at`, `ends_at`, массивы `internal_participant_ids`, `submitter_ids` и `external_participants`.
+- `PATCH /api/v1/meetings/:id/response` — ответ внутреннего участника. Значения: `attending`, `not_attending`, `time_proposed`.
+- `PATCH /api/v1/meetings/:id/proposals/:participant_type/:participant_id/accept` — принять предложение нового времени. Тип участника: `internal` или `submitter`. Действие доступно создателю встречи.
+
+Публичные маршруты кабинета заявителя используют существующий токен Helpdesk:
+
+- `GET /api/v1/helpdesk/form/:token/meetings` — встречи конкретного заявителя и его собственные ответы.
+- `PATCH /api/v1/helpdesk/form/:token/meetings/:id/response` — ответить на приглашение или предложить новое время.
+
+В публичном ответе нет данных других участников. При ротации ссылки прежние хеши сохраняются в `helpdesk_submitter_token_history`, поэтому ранее выданные ссылки продолжают работать. Подробные примеры запросов приведены в [описании встреч](MEETINGS.md).
