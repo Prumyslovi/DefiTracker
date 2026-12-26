@@ -3,6 +3,7 @@ package http
 import (
 	"errors"
 	"net/http"
+	"time"
 
 	meetingapp "defitracker/internal/application/meetings"
 	"github.com/gin-gonic/gin"
@@ -32,6 +33,12 @@ func(h *MeetingHandler)RespondInternal(c *gin.Context){
 	var input meetingapp.ResponseInput
 	if err:=c.ShouldBindJSON(&input);err!=nil{c.JSON(http.StatusBadRequest,gin.H{"error":"Проверьте ответ на приглашение."});return}
 	if err:=h.service.RespondInternal(c.Request.Context(),c.GetString("user_id"),c.Param("id"),input);err!=nil{meetingError(c,err);return}
+	c.Status(http.StatusNoContent)
+}
+func(h *MeetingHandler)Reschedule(c *gin.Context){
+	var input struct { StartsAt time.Time `json:"starts_at"`; EndsAt time.Time `json:"ends_at"` }
+	if err:=c.ShouldBindJSON(&input);err!=nil{c.JSON(http.StatusBadRequest,gin.H{"error":"Проверьте новое время встречи."});return}
+	if err:=h.service.Reschedule(c.Request.Context(),c.GetString("user_id"),c.Param("id"),input.StartsAt,input.EndsAt);err!=nil{meetingError(c,err);return}
 	c.Status(http.StatusNoContent)
 }
 func(h *MeetingHandler)AcceptProposal(c *gin.Context){
