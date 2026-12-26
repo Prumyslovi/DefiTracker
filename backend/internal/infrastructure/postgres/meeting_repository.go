@@ -46,7 +46,7 @@ func(r *MeetingRepository)Create(ctx context.Context,actor string,in meetingapp.
 	for _,userID:=range in.InternalParticipantIDs{
 		response:="pending"
 		if userID==actor{response="attending"}
-		_,err=tx.Exec(ctx,`INSERT INTO meeting_internal_participants(meeting_id,user_id,response,responded_at) VALUES($1,$2,$3,CASE WHEN $3='attending' THEN NOW() ELSE NULL END)`,id,userID,response)
+		_,err=tx.Exec(ctx,`INSERT INTO meeting_internal_participants(meeting_id,user_id,response,responded_at) VALUES($1,$2,$3,CASE WHEN $3::text='attending' THEN NOW() ELSE NULL END)`,id,userID,response)
 		if err!=nil{return nil,fmt.Errorf("добавление внутреннего участника: %w",err)}
 		if userID!=actor{
 			_,err=tx.Exec(ctx,`INSERT INTO notifications(user_id,meeting_id,type,title,message) VALUES($1,$2,'meeting_invitation',$3,'Вас пригласили на встречу. Подтвердите участие или предложите другое время.')`,userID,id,in.Title)
