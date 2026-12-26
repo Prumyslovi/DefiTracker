@@ -363,6 +363,25 @@ func TestMeetingInvitationsResponsesAndReschedulePostgres(t *testing.T) {
 	if err:=service.RespondSubmitter(ctx,tokenHash,created.ID,meetingapp.ResponseInput{Response:"attending"});err!=nil{t.Fatalf("подтверждение заявителем: %v",err)}
 	publicItems,err=service.PublicList(ctx,tokenHash);if err!=nil{t.Fatal(err)}
 	if publicItems[0].MyResponse!="attending"{t.Fatalf("ответ заявителя не сохранён: %+v",publicItems[0])}
+
+	moscow, err := time.LoadLocation("Europe/Moscow")
+	if err != nil { t.Fatalf("загрузка часового пояса: %v", err) }
+	meetingDate := start.In(moscow)
+	dashboard, err := NewAnalyticsRepository(appPool).Dashboard(ctx, "", meetingDate, meetingDate)
+	if err != nil { t.Fatalf("загрузка аналитики встреч: %v", err) }
+	var inviteeLoad *analyticsapp.EmployeeLoad
+	for i := range dashboard.EmployeeLoad {
+		if dashboard.EmployeeLoad[i].UserID == invitee {
+			inviteeLoad = &dashboard.EmployeeLoad[i]
+			break
+		}
+	}
+	if inviteeLoad == nil {
+		t.Fatalf("участник встречи отсутствует в нагрузке команды: %+v", dashboard.EmployeeLoad)
+	}
+	if inviteeLoad.MeetingsByStatus["scheduled"] != 1 || inviteeLoad.MeetingsByResponse["attending"] != 1 {
+		t.Fatalf("нагрузка должна учитывать запланированную встречу и подтверждённое участие: %+v", inviteeLoad)
+	}
 }
 
 func TestAnalyticsLongPeriodUsesMonthlyTrendPostgres(t *testing.T) {
