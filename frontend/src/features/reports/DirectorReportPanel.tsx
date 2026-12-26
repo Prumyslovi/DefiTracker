@@ -73,11 +73,11 @@ export function DirectorReportPanel(){
   }
   async function generate(){
     const [taskResult,directoryResult]=await Promise.all([tasks.refetch(),directory.refetch()])
-    if(!taskResult.data||!directoryResult.data)return
+    if(taskResult.isError||directoryResult.isError||!taskResult.data||!directoryResult.data)return
     const users=directoryResult.data.items.filter(user=>selectedUserIds===null||selectedUserIds.includes(user.id))
     setContent(buildDirectorReport(month,taskResult.data,users,selectedStatuses))
   }
-  const loading=tasks.isLoading||directory.isLoading||report.isLoading
+  const loading=tasks.isFetching||directory.isFetching||report.isFetching
   const allUsers=directory.data?.items??[]
   const allUsersSelected=selectedUserIds===null||selectedUserIds.length===allUsers.length
   return <section className="panel director-report-panel">
