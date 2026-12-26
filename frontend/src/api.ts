@@ -148,6 +148,8 @@ export const api = {
   archive:(id:string,archived:boolean)=>request<void>(`/tasks/${encodeURIComponent(id)}/${archived?'archive':'unarchive'}`,{method:'POST'}),
   history:(id:string,cursor='')=>request<Page<HistoryItem>>(`/tasks/${encodeURIComponent(id)}/history?limit=50&cursor=${encodeURIComponent(cursor)}`),
   historyReport:(params:URLSearchParams)=>request<Page<HistoryReportItem>>(`/reports/history?${params.toString()}`),
+  directorReport:(month:string)=>request<{month:string;content:string;updated_at?:string}>(`/reports/director/${encodeURIComponent(month)}`),
+  saveDirectorReport:(month:string,content:string)=>request<{month:string;content:string;updated_at?:string}>(`/reports/director/${encodeURIComponent(month)}`,{method:'PUT',body:JSON.stringify({content})}),
   comments:(id:string,cursor='')=>request<Page<Comment>>(`/tasks/${encodeURIComponent(id)}/comments?limit=50&cursor=${encodeURIComponent(cursor)}`),
   addComment:(id:string,content:string)=>request<Comment>(`/tasks/${encodeURIComponent(id)}/comments`,{method:'POST',body:JSON.stringify({content})}),
   editComment:(id:string,content:string)=>request<Comment>(`/tasks/comments/${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify({content})}),
