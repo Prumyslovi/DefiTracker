@@ -73,3 +73,10 @@ type Meeting struct {
 	SubmitterParticipants []SubmitterParticipant `json:"submitter_participants"`
 	ExternalParticipants []ExternalParticipant `json:"external_participants"`
 }
+
+type SubmitterOption struct {
+	ID string `json:"id"`
+	FirstName string `json:"first_name"`
+	LastName string `json:"last_name"`
+	Department string `json:"department"`
+}
