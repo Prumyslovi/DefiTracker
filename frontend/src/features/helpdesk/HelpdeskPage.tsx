@@ -7,7 +7,6 @@ import type {HelpdeskRequest,HelpdeskStatus} from '../../types'
 import {DatePicker} from '../../shared/ui/DatePicker'
 import {FileAttachmentList} from '../../shared/ui/FileAttachmentList'
 import {NotesRichEditor} from '../notes/NotesRichEditor'
-import {NoteBody} from '../notes/NotesWindowHost'
 
 const statusLabels:Record<HelpdeskStatus,string>={new:'Новая',under_review:'На рассмотрении',accepted:'Принята · в работе',deferred:'Отложена',rejected:'Отказ',completed:'Выполнена'}
 const impactLabels={financial_risk:'Риск финансовых потерь',work_blocked:'Невозможно работать',regulatory:'Нормативные требования',time_optimization:'Оптимизация времени',work_convenience:'Удобство работы'}
