@@ -21,6 +21,7 @@ func(s *Service)UpdateDetails(ctx context.Context,id,actor string,in DetailsInpu
 }
 func(s *Service)UpdateStatus(ctx context.Context,id,actor string,in StatusInput)(*Request,error){if !domain.ValidUUID(id)||!domain.ValidUUID(actor){return nil,ErrInvalidInput};in.Reason=strings.TrimSpace(in.Reason);switch in.Status{case "under_review","accepted":case "rejected":if in.Reason==""{return nil,ErrInvalidInput};case "deferred":if in.DeferredUntil==nil||!in.DeferredUntil.After(time.Now()){return nil,ErrInvalidInput};default:return nil,ErrInvalidInput};return s.repo.UpdateStatus(ctx,id,actor,in)}
 func(s *Service)LinkTask(ctx context.Context,id,task,actor string)(*Request,error){if !domain.ValidUUID(id)||!domain.ValidUUID(task)||!domain.ValidUUID(actor){return nil,ErrInvalidInput};return s.repo.LinkTask(ctx,id,task,actor)}
+func(s *Service)UnlinkTask(ctx context.Context,id,task,actor string)error{if !domain.ValidUUID(id)||!domain.ValidUUID(task)||!domain.ValidUUID(actor){return ErrInvalidInput};return s.repo.UnlinkTask(ctx,id,task,actor)}
 func(s *Service)Events(ctx context.Context,id string)([]Event,error){if !domain.ValidUUID(id){return nil,ErrInvalidInput};return s.repo.Events(ctx,id)}
 func(s *Service)PublicNotifications(ctx context.Context,hash string)([]Notification,error){return s.repo.PublicNotifications(ctx,hash)}
 func(s *Service)MarkPublicNotificationsRead(ctx context.Context,hash string)error{return s.repo.MarkPublicNotificationsRead(ctx,hash)}
