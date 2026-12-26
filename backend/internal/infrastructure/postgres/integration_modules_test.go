@@ -562,12 +562,12 @@ func TestDirectorReportUpsertOnePerMonthPostgres(t *testing.T) {
 	}
 
 	var count int
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM director_reports WHERE report_month=$1`, month.Format("2006-01-02")).Scan(&count); err != nil {
+		t.Fatalf("подсчёт записей отчёта: %v", err)
+	}
 	var createdBy, updatedBy string
-	if err := pool.QueryRow(ctx, `
-		SELECT COUNT(*), MIN(created_by)::text, MIN(updated_by)::text
-		FROM director_reports WHERE report_month=$1
-	`, month.Format("2006-01-02")).Scan(&count, &createdBy, &updatedBy); err != nil {
-		t.Fatalf("проверка записи отчёта: %v", err)
+	if err := pool.QueryRow(ctx, `SELECT created_by::text, updated_by::text FROM director_reports WHERE report_month=$1`, month.Format("2006-01-02")).Scan(&createdBy, &updatedBy); err != nil {
+		t.Fatalf("чтение авторов отчёта: %v", err)
 	}
 	if count != 1 || createdBy != firstAuthor || updatedBy != secondAuthor {
 		t.Fatalf("должна остаться одна запись с исходным автором и новым редактором: count=%d created_by=%s updated_by=%s", count, createdBy, updatedBy)
