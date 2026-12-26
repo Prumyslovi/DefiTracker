@@ -226,6 +226,7 @@ Seed не запускается автоматически. Он добавля
 - [Контракты API](docs/API_CONTRACTS.md)
 - [Развёртывание на Debian](docs/DEPLOYMENT_DEBIAN.md)
 - [Версионирование и ветки](docs/VERSIONING.md)
+- [Журнал изменений функциональной ветки](docs/CHANGELOG.md)
 
 ## Безопасность и данные
 
