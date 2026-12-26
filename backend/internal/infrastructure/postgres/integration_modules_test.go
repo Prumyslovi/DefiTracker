@@ -439,9 +439,20 @@ func TestMeetingInvitationsResponsesAndReschedulePostgres(t *testing.T) {
 	publicItems,err=service.PublicList(ctx,tokenHash);if err!=nil{t.Fatal(err)}
 	if publicItems[0].MyResponse!="attending"{t.Fatalf("ответ заявителя не сохранён: %+v",publicItems[0])}
 
+	directStart:=submitterStart.Add(2*time.Hour)
+	directEnd:=directStart.Add(time.Hour)
+	if err:=service.Reschedule(ctx,invitee,created.ID,directStart,directEnd);err!=meetingapp.ErrForbidden{t.Fatalf("обычный участник не должен напрямую переносить встречу: %v",err)}
+	if err:=service.Reschedule(ctx,creator,created.ID,directStart,directEnd);err!=nil{t.Fatalf("прямой перенос организатором: %v",err)}
+	items,err=repository.List(ctx,creator);if err!=nil{t.Fatal(err)}
+	if !items[0].StartsAt.Equal(directStart){t.Fatalf("организатор не изменил время встречи: %s",items[0].StartsAt)}
+	responses=map[string]string{}
+	for _,person:=range items[0].InternalParticipants{responses[person.UserID]=person.Response}
+	if responses[creator]!="attending"||responses[invitee]!="pending"{t.Fatalf("после прямого переноса организатор должен остаться подтверждённым, остальные ответить заново: %+v",responses)}
+	if items[0].SubmitterParticipants[0].Response!="pending"{t.Fatalf("заявитель должен подтвердить новое время: %+v",items[0].SubmitterParticipants[0])}
+
 	moscow, err := time.LoadLocation("Europe/Moscow")
 	if err != nil { t.Fatalf("загрузка часового пояса: %v", err) }
-	meetingDate := submitterStart.In(moscow)
+	meetingDate := directStart.In(moscow)
 	dashboard, err := NewAnalyticsRepository(appPool).Dashboard(ctx, "", meetingDate, meetingDate)
 	if err != nil { t.Fatalf("загрузка аналитики встреч: %v", err) }
 	foundInvitee := false
