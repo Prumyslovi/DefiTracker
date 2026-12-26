@@ -2,7 +2,7 @@ import { writeClientLog } from './logger'
 import type { Comment, Dashboard, HistoryItem, HistoryReportItem, Notification, Page, RecurringOccurrence, RecurringSeries, RecurringSeriesComment, Task, User } from './types'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
-import type { GlobalSearchResult, Note, HelpdeskRequest, PublicHelpdeskRequest, HelpdeskSubmitter, HelpdeskEvent, HelpdeskNotification } from './types'
+import type { GlobalSearchResult, Note, HelpdeskRequest, PublicHelpdeskRequest, HelpdeskSubmitter, HelpdeskEvent, HelpdeskNotification, Meeting, MeetingCreateInput, MeetingResponseInput } from './types'
 
 type Tokens = { access_token: string; refresh_token: string; expires_in: number; user: User }
 let accessToken: string | null = null
@@ -124,6 +124,11 @@ export const api = {
   publicHelpdeskRequests:(token:string)=>request<{items:PublicHelpdeskRequest[]}>('/helpdesk/form/'+encodeURIComponent(token)+'/requests',{},false),
   submitHelpdesk:(token:string,input:unknown)=>request<HelpdeskRequest>('/helpdesk/form/'+encodeURIComponent(token)+'/requests',{method:'POST',body:JSON.stringify(input)},false),
   publicHelpdeskNotifications:(token:string)=>request<{items:HelpdeskNotification[]}>('/helpdesk/form/'+encodeURIComponent(token)+'/notifications',{},false),
+  publicHelpdeskMeetings:(token:string)=>request<{items:Meeting[]}>('/helpdesk/form/'+encodeURIComponent(token)+'/meetings',{},false),
+  respondPublicMeeting:(token:string,id:string,input:MeetingResponseInput)=>request<void>('/helpdesk/form/'+encodeURIComponent(token)+'/meetings/'+encodeURIComponent(id)+'/response',{method:'PATCH',body:JSON.stringify(input)},false),
+  meetings:()=>request<{items:Meeting[]}>('/meetings'),
+  createMeeting:(input:MeetingCreateInput)=>request<Meeting>('/meetings',{method:'POST',body:JSON.stringify(input)}),
+  respondMeeting:(id:string,input:MeetingResponseInput)=>request<void>('/meetings/'+encodeURIComponent(id)+'/response',{method:'PATCH',body:JSON.stringify(input)}),
   uploadHelpdeskAttachment:(token:string,id:string,file:File)=>{const body=new FormData();body.append('file',file);return request<{id:string;name:string;media_type:string;size_bytes:number}>('/helpdesk/form/'+encodeURIComponent(token)+'/requests/'+encodeURIComponent(id)+'/attachments',{method:'POST',body},false)},
   uploadHelpdeskRequestAttachment:(id:string,file:File)=>{const body=new FormData();body.append('file',file);return request<{id:string;name:string;media_type:string;size_bytes:number}>('/helpdesk/requests/'+encodeURIComponent(id)+'/attachments',{method:'POST',body})},
   deleteHelpdeskAttachment:(id:string,attachmentId:string)=>request<void>('/helpdesk/requests/'+encodeURIComponent(id)+'/attachments/'+encodeURIComponent(attachmentId),{method:'DELETE'}),
