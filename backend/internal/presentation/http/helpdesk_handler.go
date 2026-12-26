@@ -56,7 +56,7 @@ func(h *HelpdeskHandler)UploadAttachment(c *gin.Context){
  c.Request.Body=http.MaxBytesReader(c.Writer,c.Request.Body,52<<20)
  hash:=tokenHash(c.Param("token"))
  var submitterID string
- err:=h.pool.QueryRow(c.Request.Context(),`SELECT id::text FROM helpdesk_submitters WHERE access_token_hash=$1 AND is_active=TRUE`,hash).Scan(&submitterID)
+ err:=h.pool.QueryRow(c.Request.Context(),`SELECT id::text FROM helpdesk_submitters s WHERE s.is_active=TRUE AND (s.access_token_hash=$1 OR EXISTS(SELECT 1 FROM helpdesk_submitter_token_history h WHERE h.submitter_id=s.id AND h.token_hash=$1))`,hash).Scan(&submitterID)
  if err!=nil{c.JSON(404,gin.H{"error":"helpdesk item not found"});return}
  file,header,err:=c.Request.FormFile("file");if err!=nil{c.JSON(400,gin.H{"error":"file is required"});return};defer file.Close()
  if header.Size<1||header.Size>50<<20{c.JSON(413,gin.H{"error":"file size must be 1-50 MiB"});return}
