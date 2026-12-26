@@ -1652,3 +1652,9 @@ input,textarea,select{font-size:14px}
 .priority-dot.priority-high{background:#E4A84F}.priority-dot.priority-critical{background:#E46D78}
 @media(max-width:1050px){.dashboard-work-widgets{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:680px){.dashboard-work-widgets{grid-template-columns:1fr}}
+
+
+.public-helpdesk-description{display:grid;gap:7px}
+.public-helpdesk-description>b,.helpdesk-admin-full>b,.helpdesk-description-field>b{display:block;color:var(--text);font-size:12px}
+.helpdesk-admin-request-form .notes-rich-editor,.public-helpdesk-form .notes-rich-editor,.helpdesk-detail-body .notes-rich-editor{min-width:0}
+.helpdesk-create-task-inline .notes-rich-editor{margin:5px 0}
