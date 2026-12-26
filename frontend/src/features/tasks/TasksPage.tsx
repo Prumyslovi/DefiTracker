@@ -120,7 +120,7 @@ export function TasksPage(p: {
   const navigate=useNavigate()
   const meetingsQuery=useQuery({queryKey:['meetings'],queryFn:api.meetings})
   const [draggedTask,setDraggedTask]=useState<string|null>(null)
-  const moveTask=useMutation({mutationFn:({id,status,reason}:{id:string;status:TaskStatus;reason?:string})=>api.transition(id,status,reason??''),onSuccess:()=>queryClient.invalidateQueries({queryKey:['tasks']}),onError:(error:Error)=>setMoveError(error.message || 'Не удалось изменить статус.')})
+  const moveTask=useMutation({mutationFn:({id,status,reason}:{id:string;status:TaskStatus;reason?:string})=>api.transition(id,status,reason??''),onSuccess:()=>{queryClient.invalidateQueries({queryKey:['tasks']});queryClient.invalidateQueries({queryKey:['dashboard-tasks']});queryClient.invalidateQueries({queryKey:['dashboard']})},onError:(error:Error)=>setMoveError(error.message || 'Не удалось изменить статус.')})
   const [moveError,setMoveError]=useState('')
   useEffect(()=>{if(!moveError)return;const timer=window.setTimeout(()=>setMoveError(''),4200);return()=>window.clearTimeout(timer)},[moveError])
   const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
