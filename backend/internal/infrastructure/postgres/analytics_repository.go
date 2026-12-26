@@ -81,7 +81,8 @@ func(r *AnalyticsRepository)Dashboard(ctx context.Context,assignedTo string,from
 					'user_id',u.id::text,'first_name',u.first_name,'last_name',u.last_name,
 					'open_tasks',COALESCE(x.open_tasks,0),'overdue_tasks',COALESCE(x.overdue_tasks,0),
 					'tasks_by_status',COALESCE(x.tasks_by_status,'{}'::jsonb),
-					'meetings_by_response',COALESCE(mt.meetings_by_response,'{}'::jsonb)
+					'meetings_by_response',COALESCE(mt.meetings_by_response,'{}'::jsonb),
+					'meetings_by_status',COALESCE(mt.meetings_by_status,'{}'::jsonb)
 				) ORDER BY u.last_name,u.first_name)
 				FROM users u
 				LEFT JOIN (
@@ -100,14 +101,16 @@ func(r *AnalyticsRepository)Dashboard(ctx context.Context,assignedTo string,from
 					FROM task_assignees a JOIN visible_tasks v ON v.id=a.task_id GROUP BY a.user_id
 				) x ON x.user_id=u.id
 				LEFT JOIN (
-					SELECT p.user_id,jsonb_build_object(
+					SELECT p.user_id,
+					jsonb_build_object('scheduled',COUNT(*) FILTER (WHERE m.status='scheduled'),'cancelled',COUNT(*) FILTER (WHERE m.status='cancelled')) AS meetings_by_status,
+					jsonb_build_object(
 						'pending',COUNT(*) FILTER (WHERE p.response='pending'),
 						'attending',COUNT(*) FILTER (WHERE p.response='attending'),
 						'not_attending',COUNT(*) FILTER (WHERE p.response='not_attending'),
 						'time_proposed',COUNT(*) FILTER (WHERE p.response='time_proposed')
 					) AS meetings_by_response
 					FROM meeting_internal_participants p JOIN meetings m ON m.id=p.meeting_id
-					WHERE m.status='scheduled' AND m.starts_at::date BETWEEN $2::date AND $3::date
+					WHERE (m.starts_at AT TIME ZONE 'Europe/Moscow')::date BETWEEN $2::date AND $3::date
 					GROUP BY p.user_id
 				) mt ON mt.user_id=u.id
 				WHERE u.is_active=TRUE AND ($1::uuid IS NULL OR u.id=$1)
