@@ -471,6 +471,10 @@ func TestMeetingInvitationsResponsesAndReschedulePostgres(t *testing.T) {
 	if !foundInvitee {
 		t.Fatalf("участник встречи отсутствует в нагрузке команды: %+v", dashboard.EmployeeLoad)
 	}
+	if err:=service.RespondInternal(ctx,invitee,created.ID,meetingapp.ResponseInput{Response:"not_attending"});err!=nil{t.Fatalf("отказ от встречи: %v",err)}
+	dashboard,err=NewAnalyticsRepository(appPool).Dashboard(ctx,invitee,meetingDate,meetingDate)
+	if err!=nil{t.Fatalf("повторная загрузка аналитики после отказа: %v",err)}
+	for _,employee:=range dashboard.EmployeeLoad{if employee.UserID==invitee&&(employee.MeetingsCount!=0||employee.MeetingsMinutes!=0||employee.MeetingsByResponse["not_attending"]!=1){t.Fatalf("отказавшаяся встреча не должна занимать время сотрудника: %+v",employee)}}
 }
 
 func TestAnalyticsLongPeriodUsesMonthlyTrendPostgres(t *testing.T) {
