@@ -69,7 +69,7 @@ func(r *MeetingRepository)Create(ctx context.Context,actor string,in meetingapp.
 }
 
 func(r *MeetingRepository)List(ctx context.Context,userID string)([]meetingapp.Meeting,error){
-	rows,err:=r.pool.Query(ctx,`SELECT DISTINCT m.id::text FROM meetings m LEFT JOIN meeting_internal_participants p ON p.meeting_id=m.id WHERE m.created_by=$1 OR p.user_id=$1 ORDER BY m.id`,userID)
+	rows,err:=r.pool.Query(ctx,`SELECT DISTINCT m.id::text FROM meetings m LEFT JOIN meeting_internal_participants p ON p.meeting_id=m.id WHERE m.created_by=$1 OR p.user_id=$1 ORDER BY m.id::text`,userID)
 	if err!=nil{return nil,err}
 	ids:=make([]string,0)
 	for rows.Next(){var id string;if err:=rows.Scan(&id);err!=nil{rows.Close();return nil,err};ids=append(ids,id)}
