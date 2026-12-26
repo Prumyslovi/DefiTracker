@@ -67,6 +67,44 @@ func(h *HelpdeskHandler)UploadAttachment(c *gin.Context){
  if err!=nil{c.JSON(404,gin.H{"error":"request not found"});return}
  c.JSON(201,gin.H{"id":aid,"name":name,"media_type":media,"size_bytes":len(data)})
 }
+func(h *HelpdeskHandler)DownloadPublicAttachment(c *gin.Context){
+ hash:=tokenHash(c.Param("token"))
+ var name,media string
+ var data []byte
+ err:=h.pool.QueryRow(c.Request.Context(),`SELECT a.original_name,a.media_type,a.data
+ FROM helpdesk_request_attachments a
+ JOIN helpdesk_requests q ON q.id=a.request_id
+ JOIN helpdesk_submitters s ON s.id=q.submitter_id
+ WHERE a.id=$1 AND q.id=$2 AND s.is_active=TRUE
+ AND (s.access_token_hash=$3 OR EXISTS(
+  SELECT 1 FROM helpdesk_submitter_token_history h
+  WHERE h.submitter_id=s.id AND h.token_hash=$3
+ ))`,c.Param("attachment_id"),c.Param("id"),hash).Scan(&name,&media,&data)
+ if err!=nil{c.Status(http.StatusNotFound);return}
+ if media=="image/png"||media=="image/jpeg"||media=="image/gif"||media=="image/webp"||media=="image/bmp"||media=="application/pdf"{
+  c.Header("Content-Disposition","inline")
+ }else{
+  c.Header("Content-Disposition","attachment")
+ }
+ c.Header("X-Content-Type-Options","nosniff")
+ c.Data(http.StatusOK,media,data)
+}
+
+func(h *HelpdeskHandler)DeletePublicAttachment(c *gin.Context){
+ hash:=tokenHash(c.Param("token"))
+ tag,err:=h.pool.Exec(c.Request.Context(),`DELETE FROM helpdesk_request_attachments a
+ USING helpdesk_requests q,helpdesk_submitters s
+ WHERE a.id=$1 AND a.request_id=$2 AND q.id=a.request_id
+ AND s.id=q.submitter_id AND s.is_active=TRUE
+ AND (s.access_token_hash=$3 OR EXISTS(
+  SELECT 1 FROM helpdesk_submitter_token_history h
+  WHERE h.submitter_id=s.id AND h.token_hash=$3
+ ))`,c.Param("attachment_id"),c.Param("id"),hash)
+ if err!=nil{c.JSON(http.StatusInternalServerError,gin.H{"error":"could not delete attachment"});return}
+ if tag.RowsAffected()==0{c.JSON(http.StatusNotFound,gin.H{"error":"attachment not found"});return}
+ c.Status(http.StatusNoContent)
+}
+
 func(h *HelpdeskHandler)UploadAdminAttachment(c *gin.Context){
  c.Request.Body=http.MaxBytesReader(c.Writer,c.Request.Body,52<<20)
  file,header,err:=c.Request.FormFile("file");if err!=nil{c.JSON(400,gin.H{"error":"file is required"});return};defer file.Close()
