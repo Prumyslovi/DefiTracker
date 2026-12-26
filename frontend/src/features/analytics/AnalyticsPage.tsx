@@ -173,7 +173,7 @@ export function AnalyticsPage() {
   )).sort(urgencyOrder)
   const planningTasks = teamTasks.filter(task => task.status === 'planned').sort(dueOrder)
   const unassignedTasks = teamTasks.filter(task => task.assignee_ids.length === 0 && isOpenTask(task)).sort(urgencyOrder)
-  const upcomingDeadlines = teamTasks.filter(task => Boolean(task.planned_due_date) && isOpenTask(task) && String(task.planned_due_date).slice(0, 10) >= today && String(task.planned_due_date).slice(0, 10) <= deadlineEnd).sort(dueOrder).slice(0, 6)
+  const upcomingDeadlines = teamTasks.filter(task => Boolean(task.planned_due_date) && isOpenTask(task) && String(task.planned_due_date).slice(0, 10) >= today && String(task.planned_due_date).slice(0, 10) <= deadlineEnd).sort(dueOrder)
   const teamMeetings = (meetingsQuery.data?.items ?? []).filter(meeting => !employee || meeting.internal_participants.some(person => person.user_id === employee))
   const upcomingMeetings = teamMeetings.filter(meeting => meeting.status === 'scheduled' && new Date(meeting.starts_at).getTime() >= Date.now() && new Date(meeting.starts_at).getTime() <= deadlineLimit.getTime()).sort((a, b) => a.starts_at.localeCompare(b.starts_at))
   const todayMeetings = teamMeetings.filter(meeting => meeting.status === 'scheduled' && toLocalDate(new Date(meeting.starts_at)) === today)
