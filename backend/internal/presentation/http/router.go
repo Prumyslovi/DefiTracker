@@ -88,6 +88,10 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
 
 	tasks := api.Group("/tasks", AuthMiddleware(tokenManager, pool))
 	tasks.GET("", taskHandler.List)
+ tasks.GET("/:id/attachments", taskHandler.ListAttachments)
+ tasks.POST("/:id/attachments", taskHandler.UploadAttachment)
+ tasks.GET("/:id/attachments/:attachment_id", taskHandler.DownloadAttachment)
+ tasks.DELETE("/:id/attachments/:attachment_id", taskHandler.DeleteAttachment)
 	tasks.POST("", taskHandler.Create)
 	tasks.PATCH("/comments/:comment_id", taskHandler.EditComment)
 	tasks.GET("/:id/helpdesk-requests", taskHandler.HelpdeskRequests)
