@@ -134,9 +134,9 @@ export function AnalyticsPage() {
   const [employee, setEmployee] = useState(() => currentUser?.role === 'admin' ? '' : currentUser?.id ?? '')
   const navigate = useNavigate()
   const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
-  const dashboardTasksQuery = useQuery({ queryKey: ['dashboard-tasks'], queryFn: () => fetchAllTasks(new URLSearchParams({ type: 'standard' })) })
-  const meetingsQuery = useQuery({ queryKey: ['dashboard-meetings'], queryFn: api.meetings })
-  const helpdeskQuery = useQuery({ queryKey: ['dashboard-helpdesk'], queryFn: api.helpdeskRequests, enabled: currentUser?.role === 'admin' })
+  const dashboardTasksQuery = useQuery({ queryKey: ['dashboard-tasks'], queryFn: () => fetchAllTasks(new URLSearchParams({ type: 'standard' })), refetchInterval: 60000 })
+  const meetingsQuery = useQuery({ queryKey: ['dashboard-meetings'], queryFn: api.meetings, refetchInterval: 60000 })
+  const helpdeskQuery = useQuery({ queryKey: ['dashboard-helpdesk'], queryFn: api.helpdeskRequests, enabled: currentUser?.role === 'admin', refetchInterval: 30000 })
   const period = useMemo(() => {
     const end = toLocalDate(new Date())
     if (periodMode === 'all') return { from: '1970-01-01', to: end }
@@ -148,6 +148,7 @@ export function AnalyticsPage() {
   const query = useQuery({
     queryKey: ['dashboard', period.from, period.to, employee],
     queryFn: () => api.dashboard(period.from, period.to, employee),
+    refetchInterval: 60000,
   })
   const data = query.data
   const selectedEmployee = directory.data?.items.find(person => person.id === employee)
