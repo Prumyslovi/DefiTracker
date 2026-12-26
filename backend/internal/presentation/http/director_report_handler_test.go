@@ -34,7 +34,9 @@ func TestDirectorReportCanBeSavedAndUpdatedPostgres(t *testing.T) {
 	router:=gin.New()
 	router.PUT("/reports/director/:month",func(c *gin.Context){c.Set("user_id",actor);handler.Save(c)})
 	router.GET("/reports/director/:month",handler.Get)
-	month:=time.Now().Format("2006-01")
+	month:="2099-11"
+	if _,err:=adminPool.Exec(ctx,`DELETE FROM director_reports WHERE report_month=$1`,month+"-01");err!=nil{t.Fatal(err)}
+	t.Cleanup(func(){_,_=adminPool.Exec(context.Background(),`DELETE FROM director_reports WHERE report_month=$1`,month+"-01")})
 	for _,content:=range []string{"Первый вариант","Обновлённый вариант"}{
 		body,_:=json.Marshal(map[string]string{"content":content})
 		request:=httptest.NewRequest(http.MethodPut,"/reports/director/"+month,bytes.NewReader(body))
