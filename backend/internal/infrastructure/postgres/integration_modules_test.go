@@ -207,4 +207,7 @@ func TestAnalyticsAndDeadlineNotificationsPostgres(t *testing.T) {
 	if selectedView.CreatedInPeriod != 1 || selectedView.CompletedInPeriod < 2 {
 		t.Fatalf("employee filter must include only tasks assigned to that employee: %+v", selectedView)
 	}
+	if len(selectedView.EmployeeLoad) != 1 || selectedView.EmployeeLoad[0].TasksByStatus["planned"] < 1 || selectedView.EmployeeLoad[0].TasksByStatus["successful"] < 1 {
+		t.Fatalf("employee load must include task counts for each status: %+v", selectedView.EmployeeLoad)
+	}
 }
