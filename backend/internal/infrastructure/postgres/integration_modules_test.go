@@ -255,6 +255,20 @@ func TestHelpdeskTaskCanBeUnlinkedPostgres(t *testing.T) {
 	`, requestID).Scan(&attachmentID); err != nil {
 		t.Fatalf("create helpdesk attachment: %v", err)
 	}
+	var attachmentData []byte
+	if err := appPool.QueryRow(ctx, `SELECT data FROM helpdesk_request_attachments WHERE id=$1`, attachmentID).Scan(&attachmentData); err != nil {
+		t.Fatalf("read helpdesk attachment content: %v", err)
+	}
+	if string(attachmentData) != "a" {
+		t.Fatalf("helpdesk attachment content was not preserved: %q", attachmentData)
+	}
+	publicRequests, err := helpdeskRepository.PublicRequests(ctx, newTokenHash)
+	if err != nil {
+		t.Fatalf("list public requests with attachments: %v", err)
+	}
+	if len(publicRequests) != 1 || len(publicRequests[0].Attachments) != 1 || publicRequests[0].Attachments[0].ID != attachmentID {
+		t.Fatalf("public request must include its attachment metadata: %+v", publicRequests)
+	}
 	deleted, err := appPool.Exec(ctx, `DELETE FROM helpdesk_request_attachments WHERE id=$1 AND request_id=$2`, attachmentID, requestID)
 	if err != nil {
 		t.Fatalf("delete helpdesk attachment through application role: %v", err)
