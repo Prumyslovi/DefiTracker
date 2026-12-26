@@ -212,3 +212,52 @@ func TestAnalyticsAndDeadlineNotificationsPostgres(t *testing.T) {
 		t.Fatalf("employee load must include task counts for each status: %+v", selectedView.EmployeeLoad)
 	}
 }
+
+func TestHelpdeskTaskCanBeUnlinkedPostgres(t *testing.T) {
+	pool, ctx := openIntegrationPool(t)
+	appPool := openIntegrationAppPool(t)
+	actor := createIntegrationUser(t, pool, ctx)
+
+	var submitterID, requestID string
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO helpdesk_submitters(first_name,last_name,department,access_token_hash,created_by)
+		VALUES('Тест','Заявитель','ИТ',encode(gen_random_bytes(32),'hex'),$1)
+		RETURNING id::text
+	`, actor).Scan(&submitterID); err != nil {
+		t.Fatalf("create helpdesk submitter: %v", err)
+	}
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO helpdesk_requests(submitter_id,title,description,impact,status)
+		VALUES($1,'Тестовая заявка','Описание для проверки связи задач','work_convenience','new')
+		RETURNING id::text
+	`, submitterID).Scan(&requestID); err != nil {
+		t.Fatalf("create helpdesk request: %v", err)
+	}
+
+	task, err := NewTaskRepository(appPool).Create(ctx, actor, taskapp.CreateInput{
+		Title: "Задача для проверки отвязки",
+		Priority: "normal",
+	})
+	if err != nil {
+		t.Fatalf("create linked task: %v", err)
+	}
+
+	repository := NewHelpdeskRepository(appPool)
+	linked, err := repository.LinkTask(ctx, requestID, task.ID, actor)
+	if err != nil {
+		t.Fatalf("link task to request: %v", err)
+	}
+	if len(linked.Tasks) != 1 || linked.Tasks[0].TaskID != task.ID {
+		t.Fatalf("task was not linked: %+v", linked.Tasks)
+	}
+	if err := repository.UnlinkTask(ctx, requestID, task.ID, actor); err != nil {
+		t.Fatalf("unlink task from request: %v", err)
+	}
+	updated, err := repository.Get(ctx, requestID)
+	if err != nil {
+		t.Fatalf("reload request after unlink: %v", err)
+	}
+	if len(updated.Tasks) != 0 {
+		t.Fatalf("task link remains after unlink: %+v", updated.Tasks)
+	}
+}
