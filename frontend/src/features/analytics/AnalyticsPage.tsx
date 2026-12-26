@@ -10,6 +10,8 @@ const STATUS_COLORS: Record<TaskStatus, string> = {
   planned: '#8290A3', in_progress: '#4C9BE8', reassessment: '#E4A84F',
   testing: '#A78BFA', successful: '#35B58A', not_relevant: '#697386',
 }
+const MEETING_RESPONSE_LABELS={pending:'Ожидает ответа',attending:'Подтверждено',not_attending:'Отказ',time_proposed:'Предложен перенос'}
+const MEETING_RESPONSE_COLORS={pending:'#8290A3',attending:'#35B58A',not_attending:'#E46D78',time_proposed:'#E4A84F'}
 const PRIORITY_COLORS: Record<Priority, string> = {
   undefined:'#8290A3', low: '#8290A3', normal: '#4C9BE8', high: '#E4A84F', critical: '#E46D78',
 }
@@ -139,7 +141,7 @@ export function AnalyticsPage() {
             <div className="employee-load-track" role="img" aria-label={user.last_name + ' ' + user.first_name + ': ' + STATUSES.map(status => STATUS_LABELS[status] + ' — ' + (user.tasks_by_status?.[status] ?? 0)).join(', ')}>
               {STATUSES.map(status => { const count = user.tasks_by_status?.[status] ?? 0; return count > 0 ? <i key={status} title={STATUS_LABELS[status] + ': ' + count} style={{ width: (count / Math.max(1,total) * 100) + '%', background: STATUS_COLORS[status] }}/> : null })}
             </div>
-            <div className="employee-load-counts">{STATUSES.filter(status => (user.tasks_by_status?.[status] ?? 0) > 0).map(status => <span key={status}><i style={{ background: STATUS_COLORS[status] }}/>{STATUS_LABELS[status]}: <b>{user.tasks_by_status?.[status]}</b></span>)}{user.overdue_tasks > 0 && <span className="employee-load-overdue">Просрочено: <b>{user.overdue_tasks}</b></span>}</div>
+            <div className="employee-load-counts">{STATUSES.filter(status => (user.tasks_by_status?.[status] ?? 0) > 0).map(status => <span key={status}><i style={{ background: STATUS_COLORS[status] }}/>{STATUS_LABELS[status]}: <b>{user.tasks_by_status?.[status]}</b></span>)}{user.overdue_tasks > 0 && <span className="employee-load-overdue">Просрочено: <b>{user.overdue_tasks}</b></span>}</div>{Object.values(user.meetings_by_response??{}).some(count=>(count??0)>0)&&<><div className="employee-load-meeting-track">{Object.entries(MEETING_RESPONSE_LABELS).map(([response,label])=>{const count=user.meetings_by_response?.[response as keyof typeof MEETING_RESPONSE_LABELS]??0;const totalMeetings=Object.values(user.meetings_by_response??{}).reduce((sum,value)=>sum+(value??0),0);return count>0?<i key={response} title={label+': '+count} style={{width:(count/Math.max(1,totalMeetings)*100)+'%',background:MEETING_RESPONSE_COLORS[response as keyof typeof MEETING_RESPONSE_COLORS]}}/>:null})}</div><div className="employee-load-counts">{Object.entries(MEETING_RESPONSE_LABELS).map(([response,label])=>{const count=user.meetings_by_response?.[response as keyof typeof MEETING_RESPONSE_LABELS]??0;return count>0?<span key={response}><i style={{background:MEETING_RESPONSE_COLORS[response as keyof typeof MEETING_RESPONSE_COLORS]}}/>{label}: <b>{count}</b></span>:null})}</div></>}
           </div>
         })}</div>}
       </section>
