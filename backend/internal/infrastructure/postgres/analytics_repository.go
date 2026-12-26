@@ -108,10 +108,10 @@ func(r *AnalyticsRepository)Dashboard(ctx context.Context,assignedTo string,from
 					SELECT p.user_id,
 					jsonb_build_object('scheduled',COUNT(*) FILTER (WHERE m.status='scheduled'),'cancelled',COUNT(*) FILTER (WHERE m.status='cancelled')) AS meetings_by_status,
 					jsonb_build_object(
-						'pending',COUNT(*) FILTER (WHERE p.response='pending'),
-						'attending',COUNT(*) FILTER (WHERE p.response='attending'),
-						'not_attending',COUNT(*) FILTER (WHERE p.response='not_attending'),
-						'time_proposed',COUNT(*) FILTER (WHERE p.response='time_proposed')
+						'pending',COUNT(*) FILTER (WHERE m.status='scheduled' AND p.response='pending'),
+						'attending',COUNT(*) FILTER (WHERE m.status='scheduled' AND p.response='attending'),
+						'not_attending',COUNT(*) FILTER (WHERE m.status='scheduled' AND p.response='not_attending'),
+						'time_proposed',COUNT(*) FILTER (WHERE m.status='scheduled' AND p.response='time_proposed')
 					) AS meetings_by_response
 					FROM meeting_internal_participants p JOIN meetings m ON m.id=p.meeting_id
 					WHERE (m.starts_at AT TIME ZONE 'Europe/Moscow')::date BETWEEN $2::date AND $3::date
