@@ -52,7 +52,7 @@ func(h *MeetingHandler)RespondSubmitter(c *gin.Context){
 func meetingError(c *gin.Context,err error){
 	switch{
 	case errors.Is(err,meetingapp.ErrInvalidInput):c.JSON(http.StatusBadRequest,gin.H{"error":"Проверьте данные встречи и время её проведения."})
-	case errors.Is(err,meetingapp.ErrForbidden):c.JSON(http.StatusForbidden,gin.H{"error":"Только организатор может одобрить перенос встречи."})
+	case errors.Is(err,meetingapp.ErrForbidden):c.JSON(http.StatusForbidden,gin.H{"error":"forbidden"})
 	case errors.Is(err,meetingapp.ErrNotFound):c.JSON(http.StatusNotFound,gin.H{"error":"Встреча или участник не найдены."})
 	case errors.Is(err,meetingapp.ErrConflict):c.JSON(http.StatusConflict,gin.H{"error":"Нельзя изменить ответ для этой встречи."})
 	default:c.JSON(http.StatusInternalServerError,gin.H{"error":"Не удалось выполнить действие со встречей."})
