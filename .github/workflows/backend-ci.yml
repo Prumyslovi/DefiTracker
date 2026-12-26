@@ -58,6 +58,11 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/init/002_notification_request_reference.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/001_performance_indexes.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/002_task_assignee_permissions.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/014_helpdesk_unlink_task.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/015_helpdesk_schema_normalization.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/016_helpdesk_attachment_delete.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/017_task_attachments.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/018_director_reports.sql
 
       - name: Verify dependencies
         working-directory: backend
