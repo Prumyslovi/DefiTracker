@@ -146,8 +146,9 @@ export function TasksPage(p: {
   const calendarOffset=(calendarMonth.getDay()+6)%7
   const calendarDays=Array.from({length:42},(_,index)=>new Date(calendarMonth.getFullYear(),calendarMonth.getMonth(),index-calendarOffset+1))
   const calendarTasks=useMemo(()=>visibleTasks.filter(task=>Boolean(task.planned_start_date)),[visibleTasks])
-  const calendarRangeStart=dateValue(calendarDays[0])
-  const calendarRangeEnd=dateValue(calendarDays[calendarDays.length-1])
+  const calendarRangeStart=[calendarDays[0].getFullYear(),String(calendarDays[0].getMonth()+1).padStart(2,'0'),String(calendarDays[0].getDate()).padStart(2,'0')].join('-')
+  const calendarLastDay=calendarDays[calendarDays.length-1]
+  const calendarRangeEnd=[calendarLastDay.getFullYear(),String(calendarLastDay.getMonth()+1).padStart(2,'0'),String(calendarLastDay.getDate()).padStart(2,'0')].join('-')
   const calendarTaskLanes=useMemo(()=>{
     const candidates=calendarTasks.map(task=>({id:task.id,start:dateValue(task.planned_start_date),end:dateValue(task.planned_due_date)||dateValue(task.planned_start_date)}))
       .filter(task=>task.start&&task.end&&task.start<=calendarRangeEnd&&task.end>=calendarRangeStart)
