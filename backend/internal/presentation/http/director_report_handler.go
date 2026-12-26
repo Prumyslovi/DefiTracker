@@ -1,53 +1,57 @@
 package http
 
 import (
+	"errors"
+	"log"
 	"net/http"
-	"time"
+
+	reportsapp "defitracker/internal/application/reports"
 
 	"github.com/gin-gonic/gin"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type DirectorReportHandler struct { pool *pgxpool.Pool }
-
-func NewDirectorReportHandler(pool *pgxpool.Pool) *DirectorReportHandler {
-	return &DirectorReportHandler{pool:pool}
+type DirectorReportHandler struct {
+	service *reportsapp.Service
 }
 
-type directorReportResponse struct {
-	Month string `json:"month"`
-	Content string `json:"content"`
-	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+func NewDirectorReportHandler(service *reportsapp.Service) *DirectorReportHandler {
+	return &DirectorReportHandler{service: service}
 }
 
 func (h *DirectorReportHandler) Get(c *gin.Context) {
 	month := c.Param("month")
-	parsed,err := time.Parse("2006-01",month)
-	if err != nil { c.JSON(http.StatusBadRequest,gin.H{"error":"month must use YYYY-MM"}); return }
-	var result directorReportResponse
-	result.Month=month
-	err=h.pool.QueryRow(c.Request.Context(),`SELECT content,updated_at FROM director_reports WHERE report_month=$1`,parsed.Format("2006-01-02")).Scan(&result.Content,&result.UpdatedAt)
-	if err==pgx.ErrNoRows { c.JSON(http.StatusOK,result); return }
-	if err!=nil { c.JSON(http.StatusInternalServerError,gin.H{"error":"director report unavailable"}); return }
-	c.JSON(http.StatusOK,result)
+	result, err := h.service.Get(c.Request.Context(), month)
+	if err != nil {
+		directorReportError(c, err, "get", month)
+		return
+	}
+	c.JSON(http.StatusOK, result)
 }
 
 func (h *DirectorReportHandler) Save(c *gin.Context) {
-	month:=c.Param("month")
-	parsed,err:=time.Parse("2006-01",month)
-	if err!=nil { c.JSON(http.StatusBadRequest,gin.H{"error":"month must use YYYY-MM"}); return }
-	var input struct { Content string `json:"content"` }
-	if err:=c.ShouldBindJSON(&input);err!=nil { c.JSON(http.StatusBadRequest,gin.H{"error":"invalid report content"}); return }
-	if len(input.Content)>100000 { c.JSON(http.StatusRequestEntityTooLarge,gin.H{"error":"report content must not exceed 100000 characters"}); return }
-	var result directorReportResponse
-	result.Month=month
-	err=h.pool.QueryRow(c.Request.Context(),`
-		INSERT INTO director_reports(report_month,content,created_by,updated_by)
-		VALUES($1,$2,$3,$3)
-		ON CONFLICT(report_month) DO UPDATE SET content=EXCLUDED.content,updated_by=EXCLUDED.updated_by,updated_at=NOW()
-		RETURNING content,updated_at
-	`,parsed.Format("2006-01-02"),input.Content,c.GetString("user_id")).Scan(&result.Content,&result.UpdatedAt)
-	if err!=nil { c.JSON(http.StatusInternalServerError,gin.H{"error":"director report could not be saved"}); return }
-	c.JSON(http.StatusOK,result)
+	var input struct {
+		Content string `json:"content"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid director report input"})
+		return
+	}
+	result, err := h.service.Save(c.Request.Context(), c.Param("month"), input.Content, c.GetString("user_id"))
+	if err != nil {
+		directorReportError(c, err, "save", c.Param("month"))
+		return
+	}
+	c.JSON(http.StatusOK, result)
+}
+
+func directorReportError(c *gin.Context, err error, operation, month string) {
+	switch {
+	case errors.Is(err, reportsapp.ErrInvalidInput):
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid director report input"})
+	case errors.Is(err, reportsapp.ErrContentTooLarge):
+		c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": "director report content is too large"})
+	default:
+		log.Printf("Ошибка отчёта директора: request_id=%s operation=%s month=%q error=%+v", c.GetString(requestIDKey), operation, month, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "director report operation failed", "request_id": c.GetString(requestIDKey)})
+	}
 }
