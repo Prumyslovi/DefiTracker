@@ -234,6 +234,22 @@ func TestHelpdeskTaskCanBeUnlinkedPostgres(t *testing.T) {
 		t.Fatalf("create helpdesk request: %v", err)
 	}
 
+	var attachmentID string
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO helpdesk_request_attachments(request_id,storage_key,original_name,media_type,size_bytes,sha256,data)
+		VALUES($1,gen_random_uuid()::text,'test.txt','text/plain',1,repeat('a',64),decode('61','hex'))
+		RETURNING id::text
+	`, requestID).Scan(&attachmentID); err != nil {
+		t.Fatalf("create helpdesk attachment: %v", err)
+	}
+	deleted, err := appPool.Exec(ctx, `DELETE FROM helpdesk_request_attachments WHERE id=$1 AND request_id=$2`, attachmentID, requestID)
+	if err != nil {
+		t.Fatalf("delete helpdesk attachment through application role: %v", err)
+	}
+	if deleted.RowsAffected() != 1 {
+		t.Fatalf("expected one deleted attachment, got %d", deleted.RowsAffected())
+	}
+
 	task, err := NewTaskRepository(appPool).Create(ctx, actor, taskapp.CreateInput{
 		Title: "Задача для проверки отвязки",
 		Priority: "normal",
