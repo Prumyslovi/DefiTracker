@@ -16,7 +16,7 @@ function NotesCodeBlockView({node}:NodeViewProps){
  const [copyLabel,setCopyLabel]=useState('Копировать')
  const lineCount=node.textContent.split('\\n').length
  async function copy(){try{await navigator.clipboard.writeText(node.textContent);setCopyLabel('Скопировано');window.setTimeout(()=>setCopyLabel('Копировать'),1500)}catch{setCopyLabel('Не удалось скопировать');window.setTimeout(()=>setCopyLabel('Копировать'),1800)}}
- return <NodeViewWrapper className="notes-editor-code-block"><header contentEditable={false}><span>{node.attrs.language||'Код'}</span><div><button type="button" onClick={()=>void copy()}>{copyLabel}</button>{lineCount>20&&<button type="button" onClick={()=>setExpanded(value=>!value)}>{expanded?'Свернуть':'Развернуть'}</button>}</div></header><pre className={lineCount>20&&!expanded?'is-folded':''}><NodeViewContent as="code"/></pre></NodeViewWrapper>
+ return <NodeViewWrapper className="notes-editor-code-block"><header contentEditable={false}><span>{node.attrs.language||'Код'}</span><div><button type="button" onClick={()=>void copy()}>{copyLabel}</button>{lineCount>20&&<button type="button" onClick={()=>setExpanded(value=>!value)}>{expanded?'Свернуть':'Развернуть'}</button>}</div></header><pre className={lineCount>20&&!expanded?'is-folded':''}><NodeViewContent/></pre></NodeViewWrapper>
 }
 const NotesCodeBlock=CodeBlock.extend({addNodeView(){return ReactNodeViewRenderer(NotesCodeBlockView)}})
 
