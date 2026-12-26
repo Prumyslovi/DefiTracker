@@ -57,6 +57,7 @@ export function DirectorReportPanel(){
   const tasks=useQuery({queryKey:['director-report-tasks'],queryFn:()=>fetchAllTasks(params)})
   const directory=useQuery({queryKey:['directory'],queryFn:api.directory})
   const report=useQuery({queryKey:['director-report',month],queryFn:()=>api.directorReport(month)})
+  useEffect(()=>{setContent('')},[month])
   useEffect(()=>{if(report.data?.month===month)setContent(report.data.content)},[month,report.data?.month])
   const save=useMutation({mutationFn:()=>api.saveDirectorReport(month,content),onSuccess:result=>{setContent(result.content);queryClient.invalidateQueries({queryKey:['director-report',month]})}})
   function toggleUser(id:string,checked:boolean){
@@ -70,10 +71,11 @@ export function DirectorReportPanel(){
   function toggleStatus(status:TaskStatus,checked:boolean){
     setSelectedStatuses(current=>checked?[...new Set([...current,status])]:current.filter(item=>item!==status))
   }
-  function generate(){
-    if(!tasks.data||!directory.data)return
-    const users=directory.data.items.filter(user=>selectedUserIds===null||selectedUserIds.includes(user.id))
-    setContent(buildDirectorReport(month,tasks.data,users,selectedStatuses))
+  async function generate(){
+    const [taskResult,directoryResult]=await Promise.all([tasks.refetch(),directory.refetch()])
+    if(!taskResult.data||!directoryResult.data)return
+    const users=directoryResult.data.items.filter(user=>selectedUserIds===null||selectedUserIds.includes(user.id))
+    setContent(buildDirectorReport(month,taskResult.data,users,selectedStatuses))
   }
   const loading=tasks.isLoading||directory.isLoading||report.isLoading
   const allUsers=directory.data?.items??[]
@@ -84,7 +86,7 @@ export function DirectorReportPanel(){
       <fieldset><legend>Участники</legend><label><input type="checkbox" checked={allUsersSelected} onChange={event=>setSelectedUserIds(event.target.checked?null:[])}/> Вся команда</label><div className="director-report-filter-list">{allUsers.map(user=><label key={user.id}><input type="checkbox" checked={selectedUserIds===null||selectedUserIds.includes(user.id)} onChange={event=>toggleUser(user.id,event.target.checked)}/>{user.last_name} {user.first_name}</label>)}</div></fieldset>
       <fieldset><legend>Статусы задач</legend><div className="director-report-filter-list">{REPORT_STATUSES.map(status=><label key={status}><input type="checkbox" checked={selectedStatuses.includes(status)} onChange={event=>toggleStatus(status,event.target.checked)}/>{REPORT_STATUS_TITLES[status]}</label>)}</div></fieldset>
     </div>
-    <div className="director-report-actions"><button type="button" className="button secondary" onClick={generate} disabled={loading||tasks.isError||directory.isError||selectedStatuses.length===0}><RefreshCw size={14}/> Сформировать из задач</button><button type="button" className="button primary" onClick={()=>save.mutate()} disabled={!content.trim()||save.isPending}><Save size={14}/> {save.isPending?'Сохраняем…':'Сохранить отчёт'}</button><button type="button" className="button secondary" onClick={()=>window.print()} disabled={!content.trim()}><Printer size={14}/> Печать / PDF</button></div>
+    <div className="director-report-actions"><button type="button" className="button secondary" onClick={generate} disabled={loading||tasks.isFetching||directory.isFetching||tasks.isError||directory.isError||selectedStatuses.length===0}><RefreshCw size={14}/> Сформировать из задач</button><button type="button" className="button primary" onClick={()=>save.mutate()} disabled={!content.trim()||save.isPending||report.isFetching}><Save size={14}/> {save.isPending?'Сохраняем…':'Сохранить отчёт'}</button><button type="button" className="button secondary" onClick={()=>window.print()} disabled={!content.trim()}><Printer size={14}/> Печать / PDF</button></div>
     {loading&&<p className="muted">Загружаем задачи и сохранённый отчёт…</p>}
     {(tasks.error||directory.error||report.error)&&<p className="form-error">Не удалось загрузить данные отчёта. Обновите страницу и повторите попытку.</p>}
     {save.error&&<p className="form-error">Не удалось сохранить отчёт.</p>}
