@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useState,type PointerEvent as ReactPointerEvent,type ReactNode} from 'react'
 import {useQuery,useQueryClient} from '@tanstack/react-query'
 import {useNavigate} from 'react-router-dom'
-import {Pin, X, Minus, Trash2, Link2, ClipboardList, UserRound, Headset, Image as ImageIcon, FileText, FileSpreadsheet, File as FileIcon} from 'lucide-react'
+import {Pin, X, Minus, Trash2, Link2, ClipboardList, UserRound, Headset} from 'lucide-react'
 import {api,getStoredUser} from '../../api'
 import type {Note} from '../../types'
 import {NotesRichEditor} from './NotesRichEditor'
@@ -11,7 +11,6 @@ type Win={key:string;noteId:string;draft:Draft;attachments:Note['attachments'];x
 type PendingRef={key:string;kind:'task'|'person'|'request';id:string;label:string;from:number;to:number;token:number}
 const colors=['yellow','blue','green','pink','purple','gray']
 const normalizeSearch=(value:string)=>value.toLocaleLowerCase('ru').replace(/\s+/g,'')
-function fileIcon(type:string){if(type.startsWith('image/'))return ImageIcon;if(type.includes('pdf')||type.startsWith('text/'))return FileText;if(type.includes('sheet')||type.includes('excel')||type.includes('csv'))return FileSpreadsheet;return FileIcon}
 export function NoteBody({content,onOpen,onToggle}:{content:string;onOpen:(kind:string,id:string)=>void;onToggle?:(line:number,checked:boolean)=>void}){
  const lines=content.split('\n');const nodes:ReactNode[]=[];let i=0
  const inline=(value:string,key:string)=>{const re=/\*\*<u>(.+?)<\/u>\*\*|<u>\*\*(.+?)\*\*<\/u>|\*\*(.+?)\*\*|__(.+?)__|<u>(.+?)<\/u>|\[\[(task|person|request):([0-9a-f-]{36})\|([^\]]+)\]\]|\[([^\]]+)\]\(#(task|person|request):([0-9a-f-]{36})\)/gi;const parts:ReactNode[]=[];let last=0,m:RegExpExecArray|null;while((m=re.exec(value))){if(m.index>last)parts.push(value.slice(last,m.index));if(m[1])parts.push(<strong key={key+m.index}><u>{m[1]}</u></strong>);else if(m[2])parts.push(<u key={key+m.index}><strong>{m[2]}</strong></u>);else if(m[3]||m[4])parts.push(<strong key={key+m.index}>{m[3]||m[4]}</strong>);else if(m[5])parts.push(<u key={key+m.index}>{m[5]}</u>);else{const kind=(m[6]||m[10]).toLowerCase(),targetId=m[7]||m[11],targetLabel=m[8]||m[9],Icon=kind==='task'?ClipboardList:kind==='person'?UserRound:Headset;parts.push(<button type="button" className={'note-object-link note-object-'+kind} key={key+m.index} onClick={event=>{event.stopPropagation();onOpen(kind,targetId)}}><Icon size={12}/>{targetLabel}</button>)}last=re.lastIndex}if(last<value.length)parts.push(value.slice(last));return parts}
