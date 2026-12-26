@@ -27,7 +27,7 @@ func NewService(repo Repository) *Service {
 
 func parseMonth(value string) (time.Time, error) {
 	parsed, err := time.Parse("2006-01", value)
-	if err != nil || parsed.Format("2006-01") != value {
+	if err != nil || parsed.Year() < 1 || parsed.Year() > 9999 || parsed.Format("2006-01") != value {
 		return time.Time{}, ErrInvalidInput
 	}
 	return parsed, nil
