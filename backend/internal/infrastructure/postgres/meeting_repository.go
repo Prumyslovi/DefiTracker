@@ -117,7 +117,7 @@ func(r *MeetingRepository)RespondInternal(ctx context.Context,userID,meetingID s
 func(r *MeetingRepository)RespondSubmitter(ctx context.Context,tokenHash,meetingID string,in meetingapp.ResponseInput)error{
 	tx,err:=r.pool.Begin(ctx);if err!=nil{return err};defer tx.Rollback(ctx)
 	var creator,title,submitterID string
-	err=tx.QueryRow(ctx,`SELECT m.created_by::text,m.title,s.id::text FROM meetings m JOIN meeting_submitter_participants p ON p.meeting_id=m.id JOIN helpdesk_submitters s ON s.id=p.submitter_id WHERE m.id=$1 AND s.access_token_hash=$2 AND s.is_active=TRUE AND m.status='scheduled'`,meetingID,tokenHash).Scan(&creator,&title,&submitterID)
+	err=tx.QueryRow(ctx,`SELECT m.created_by::text,m.title,s.id::text FROM meetings m JOIN meeting_submitter_participants p ON p.meeting_id=m.id JOIN helpdesk_submitters s ON s.id=p.submitter_id WHERE m.id=$1 AND s.is_active=TRUE AND (s.access_token_hash=$2 OR EXISTS(SELECT 1 FROM helpdesk_submitter_token_history h WHERE h.submitter_id=s.id AND h.token_hash=$2)) AND m.status='scheduled'`,meetingID,tokenHash).Scan(&creator,&title,&submitterID)
 	if errors.Is(err,pgx.ErrNoRows){return meetingapp.ErrNotFound};if err!=nil{return err}
 	tag,err:=tx.Exec(ctx,`UPDATE meeting_submitter_participants SET response=$3,proposed_start_at=$4,proposed_end_at=$5,response_comment=$6,responded_at=NOW() WHERE meeting_id=$1 AND submitter_id=$2`,meetingID,submitterID,in.Response,in.ProposedStartAt,in.ProposedEndAt,in.Comment)
 	if err!=nil{return err};if tag.RowsAffected()==0{return meetingapp.ErrNotFound}
