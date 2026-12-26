@@ -1599,3 +1599,11 @@ input,textarea,select{font-size:14px}
 @media(max-width:620px){.task-calendar-year-grid{grid-template-columns:1fr}.task-calendar-year-month{padding:8px}.task-calendar-timeline.period-week .task-calendar-hour-grid,.task-calendar-timeline.period-week .task-calendar-all-day-grid{min-width:900px}}
 
 .task-calendar-year-day .year-due-mark{left:calc(50% - 1px);background:#E4A84F}
+
+
+.task-calendar-all-day-task.status-label-planned{border-left-color:#8290A3;background:color-mix(in srgb,#8290A3 20%,var(--surface-3))}
+.task-calendar-all-day-task.status-label-in_progress{border-left-color:#4C9BE8;background:color-mix(in srgb,#4C9BE8 20%,var(--surface-3))}
+.task-calendar-all-day-task.status-label-reassessment{border-left-color:#E4A84F;background:color-mix(in srgb,#E4A84F 20%,var(--surface-3))}
+.task-calendar-all-day-task.status-label-testing{border-left-color:#A78BFA;background:color-mix(in srgb,#A78BFA 20%,var(--surface-3))}
+.task-calendar-all-day-task.status-label-successful{border-left-color:#35B58A;background:color-mix(in srgb,#35B58A 20%,var(--surface-3))}
+.task-calendar-all-day-task.status-label-not_relevant{border-left-color:#697386;background:color-mix(in srgb,#697386 20%,var(--surface-3))}
