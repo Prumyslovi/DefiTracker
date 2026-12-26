@@ -1615,3 +1615,12 @@ input,textarea,select{font-size:14px}
 .note-code-block pre{max-width:100%;margin:0;padding:10px;overflow:auto;white-space:pre;font:11px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--text)}
 .note-code-expand{display:block;margin:0 9px 8px;color:var(--accent)}
 .note-window-markdown code{padding:1px 4px;border-radius:4px;background:var(--surface-3);font:0.9em ui-monospace,SFMono-Regular,Consolas,monospace}
+
+
+.notes-editor-code-block{margin:8px 0;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface-2)}
+.notes-editor-code-block>header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;border-bottom:1px solid var(--border);color:var(--text-muted);font-size:10px}
+.notes-editor-code-block>header>div{display:flex;gap:5px}
+.notes-editor-code-block>header button{padding:3px 7px;border:0;border-radius:4px;background:var(--surface-3);color:var(--text);font-size:10px;cursor:pointer}
+.notes-editor-code-block pre{max-width:100%;margin:0;padding:9px;overflow:auto;white-space:pre;font:11px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace}
+.notes-editor-code-block pre.is-folded{max-height:30em;overflow:hidden;mask-image:linear-gradient(#000 88%,transparent)}
+.notes-editor-code-block code{font:inherit}
