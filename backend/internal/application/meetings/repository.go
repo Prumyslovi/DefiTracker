@@ -1,6 +1,9 @@
 package meetings
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 type Repository interface {
 	Create(context.Context,string,CreateInput)(*Meeting,error)
@@ -10,4 +13,5 @@ type Repository interface {
 	RespondInternal(context.Context,string,string,ResponseInput)error
 	RespondSubmitter(context.Context,string,string,ResponseInput)error
 	AcceptProposal(context.Context,string,string,string,string)error
+	Reschedule(context.Context,string,string,time.Time,time.Time)error
 }
