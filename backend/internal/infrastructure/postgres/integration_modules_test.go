@@ -441,6 +441,8 @@ func TestMeetingInvitationsResponsesAndReschedulePostgres(t *testing.T) {
 
 	directStart:=submitterStart.Add(2*time.Hour)
 	directEnd:=directStart.Add(time.Hour)
+	if err:=service.Reschedule(ctx,creator,created.ID,directStart,directStart);err!=meetingapp.ErrInvalidInput{t.Fatalf("перенос с нулевой длительностью должен быть отклонён: %v",err)}
+	if err:=service.Reschedule(ctx,creator,created.ID,directStart,directStart.Add(25*time.Hour));err!=meetingapp.ErrInvalidInput{t.Fatalf("перенос длительностью более суток должен быть отклонён: %v",err)}
 	if err:=service.Reschedule(ctx,invitee,created.ID,directStart,directEnd);err!=meetingapp.ErrForbidden{t.Fatalf("обычный участник не должен напрямую переносить встречу: %v",err)}
 	if err:=service.Reschedule(ctx,creator,created.ID,directStart,directEnd);err!=nil{t.Fatalf("прямой перенос организатором: %v",err)}
 	items,err=repository.List(ctx,creator);if err!=nil{t.Fatal(err)}
