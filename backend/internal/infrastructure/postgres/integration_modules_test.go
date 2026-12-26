@@ -259,7 +259,7 @@ func TestHelpdeskTaskCanBeUnlinkedPostgres(t *testing.T) {
 	}
 
 	var taskAttachmentID string
-	if err := pool.QueryRow(ctx, `
+	if err := appPool.QueryRow(ctx, `
 		INSERT INTO task_attachments(task_id,uploaded_by,storage_key,original_name,media_type,size_bytes,sha256,data)
 		VALUES($1,$2,gen_random_uuid()::text,'task.txt','text/plain',1,repeat('b',64),decode('62','hex'))
 		RETURNING id::text
