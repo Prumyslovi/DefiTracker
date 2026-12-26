@@ -67,7 +67,8 @@ if ($LASTEXITCODE -ne 0) { throw "Не удалось создать тесто�
 docker exec defitracker-postgres psql -U defitracker_admin -d defitracker_test -v ON_ERROR_STOP=1 -f /tmp/defitracker-schema.sql
 if ($LASTEXITCODE -ne 0) { throw "Не удалось перенести структуру в тестовую базу" }
 
-docker exec defitracker-postgres psql -U defitracker_admin -d postgres -c "GRANT CONNECT ON DATABASE defitracker_test TO defitracker_app"
+docker exec defitracker-postgres psql -U defitracker_admin -d postgres -c "GRANT CONNECT, TEMPORARY ON DATABASE defitracker_test TO defitracker_app"
+docker exec defitracker-postgres psql -U defitracker_admin -d defitracker_test -c "GRANT USAGE ON SCHEMA public TO defitracker_app"
 ```
 
 Выгрузка выполняется внутри контейнера, поэтому PowerShell не меняет кодировку SQL-файла. Права приложения сохраняются из структуры базы; дополнительные права выдаются соответствующими миграциями.
