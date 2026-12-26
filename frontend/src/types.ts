@@ -29,7 +29,7 @@ export interface Notification {
   is_read: boolean; created_at: string; read_at?: string
 }
 export interface TrendPoint { date:string; created:number; completed:number }
-export interface EmployeeLoad { user_id:string; first_name:string; last_name:string; open_tasks:number; overdue_tasks:number; tasks_by_status:Partial<Record<TaskStatus,number>>; meetings_by_response:Partial<Record<'pending'|'attending'|'not_attending'|'time_proposed',number>>; meetings_by_status:Partial<Record<'scheduled'|'cancelled',number>> }
+export interface EmployeeLoad { user_id:string; first_name:string; last_name:string; open_tasks:number; overdue_tasks:number; tasks_by_status:Partial<Record<TaskStatus,number>>; meetings_by_response:Partial<Record<'pending'|'attending'|'not_attending'|'time_proposed',number>>; meetings_by_status:Partial<Record<'scheduled'|'cancelled',number>>; meetings_minutes:number }
 export interface Dashboard {
   from: string; to: string; open_tasks: number; overdue_tasks: number
   created_in_period: number; completed_in_period: number
