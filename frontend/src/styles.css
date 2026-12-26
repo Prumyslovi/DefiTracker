@@ -1633,3 +1633,5 @@ input,textarea,select{font-size:14px}
 .notes-rich-editor-content li[data-type="taskItem"]>div{min-width:0;flex:1}
 .notes-rich-editor-content li[data-type="taskItem"]>div>p{margin:0}
 .notes-rich-editor-content li[data-type="taskItem"][data-checked="true"]>div{color:var(--text-muted);text-decoration:line-through}
+
+.notes-editor-code-block pre>div{min-height:1.5em;white-space:pre;font:inherit;outline:none}.notes-editor-code-block pre.is-folded>div{white-space:pre}
