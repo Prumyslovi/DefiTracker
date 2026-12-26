@@ -83,7 +83,6 @@ function MetricCard({ label, value, detail, icon: Icon, tone }: {
 
 export function AnalyticsPage() {
   const [periodMode,setPeriodMode]=useState<'day'|'week'|'two_weeks'|'month'|'custom'|'all'>('month')
-  const today=toLocalDate(new Date())
   const [customFrom,setCustomFrom]=useState(()=>dateDaysAgo(toLocalDate(new Date()),29))
   const [customTo,setCustomTo]=useState(()=>toLocalDate(new Date()))
   const [employee, setEmployee] = useState('')
