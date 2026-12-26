@@ -248,9 +248,9 @@ export function AnalyticsPage() {
 
       {currentUser?.role === 'admin' && <section className="panel analytics-helpdesk-state">
         <div className="panel-heading"><div><h2>Состояние Helpdesk</h2><p className="muted">Все заявки по текущим статусам</p></div><span>{allRequests.length} всего</span></div>
-        <div className="helpdesk-state-grid">{Object.entries(HELPDESK_STATUS_LABELS).map(([status, label]) => <button type="button" key={status} onClick={() => navigate('/helpdesk?status=' + status)} className="helpdesk-state-item">
+        <div className="helpdesk-state-grid">{Object.entries(HELPDESK_STATUS_LABELS).map(([status, label]) => <div key={status} className="helpdesk-state-item">
           <i style={{ background: HELPDESK_STATUS_COLORS[status] }}/><span>{label}</span><b>{requestCounts[status] ?? 0}</b>
-        </button>)}</div>
+        </div>)}</div>
       </section>}
 
       <div className="analytics-insight-grid">
