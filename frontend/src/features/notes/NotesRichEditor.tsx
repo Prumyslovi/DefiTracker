@@ -2,9 +2,11 @@ import {useEffect} from 'react'
 import {EditorContent,useEditor,NodeViewContent,NodeViewWrapper,ReactNodeViewRenderer,type NodeViewProps} from '@tiptap/react'
 import {useState} from 'react'
 import CodeBlock from '@tiptap/extension-code-block'
+import TaskList from '@tiptap/extension-task-list'
+import TaskItem from '@tiptap/extension-task-item'
 import StarterKit from '@tiptap/starter-kit'
 import {Markdown} from '@tiptap/markdown'
-import {Bold,Underline as UnderlineIcon,List,ListOrdered} from 'lucide-react'
+import {Bold,Underline as UnderlineIcon,List,ListOrdered,ListTodo} from 'lucide-react'
 
 type ReferenceKind='task'|'person'|'request'
 type ReferenceTrigger={kind:ReferenceKind;query:string;from:number;to:number}
@@ -34,7 +36,7 @@ function detectReference(editor:any,onTrigger?:Props['onReferenceTrigger']){
 export function NotesRichEditor({value,onChange,onOpen,onReferenceTrigger,pendingReference,onReferenceInserted}:Props){
  const editor=useEditor({
   immediatelyRender:false,
-  extensions:[StarterKit.configure({link:{openOnClick:false},codeBlock:false}),NotesCodeBlock,Markdown],
+  extensions:[StarterKit.configure({link:{openOnClick:false},codeBlock:false}),NotesCodeBlock,TaskList,TaskItem.configure({nested:true}),Markdown],
   content:toEditorMarkdown(value),
   contentType:'markdown',
   editorProps:{
@@ -62,6 +64,7 @@ export function NotesRichEditor({value,onChange,onOpen,onReferenceTrigger,pendin
    <button type="button" title="Подчёркивание" aria-label="Подчёркивание" className={editor.isActive('underline')?'active':''} onClick={()=>editor.chain().focus().toggleUnderline().run()}><UnderlineIcon size={15}/></button>
    <button type="button" title="Маркированный список" aria-label="Маркированный список" className={editor.isActive('bulletList')?'active':''} onClick={()=>editor.chain().focus().toggleBulletList().run()}><List size={15}/></button>
    <button type="button" title="Нумерованный список" aria-label="Нумерованный список" className={editor.isActive('orderedList')?'active':''} onClick={()=>editor.chain().focus().toggleOrderedList().run()}><ListOrdered size={15}/></button>
+   <button type="button" title="Чек-лист" aria-label="Чек-лист" className={editor.isActive('taskList')?'active':''} onClick={()=>editor.chain().focus().toggleTaskList().run()}><ListTodo size={15}/></button>
   </div>
   <EditorContent editor={editor}/>
  </div>
