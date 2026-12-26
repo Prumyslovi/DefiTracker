@@ -274,6 +274,22 @@ func TestHelpdeskTaskCanBeUnlinkedPostgres(t *testing.T) {
 		t.Fatalf("create helpdesk request: %v", err)
 	}
 
+	var requestNotificationID string
+	if err := appPool.QueryRow(ctx, `
+		INSERT INTO notifications(user_id,request_id,type,title,message)
+		VALUES($1,$2,'helpdesk_submitted','Новая заявка','Проверка связи с заявкой')
+		RETURNING id::text
+	`, actor, requestID).Scan(&requestNotificationID); err != nil {
+		t.Fatalf("create notification linked to helpdesk request: %v", err)
+	}
+	var linkedRequestID string
+	if err := appPool.QueryRow(ctx, `SELECT request_id::text FROM notifications WHERE id=$1`, requestNotificationID).Scan(&linkedRequestID); err != nil {
+		t.Fatalf("read helpdesk notification link: %v", err)
+	}
+	if linkedRequestID != requestID {
+		t.Fatalf("notification points to wrong request: got %s want %s", linkedRequestID, requestID)
+	}
+
 	var attachmentID string
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO helpdesk_request_attachments(request_id,storage_key,original_name,media_type,size_bytes,sha256,data)
