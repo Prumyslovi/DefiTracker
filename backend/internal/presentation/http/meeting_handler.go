@@ -16,6 +16,11 @@ func(h *MeetingHandler)List(c *gin.Context){
 	if err!=nil{c.JSON(http.StatusInternalServerError,gin.H{"error":"Не удалось загрузить встречи."});return}
 	c.JSON(http.StatusOK,gin.H{"items":items})
 }
+func(h *MeetingHandler)ListSubmitters(c *gin.Context){
+ items,err:=h.service.ListSubmitters(c.Request.Context())
+ if err!=nil{c.JSON(http.StatusInternalServerError,gin.H{"error":"Не удалось загрузить список заявителей."});return}
+ c.JSON(http.StatusOK,gin.H{"items":items})
+}
 func(h *MeetingHandler)Create(c *gin.Context){
 	var input meetingapp.CreateInput
 	if err:=c.ShouldBindJSON(&input);err!=nil{c.JSON(http.StatusBadRequest,gin.H{"error":"Проверьте заполнение встречи."});return}
