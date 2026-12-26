@@ -222,7 +222,7 @@ export function AnalyticsPage() {
         <div className="panel-heading"><div><h2>Загруженность по участникам</h2><p className="muted">Текущие задачи по статусам и встречи за выбранный период</p></div><span>{data.employee_load.length} сотрудников</span></div>
         {data.employee_load.length === 0 ? <div className="chart-empty">Нет сотрудников для отображения</div> : <div className="employee-load-list">{data.employee_load.map(person => {
           const total = taskTotal(person)
-          const meetings = Object.values(person.meetings_by_status ?? {}).reduce((sum, value) => sum + (value ?? 0), 0)
+          const meetings = person.meetings_by_status?.scheduled ?? 0
           return <button type="button" className="employee-load-row dashboard-employee-button" key={person.user_id} onClick={() => setEmployee(person.user_id)}>
             <div className="employee-load-heading"><b>{person.last_name} {person.first_name}</b><span>{total} задач · {meetings} встреч</span></div>
             <div className="employee-load-track" role="img" aria-label={person.last_name + ' ' + person.first_name + ': ' + STATUSES.map(status => STATUS_LABELS[status] + ' — ' + (person.tasks_by_status?.[status] ?? 0)).join(', ')}>
