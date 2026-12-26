@@ -11,6 +11,7 @@ import (
 	notifyapp "defitracker/internal/application/notifications"
 	recapp "defitracker/internal/application/recurrence"
 	taskapp "defitracker/internal/application/tasks"
+	helpdeskapp "defitracker/internal/application/helpdesk"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -272,6 +273,16 @@ func TestHelpdeskTaskCanBeUnlinkedPostgres(t *testing.T) {
 		RETURNING id::text
 	`, submitterID).Scan(&requestID); err != nil {
 		t.Fatalf("create helpdesk request: %v", err)
+	}
+
+	if _, err := helpdeskRepository.UpdateStatus(ctx, requestID, actor, helpdeskapp.StatusInput{Status: "accepted"}); err != helpdeskapp.ErrConflict {
+		t.Fatalf("new request must not skip clarification and become accepted, got %v", err)
+	}
+	if _, err := helpdeskRepository.UpdateStatus(ctx, requestID, actor, helpdeskapp.StatusInput{Status: "under_review"}); err != nil {
+		t.Fatalf("move clarified request to review: %v", err)
+	}
+	if _, err := helpdeskRepository.UpdateStatus(ctx, requestID, actor, helpdeskapp.StatusInput{Status: "accepted"}); err != nil {
+		t.Fatalf("accept request after clarification: %v", err)
 	}
 
 	var requestNotificationID string
