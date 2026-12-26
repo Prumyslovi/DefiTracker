@@ -220,6 +220,33 @@ func TestHelpdeskTaskCanBeUnlinkedPostgres(t *testing.T) {
 	appPool := openIntegrationAppPool(t)
 	actor := createIntegrationUser(t, pool, ctx)
 
+	var noteID string
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO notes(owner_id,title,content)
+		VALUES($1,'Заметка для проверки вложений','Тестовое содержимое')
+		RETURNING id::text
+	`, actor).Scan(&noteID); err != nil {
+		t.Fatalf("create note for attachment test: %v", err)
+	}
+	var noteAttachmentID string
+	if err := appPool.QueryRow(ctx, `
+		INSERT INTO note_attachments(note_id,owner_id,storage_key,original_name,media_type,size_bytes,sha256,data)
+		VALUES($1,$2,gen_random_uuid()::text,'note.txt','text/plain',1,repeat('c',64),decode('63','hex'))
+		RETURNING id::text
+	`, noteID, actor).Scan(&noteAttachmentID); err != nil {
+		t.Fatalf("create note attachment through application role: %v", err)
+	}
+	var noteAttachmentData []byte
+	if err := appPool.QueryRow(ctx, `SELECT data FROM note_attachments WHERE id=$1 AND note_id=$2`, noteAttachmentID, noteID).Scan(&noteAttachmentData); err != nil {
+		t.Fatalf("read note attachment through application role: %v", err)
+	}
+	if string(noteAttachmentData) != "c" {
+		t.Fatalf("note attachment content was not preserved: %q", noteAttachmentData)
+	}
+	if _, err := appPool.Exec(ctx, `DELETE FROM note_attachments WHERE id=$1 AND note_id=$2`, noteAttachmentID, noteID); err != nil {
+		t.Fatalf("delete note attachment through application role: %v", err)
+	}
+
 	var submitterID, requestID, oldTokenHash string
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO helpdesk_submitters(first_name,last_name,department,access_token_hash,created_by)
