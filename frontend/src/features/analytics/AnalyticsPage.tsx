@@ -121,7 +121,7 @@ function HelpdeskWidget({ requests, loading, error, onOpen }: {
   return <section className="panel dashboard-work-widget">
     <header><div><h2>Заявки, требующие внимания</h2><p className="muted">Новые, рассматриваемые и отложенные с наступившим напоминанием</p></div><b>{loading || error ? '—' : requests.length}</b></header>
     {loading ? <p className="muted">Загружаем заявки…</p> : error ? <p className="form-error">Не удалось загрузить заявки.</p> : requests.length === 0 ? <p className="muted">Нет заявок, требующих действий.</p> : requests.slice(0, 6).map(request => <button type="button" className="dashboard-work-row" key={request.id} onClick={() => onOpen(request.id)}>
-      <span><b>{request.title}</b><small>{request.last_name} {request.first_name} · {HELPDESK_STATUS_LABELS[request.status] ?? request.status}{request.deferred_until ? ' · до ' + String(request.deferred_until).slice(0, 10) : ''}</small></span>
+      <span><b>{request.title}</b><small>{request.last_name} {request.first_name} · {HELPDESK_STATUS_LABELS[request.status] ?? request.status} · {request.impact}{(request.next_reminder_at || request.deferred_until) ? ' · напомнить ' + String(request.next_reminder_at || request.deferred_until).slice(0, 10) : ''}</small></span>
     </button>)}
   </section>
 }
