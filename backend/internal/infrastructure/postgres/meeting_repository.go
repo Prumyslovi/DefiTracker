@@ -157,3 +157,17 @@ func(r *MeetingRepository)AcceptProposal(ctx context.Context,actorID,meetingID,p
 }
 
 var _ meetingapp.Repository=(*MeetingRepository)(nil)
+
+func(r *MeetingRepository)Reschedule(ctx context.Context,actorID,meetingID string,startsAt,endsAt time.Time)error{
+	tx,err:=r.pool.Begin(ctx);if err!=nil{return err};defer tx.Rollback(ctx)
+	var organizerID,title string
+	err=tx.QueryRow(ctx,`SELECT created_by::text,title FROM meetings WHERE id=$1 AND status='scheduled' FOR UPDATE`,meetingID).Scan(&organizerID,&title)
+	if errors.Is(err,pgx.ErrNoRows){return meetingapp.ErrNotFound};if err!=nil{return err}
+	if organizerID!=actorID{return meetingapp.ErrForbidden}
+	if _,err=tx.Exec(ctx,`UPDATE meetings SET starts_at=$2,ends_at=$3,updated_at=NOW() WHERE id=$1`,meetingID,startsAt,endsAt);err!=nil{return fmt.Errorf("перенос встречи: %w",err)}
+	if _,err=tx.Exec(ctx,`UPDATE meeting_internal_participants SET response=CASE WHEN user_id=$2 THEN 'attending' ELSE 'pending' END,proposed_start_at=NULL,proposed_end_at=NULL,response_comment='',responded_at=CASE WHEN user_id=$2 THEN NOW() ELSE NULL END WHERE meeting_id=$1`,meetingID,actorID);err!=nil{return fmt.Errorf("сброс ответов внутренних участников: %w",err)}
+	if _,err=tx.Exec(ctx,`UPDATE meeting_submitter_participants SET response='pending',proposed_start_at=NULL,proposed_end_at=NULL,response_comment='',responded_at=NULL WHERE meeting_id=$1`,meetingID);err!=nil{return fmt.Errorf("сброс ответов заявителей: %w",err)}
+	if _,err=tx.Exec(ctx,`INSERT INTO notifications(user_id,meeting_id,type,title,message) SELECT user_id,$1,'meeting_reschedule',$2,'Организатор изменил время встречи. Подтвердите новое время.' FROM meeting_internal_participants WHERE meeting_id=$1 AND user_id<>$3`,meetingID,"Перенесена встреча: "+title,actorID);err!=nil{return fmt.Errorf("уведомление участников о переносе: %w",err)}
+	if _,err=tx.Exec(ctx,`INSERT INTO helpdesk_submitter_notifications(submitter_id,meeting_id,title,message) SELECT submitter_id,$1,$2,'Организатор изменил время встречи. Откройте личную ссылку, чтобы подтвердить новое время.' FROM meeting_submitter_participants WHERE meeting_id=$1`,meetingID,"Перенесена встреча: "+title);err!=nil{return fmt.Errorf("уведомление заявителей о переносе: %w",err)}
+	return tx.Commit(ctx)
+}
