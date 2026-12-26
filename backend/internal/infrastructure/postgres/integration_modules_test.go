@@ -366,7 +366,7 @@ func TestMeetingInvitationsResponsesAndReschedulePostgres(t *testing.T) {
 
 	moscow, err := time.LoadLocation("Europe/Moscow")
 	if err != nil { t.Fatalf("загрузка часового пояса: %v", err) }
-	meetingDate := start.In(moscow)
+	meetingDate := submitterStart.In(moscow)
 	dashboard, err := NewAnalyticsRepository(appPool).Dashboard(ctx, "", meetingDate, meetingDate)
 	if err != nil { t.Fatalf("загрузка аналитики встреч: %v", err) }
 	foundInvitee := false
