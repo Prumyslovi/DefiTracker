@@ -219,12 +219,13 @@ export function AnalyticsPage() {
       </div>
 
       <section className="panel analytics-load">
-        <div className="panel-heading"><div><h2>Загруженность по участникам</h2><p className="muted">Текущие задачи по статусам и встречи за выбранный период</p></div><span>{data.employee_load.length} сотрудников</span></div>
+        <div className="panel-heading"><div><h2>Загруженность по участникам</h2><p className="muted">Активные задачи по статусам и время встреч за выбранный период</p></div><span>{data.employee_load.length} сотрудников</span></div>
         {data.employee_load.length === 0 ? <div className="chart-empty">Нет сотрудников для отображения</div> : <div className="employee-load-list">{data.employee_load.map(person => {
           const total = taskTotal(person)
           const meetings = person.meetings_by_status?.scheduled ?? 0
+          const meetingHours = (person.meetings_minutes / 60).toLocaleString('ru-RU', { maximumFractionDigits: 1 })
           return <button type="button" className="employee-load-row dashboard-employee-button" key={person.user_id} onClick={() => setEmployee(person.user_id)}>
-            <div className="employee-load-heading"><b>{person.last_name} {person.first_name}</b><span>{total} задач · {meetings} встреч</span></div>
+            <div className="employee-load-heading"><b>{person.last_name} {person.first_name}</b><span>{person.open_tasks} активных задач · {meetings} встреч · {meetingHours} ч.</span></div>
             <div className="employee-load-track" role="img" aria-label={person.last_name + ' ' + person.first_name + ': ' + STATUSES.map(status => STATUS_LABELS[status] + ' — ' + (person.tasks_by_status?.[status] ?? 0)).join(', ')}>
               {STATUSES.map(status => { const count = person.tasks_by_status?.[status] ?? 0; return count > 0 ? <i key={status} title={STATUS_LABELS[status] + ': ' + count} style={{ width: (count / Math.max(1, total) * 100) + '%', background: STATUS_COLORS[status] }}/> : null })}
             </div>
