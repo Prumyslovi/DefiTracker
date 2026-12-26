@@ -146,7 +146,7 @@ export function AnalyticsPage() {
         {data.employee_load.length === 0 ? <div className="chart-empty">Нет сотрудников для отображения</div> : <div className="employee-load-list">{data.employee_load.map(user => {
           const total = taskTotal(user)
           return <div className="employee-load-row" key={user.user_id}>
-            <div className="employee-load-heading"><b>{user.last_name} {user.first_name}</b><span>{total} задач</span></div>
+            <div className="employee-load-heading"><b>{user.last_name} {user.first_name}</b><span>{total} задач · {Object.values(user.meetings_by_status??{}).reduce((sum,value)=>sum+(value??0),0)} встреч</span></div>
             <div className="employee-load-track" role="img" aria-label={user.last_name + ' ' + user.first_name + ': ' + STATUSES.map(status => STATUS_LABELS[status] + ' — ' + (user.tasks_by_status?.[status] ?? 0)).join(', ')}>
               {STATUSES.map(status => { const count = user.tasks_by_status?.[status] ?? 0; return count > 0 ? <i key={status} title={STATUS_LABELS[status] + ': ' + count} style={{ width: (count / Math.max(1,total) * 100) + '%', background: STATUS_COLORS[status] }}/> : null })}
             </div>
