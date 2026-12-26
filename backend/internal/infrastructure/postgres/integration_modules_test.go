@@ -413,7 +413,7 @@ func TestHelpdeskTaskLinksManyToManyAndAutoCompletePostgres(t *testing.T) {
 		if _,err:=helpdeskRepo.LinkTask(ctx,pair[0],pair[1],actor);err!=nil{t.Fatalf("привязка задачи к заявке: %v",err)}
 	}
 	var total int
-	if err:=appPool.QueryRow(ctx,`SELECT COUNT(*) FROM helpdesk_request_tasks`).Scan(&total);err!=nil{t.Fatal(err)}
+	if err:=appPool.QueryRow(ctx,`SELECT COUNT(*) FROM helpdesk_request_tasks WHERE request_id=ANY($1::uuid[])`).Scan(&total,requestIDs);err!=nil{t.Fatal(err)}
 	if total!=3{t.Fatalf("ожидались три независимые связи многие-ко-многим, получено %d",total)}
 
 	if err:=helpdeskRepo.UnlinkTask(ctx,requestIDs[0],tasks[0].ID,actor);err!=nil{t.Fatalf("отвязка задачи от первой заявки: %v",err)}
