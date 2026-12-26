@@ -49,6 +49,7 @@ func(h *HelpdeskHandler)UpdateDetails(c *gin.Context){var in hd.DetailsInput;if 
 func(h *HelpdeskHandler)UpdateStatus(c *gin.Context){var in hd.StatusInput;if err:=c.ShouldBindJSON(&in);err!=nil{c.JSON(400,gin.H{"error":"invalid request"});return};q,err:=h.service.UpdateStatus(c.Request.Context(),c.Param("id"),c.GetString("user_id"),in);if err!=nil{log.Printf("Ошибка изменения статуса заявки: request_id=%s actor_id=%s status=%s error=%+v",c.Param("id"),c.GetString("user_id"),in.Status,err);helpdeskError(c,err);return};c.JSON(200,q)}
 type linkTaskRequest struct{TaskID string `json:"task_id" binding:"required"`}
 func(h *HelpdeskHandler)LinkTask(c *gin.Context){var in linkTaskRequest;if err:=c.ShouldBindJSON(&in);err!=nil{c.JSON(400,gin.H{"error":"invalid request"});return};q,err:=h.service.LinkTask(c.Request.Context(),c.Param("id"),in.TaskID,c.GetString("user_id"));if err!=nil{helpdeskError(c,err);return};c.JSON(200,q)}
+func(h *HelpdeskHandler)UnlinkTask(c *gin.Context){if err:=h.service.UnlinkTask(c.Request.Context(),c.Param("id"),c.Param("task_id"),c.GetString("user_id"));err!=nil{helpdeskError(c,err);return};c.Status(http.StatusNoContent)}
 func(h *HelpdeskHandler)Events(c *gin.Context){items,err:=h.service.Events(c.Request.Context(),c.Param("id"));if err!=nil{helpdeskError(c,err);return};c.JSON(200,gin.H{"items":items})}
 
 func(h *HelpdeskHandler)UploadAttachment(c *gin.Context){
