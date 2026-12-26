@@ -86,7 +86,8 @@ func(r *AnalyticsRepository)Dashboard(ctx context.Context,assignedTo string,from
 					'open_tasks',COALESCE(x.open_tasks,0),'overdue_tasks',COALESCE(x.overdue_tasks,0),
 					'tasks_by_status',COALESCE(x.tasks_by_status,'{}'::jsonb),
 					'meetings_by_response',COALESCE(mt.meetings_by_response,'{}'::jsonb),
-					'meetings_by_status',COALESCE(mt.meetings_by_status,'{}'::jsonb)
+					'meetings_by_status',COALESCE(mt.meetings_by_status,'{}'::jsonb),
+					'meetings_minutes',COALESCE(mt.meetings_minutes,0)
 				) ORDER BY u.last_name,u.first_name)
 				FROM users u
 				LEFT JOIN (
@@ -106,6 +107,7 @@ func(r *AnalyticsRepository)Dashboard(ctx context.Context,assignedTo string,from
 				) x ON x.user_id=u.id
 				LEFT JOIN (
 					SELECT p.user_id,
+					COALESCE(SUM(EXTRACT(EPOCH FROM (m.ends_at-m.starts_at))/60.0) FILTER (WHERE m.status='scheduled'),0) AS meetings_minutes,
 					jsonb_build_object('scheduled',COUNT(*) FILTER (WHERE m.status='scheduled'),'cancelled',COUNT(*) FILTER (WHERE m.status='cancelled')) AS meetings_by_status,
 					jsonb_build_object(
 						'pending',COUNT(*) FILTER (WHERE m.status='scheduled' AND p.response='pending'),
