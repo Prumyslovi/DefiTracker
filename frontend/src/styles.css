@@ -1624,3 +1624,12 @@ input,textarea,select{font-size:14px}
 .notes-editor-code-block pre{max-width:100%;margin:0;padding:9px;overflow:auto;white-space:pre;font:11px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace}
 .notes-editor-code-block pre.is-folded{max-height:30em;overflow:hidden;mask-image:linear-gradient(#000 88%,transparent)}
 .notes-editor-code-block code{font:inherit}
+
+
+.notes-rich-editor-content ul[data-type="taskList"]{padding:0;list-style:none}
+.notes-rich-editor-content li[data-type="taskItem"]{display:flex;align-items:flex-start;gap:7px;margin:4px 0}
+.notes-rich-editor-content li[data-type="taskItem"]>label{flex:none;padding-top:3px}
+.notes-rich-editor-content li[data-type="taskItem"]>label input{accent-color:var(--accent)}
+.notes-rich-editor-content li[data-type="taskItem"]>div{min-width:0;flex:1}
+.notes-rich-editor-content li[data-type="taskItem"]>div>p{margin:0}
+.notes-rich-editor-content li[data-type="taskItem"][data-checked="true"]>div{color:var(--text-muted);text-decoration:line-through}
