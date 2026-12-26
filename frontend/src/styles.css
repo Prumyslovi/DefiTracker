@@ -1481,3 +1481,50 @@ input,textarea,select{font-size:14px}
  .director-report-print ul,.director-report-print ol{padding-left:18pt}
  .director-report-print button{display:none!important}
 }
+
+
+.meetings-toolbar{display:flex;justify-content:flex-end}
+.meetings-layout{display:grid;grid-template-columns:minmax(230px,.8fr) minmax(0,1.7fr);gap:14px;align-items:start}
+.meeting-create-panel{display:grid;gap:14px}
+.meeting-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.meeting-form-grid>label{display:grid;gap:6px;min-width:0;font-size:11px;font-weight:650;color:var(--text-muted)}
+.meeting-form-grid>label input,.meeting-form-grid>label textarea,.meeting-form-grid>label select{width:100%;min-width:0}
+.meeting-form-grid>label select[multiple]{min-height:120px;padding:7px}
+.meeting-form-wide{grid-column:1/-1}
+.meeting-external-editor{display:grid;gap:8px}
+.meeting-external-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.meeting-external-fields button{grid-column:1/-1;justify-self:start}
+.meeting-external-chip{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--border);border-radius:7px;font-size:11px}
+.meetings-list-panel,.meeting-detail-panel{display:grid;gap:12px;min-width:0}
+.meeting-list-item{display:grid;gap:5px;width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-1);text-align:left;color:var(--text);cursor:pointer}
+.meeting-list-item:hover,.meeting-list-item.active{border-color:var(--accent);background:var(--surface-2)}
+.meeting-list-item b{font-size:12px}
+.meeting-list-item span{display:flex;align-items:center;gap:6px;color:var(--text-muted);font-size:10px}
+.meeting-list-item small{color:var(--text-muted);font-size:10px}
+.meeting-empty{display:grid;justify-items:center;gap:8px;padding:45px 12px;color:var(--text-muted);text-align:center}
+.meeting-empty b{color:var(--text);font-size:13px}
+.meeting-empty span{font-size:11px}
+.meeting-status{padding:5px 8px;border-radius:6px;background:var(--surface-2);font-size:10px;color:var(--text-muted)}
+.meeting-time-card{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--border);border-radius:9px;background:var(--surface-2)}
+.meeting-time-card>div{display:grid;gap:3px;min-width:0}
+.meeting-time-card b{font-size:12px}
+.meeting-time-card small{font-size:10px;color:var(--text-muted)}
+.meeting-description{margin:0;white-space:pre-wrap;font-size:12px;line-height:1.55}
+.meeting-participant-section{display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--border)}
+.meeting-participant-section h3{display:flex;align-items:center;gap:6px;margin:0;font-size:12px}
+.meeting-participant-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:11px}
+.meeting-participant-row small{flex-basis:100%;color:var(--text-muted);font-size:10px}
+.meeting-response{padding:3px 7px;border-radius:5px;background:var(--surface-2);font-size:10px;color:var(--text-muted)}
+.meeting-response.response-attending{background:color-mix(in srgb,var(--success) 12%,transparent);color:var(--success)}
+.meeting-response.response-not_attending{background:color-mix(in srgb,var(--danger) 12%,transparent);color:var(--danger)}
+.meeting-response.response-time_proposed{background:color-mix(in srgb,var(--warning) 14%,transparent);color:var(--warning)}
+.meeting-response-actions{display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--border)}
+.meeting-response-actions>b{font-size:12px}
+.meeting-response-actions>div,.meeting-proposal-form>div{display:flex;flex-wrap:wrap;gap:7px}
+.meeting-proposal-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px;border-radius:8px;background:var(--surface-2)}
+.meeting-proposal-form label{display:grid;gap:5px;font-size:10px;color:var(--text-muted)}
+.meeting-proposal-form label:nth-child(3){grid-column:1/-1}
+.meeting-proposal-form label input{width:100%;min-width:0}
+.meeting-proposal-form>div{grid-column:1/-1;justify-content:flex-end}
+@media(max-width:850px){.meetings-layout{grid-template-columns:1fr}}
+@media(max-width:600px){.meeting-form-grid,.meeting-external-fields,.meeting-proposal-form{grid-template-columns:1fr}.meeting-form-wide,.meeting-proposal-form label:nth-child(3){grid-column:1}.meeting-participant-row{align-items:flex-start}}
