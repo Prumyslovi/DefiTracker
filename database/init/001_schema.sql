@@ -531,10 +531,14 @@ CREATE TABLE notes (
     is_pinned BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    deleted_at TIMESTAMPTZ,
+    deleted_by UUID REFERENCES users(id) ON DELETE RESTRICT,
     CHECK (char_length(title) BETWEEN 1 AND 160)
 );
 CREATE INDEX idx_notes_owner_pinned_updated
     ON notes(owner_id, is_pinned DESC, updated_at DESC, id DESC);
+CREATE INDEX idx_notes_deleted_at
+    ON notes(deleted_at DESC, id DESC) WHERE deleted_at IS NOT NULL;
 
 CREATE TABLE note_attachments (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

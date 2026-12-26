@@ -52,6 +52,8 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
 
  notes := api.Group("/notes", AuthMiddleware(tokenManager, pool))
  notes.GET("", notesHandler.List)
+ notes.GET("/deleted", RequireRoles("admin"), notesHandler.ListDeleted)
+ notes.POST("/:id/restore", RequireRoles("admin"), notesHandler.Restore)
  notes.POST("", notesHandler.Save)
  notes.GET("/:id", notesHandler.Get)
  notes.PUT("/:id", notesHandler.Save)

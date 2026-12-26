@@ -106,6 +106,8 @@ export const api = {
   notes:()=>request<{items:Note[]}>('/notes'),
   saveNote:(id:string,input:unknown)=>request<Note>(id?'/notes/'+encodeURIComponent(id):'/notes',{method:id?'PUT':'POST',body:JSON.stringify(input)}),
   deleteNote:(id:string)=>request<void>('/notes/'+encodeURIComponent(id),{method:'DELETE'}),
+  deletedNotes:()=>request<{items:Array<{id:string;title:string;owner_first_name:string;owner_last_name:string;deleted_at:string;attachments_count:number}>}>('/notes/deleted'),
+  restoreNote:(id:string)=>request<void>('/notes/'+encodeURIComponent(id)+'/restore',{method:'POST'}),
   uploadNoteAttachment:(id:string,file:File)=>{const body=new FormData();body.append('file',file);return request<{id:string;name:string;media_type:string;size_bytes:number}>('/notes/'+encodeURIComponent(id)+'/attachments',{method:'POST',body})},
   deleteNoteAttachment:(id:string,attachmentId:string)=>request<void>('/notes/'+encodeURIComponent(id)+'/attachments/'+encodeURIComponent(attachmentId),{method:'DELETE'}),
   downloadNoteAttachment:async(id:string,attachmentId:string)=>{const path='/notes/'+encodeURIComponent(id)+'/attachments/'+encodeURIComponent(attachmentId);let response=await fetch(API_BASE+path,{headers:accessToken?{Authorization:'Bearer '+accessToken}:{}});if(response.status===401&&refreshToken&&await refreshSession())response=await fetch(API_BASE+path,{headers:accessToken?{Authorization:'Bearer '+accessToken}:{}});if(!response.ok)throw new Error('Не удалось открыть вложение');return response.blob()},
