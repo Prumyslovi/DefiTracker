@@ -173,7 +173,7 @@ export function AnalyticsPage() {
     ['critical', 'high'].includes(task.priority) || Boolean(task.planned_due_date && String(task.planned_due_date).slice(0, 10) < today)
   )).sort(urgencyOrder)
   const planningTasks = teamTasks.filter(task => task.status === 'planned').sort(dueOrder)
-  const unassignedTasks = teamTasks.filter(task => task.assignee_ids.length === 0 && isOpenTask(task)).sort(urgencyOrder)
+  const unassignedTasks = allTasks.filter(task => task.assignee_ids.length === 0 && isOpenTask(task)).sort(urgencyOrder)
   const upcomingDeadlines = teamTasks.filter(task => Boolean(task.planned_due_date) && isOpenTask(task) && String(task.planned_due_date).slice(0, 10) >= today && String(task.planned_due_date).slice(0, 10) <= deadlineEnd).sort(dueOrder)
   const teamMeetings = (meetingsQuery.data?.items ?? []).filter(meeting => !employee || meeting.internal_participants.some(person => person.user_id === employee && person.response !== 'not_attending'))
   const upcomingMeetings = teamMeetings.filter(meeting => meeting.status === 'scheduled' && new Date(meeting.starts_at).getTime() >= Date.now() && new Date(meeting.starts_at).getTime() <= deadlineLimit.getTime()).sort((a, b) => a.starts_at.localeCompare(b.starts_at))
@@ -243,7 +243,7 @@ export function AnalyticsPage() {
         <TaskWidget title="Ближайшие сроки" description="Активные задачи со сроком в следующие 14 дней" tasks={upcomingDeadlines} loading={dashboardTasksQuery.isLoading} error={dashboardTasksQuery.isError} empty="На ближайшие 14 дней сроков нет." onOpen={openTask}/>
         <TaskWidget title={employee && employee !== currentUser?.id ? 'Задачи сотрудника' : 'Мои задачи'} description={employee && employee !== currentUser?.id && selectedEmployee ? 'Открытые задачи: ' + selectedEmployee.last_name + ' ' + selectedEmployee.first_name : 'Ваши открытые задачи'} tasks={focusTasks} loading={dashboardTasksQuery.isLoading} error={dashboardTasksQuery.isError} empty="Открытых назначенных задач нет." onOpen={openTask}/>
         <TaskWidget title="Планирование" description="Задачи в статусе «Запланировано»" tasks={planningTasks} loading={dashboardTasksQuery.isLoading} error={dashboardTasksQuery.isError} empty="Запланированных задач нет." onOpen={openTask}/>
-        <TaskWidget title="Без исполнителя" description="Активные задачи, которые ещё нужно назначить" tasks={unassignedTasks} loading={dashboardTasksQuery.isLoading} error={dashboardTasksQuery.isError} empty="Все активные задачи назначены." onOpen={openTask}/>
+        <TaskWidget title="Без исполнителя" description="По всей команде · активные задачи без назначенного исполнителя" tasks={unassignedTasks} loading={dashboardTasksQuery.isLoading} error={dashboardTasksQuery.isError} empty="Все активные задачи назначены." onOpen={openTask}/>
         <MeetingWidget title="Ближайшие встречи" description="Встречи команды на следующие 14 дней" meetings={upcomingMeetings} loading={meetingsQuery.isLoading} error={meetingsQuery.isError} empty="Предстоящих встреч нет." onOpen={openMeeting}/>
         <MeetingWidget title="Переносы встреч" description="Предложения участников, ожидающие решения организатора" meetings={rescheduledMeetings} loading={meetingsQuery.isLoading} error={meetingsQuery.isError} empty="Новых предложений переноса нет." onOpen={openMeeting}/>
         {currentUser?.role === 'admin' && <HelpdeskWidget requests={requestsNeedingAttention} loading={helpdeskQuery.isLoading} error={helpdeskQuery.isError} onOpen={openRequest}/>}
