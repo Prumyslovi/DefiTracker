@@ -142,10 +142,15 @@ func(r *MeetingRepository)AcceptProposal(ctx context.Context,actorID,meetingID,p
  }
  if errors.Is(err,pgx.ErrNoRows){return meetingapp.ErrNotFound};if err!=nil{return err}
  _,err=tx.Exec(ctx,`UPDATE meetings SET starts_at=$2,ends_at=$3,updated_at=NOW() WHERE id=$1`,meetingID,starts,ends);if err!=nil{return err}
- _,err=tx.Exec(ctx,`UPDATE meeting_internal_participants SET response=CASE WHEN user_id=$2 THEN 'attending' ELSE 'pending' END,proposed_start_at=NULL,proposed_end_at=NULL,response_comment='',responded_at=CASE WHEN user_id=$2 THEN NOW() ELSE NULL END WHERE meeting_id=$1`,meetingID,actorID);if err!=nil{return err}
- _,err=tx.Exec(ctx,`UPDATE meeting_submitter_participants SET response='pending',proposed_start_at=NULL,proposed_end_at=NULL,response_comment='',responded_at=NULL WHERE meeting_id=$1`,meetingID);if err!=nil{return err}
- _,err=tx.Exec(ctx,`INSERT INTO notifications(user_id,meeting_id,type,title,message) SELECT user_id,$1,'meeting_reschedule',$2,'Время встречи изменено по предложению участника. Подтвердите участие.' FROM meeting_internal_participants WHERE meeting_id=$1 AND user_id<>$3`,meetingID,"Перенесена встреча: "+title,actorID);if err!=nil{return err}
- _,err=tx.Exec(ctx,`INSERT INTO helpdesk_submitter_notifications(submitter_id,meeting_id,title,message) SELECT submitter_id,$1,$2,'Время встречи изменено. Откройте личную ссылку, чтобы подтвердить участие.' FROM meeting_submitter_participants WHERE meeting_id=$1`,meetingID,"Перенесена встреча: "+title);if err!=nil{return err}
+ if participantType=="internal"{
+  _,err=tx.Exec(ctx,`UPDATE meeting_internal_participants SET response=CASE WHEN user_id=$2 OR user_id=$3 THEN 'attending' ELSE 'pending' END,proposed_start_at=NULL,proposed_end_at=NULL,response_comment='',responded_at=CASE WHEN user_id=$2 OR user_id=$3 THEN NOW() ELSE NULL END WHERE meeting_id=$1`,meetingID,actorID,participantID);if err!=nil{return err}
+  _,err=tx.Exec(ctx,`UPDATE meeting_submitter_participants SET response='pending',proposed_start_at=NULL,proposed_end_at=NULL,response_comment='',responded_at=NULL WHERE meeting_id=$1`,meetingID);if err!=nil{return err}
+ }else{
+  _,err=tx.Exec(ctx,`UPDATE meeting_internal_participants SET response=CASE WHEN user_id=$2 THEN 'attending' ELSE 'pending' END,proposed_start_at=NULL,proposed_end_at=NULL,response_comment='',responded_at=CASE WHEN user_id=$2 THEN NOW() ELSE NULL END WHERE meeting_id=$1`,meetingID,actorID);if err!=nil{return err}
+  _,err=tx.Exec(ctx,`UPDATE meeting_submitter_participants SET response=CASE WHEN submitter_id=$2 THEN 'attending' ELSE 'pending' END,proposed_start_at=NULL,proposed_end_at=NULL,response_comment='',responded_at=CASE WHEN submitter_id=$2 THEN NOW() ELSE NULL END WHERE meeting_id=$1`,meetingID,participantID);if err!=nil{return err}
+ }
+ _,err=tx.Exec(ctx,`INSERT INTO notifications(user_id,meeting_id,type,title,message) SELECT user_id,$1,'meeting_reschedule',$2,'Время встречи изменено по предложению участника. Подтвердите участие.' FROM meeting_internal_participants WHERE meeting_id=$1 AND user_id<>$3 AND ($4<>'internal' OR user_id<>$5::uuid)`,meetingID,"Перенесена встреча: "+title,actorID,participantType,participantID);if err!=nil{return err}
+ _,err=tx.Exec(ctx,`INSERT INTO helpdesk_submitter_notifications(submitter_id,meeting_id,title,message) SELECT submitter_id,$1,$2,'Время встречи изменено. Откройте личную ссылку, чтобы подтвердить участие.' FROM meeting_submitter_participants WHERE meeting_id=$1 AND ($3<>'submitter' OR submitter_id<>$4::uuid)`,meetingID,"Перенесена встреча: "+title,participantType,participantID);if err!=nil{return err}
  return tx.Commit(ctx)
 }
 
