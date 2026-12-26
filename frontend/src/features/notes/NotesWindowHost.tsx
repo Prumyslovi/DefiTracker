@@ -11,10 +11,20 @@ type Win={key:string;noteId:string;draft:Draft;attachments:Note['attachments'];x
 type PendingRef={key:string;kind:'task'|'person'|'request';id:string;label:string;from:number;to:number;token:number}
 const colors=['yellow','blue','green','pink','purple','gray']
 const normalizeSearch=(value:string)=>value.toLocaleLowerCase('ru').replace(/\s+/g,'')
+function NoteCodeBlock({code,language}:{code:string;language:string}){
+ const [expanded,setExpanded]=useState(false)
+ const [copied,setCopied]=useState(false)
+ const lines=code.split('\\n')
+ const collapsed=lines.length>20&&!expanded
+ async function copy(){try{await navigator.clipboard.writeText(code);setCopied(true);window.setTimeout(()=>setCopied(false),1600)}catch{setCopied(false)}}
+ return <section className="note-code-block"><header><span>{language||'Код'}</span><button type="button" onClick={()=>void copy()}>{copied?'Скопировано':'Копировать'}</button></header><pre><code>{collapsed?lines.slice(0,20).join('\\n'):code}</code></pre>{lines.length>20&&<button type="button" className="note-code-expand" onClick={()=>setExpanded(value=>!value)}>{expanded?'Свернуть код':'Показать весь код · '+lines.length+' строк'}</button>}</section>
+}
+
 export function NoteBody({content,onOpen,onToggle}:{content:string;onOpen:(kind:string,id:string)=>void;onToggle?:(line:number,checked:boolean)=>void}){
  const lines=content.split('\n');const nodes:ReactNode[]=[];let i=0
  const inline=(value:string,key:string)=>{const re=/\*\*<u>(.+?)<\/u>\*\*|<u>\*\*(.+?)\*\*<\/u>|\*\*(.+?)\*\*|__(.+?)__|<u>(.+?)<\/u>|\[\[(task|person|request):([0-9a-f-]{36})\|([^\]]+)\]\]|\[([^\]]+)\]\(#(task|person|request):([0-9a-f-]{36})\)/gi;const parts:ReactNode[]=[];let last=0,m:RegExpExecArray|null;while((m=re.exec(value))){if(m.index>last)parts.push(value.slice(last,m.index));if(m[1])parts.push(<strong key={key+m.index}><u>{m[1]}</u></strong>);else if(m[2])parts.push(<u key={key+m.index}><strong>{m[2]}</strong></u>);else if(m[3]||m[4])parts.push(<strong key={key+m.index}>{m[3]||m[4]}</strong>);else if(m[5])parts.push(<u key={key+m.index}>{m[5]}</u>);else{const kind=(m[6]||m[10]).toLowerCase(),targetId=m[7]||m[11],targetLabel=m[8]||m[9],Icon=kind==='task'?ClipboardList:kind==='person'?UserRound:Headset;parts.push(<button type="button" className={'note-object-link note-object-'+kind} key={key+m.index} onClick={event=>{event.stopPropagation();onOpen(kind,targetId)}}><Icon size={12}/>{targetLabel}</button>)}last=re.lastIndex}if(last<value.length)parts.push(value.slice(last));return parts}
  while(i<lines.length){const line=lines[i];if(!line.trim()){i++;continue}
+ const fence=line.match(/^\s*```([\w+-]*)\s*$/);if(fence){const language=fence[1]??'';const codeLines:string[]=[];i++;while(i<lines.length&&!/^\s*```\s*$/.test(lines[i])){codeLines.push(lines[i]);i++}if(i<lines.length)i++;nodes.push(<NoteCodeBlock key={'code-'+i} code={codeLines.join('\\n')} language={language}/>);continue}
  const check=line.match(/^\s*[-*]\s+\[([ xX])\]\s+(.*)$/);if(check){nodes.push(<div className="note-md-check" key={i}><input type="checkbox" checked={check[1].toLowerCase()==='x'} disabled={!onToggle} onChange={e=>onToggle?.(i,e.target.checked)}/><span>{inline(check[2],String(i))}</span></div>);i++;continue}
  const bullet=line.match(/^\s*[-*]\s+(.*)$/);const ordered=line.match(/^\s*\d+[.)]\s+(.*)$/);if(bullet||ordered){const orderedList=!!ordered;const items:ReactNode[]=[];while(i<lines.length){const m=lines[i].match(orderedList?/^\s*\d+[.)]\s+(.*)$/:/^\s*[-*]\s+(.*)$/);if(!m)break;items.push(<li key={i}>{inline(m[1],String(i))}</li>);i++}nodes.push(orderedList?<ol key={'ol'+i}>{items}</ol>:<ul key={'ul'+i}>{items}</ul>);continue}
  nodes.push(line.startsWith('#')?<h3 key={i}>{inline(line.replace(/^#+\s*/,''),String(i))}</h3>:<p key={i}>{inline(line,String(i))}</p>);i++
