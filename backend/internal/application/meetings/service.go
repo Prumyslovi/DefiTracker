@@ -1,0 +1,68 @@
+package meetings
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"time"
+
+	"defitracker/internal/domain"
+)
+
+var (
+	ErrInvalidInput = errors.New("invalid meeting input")
+	ErrNotFound = errors.New("meeting not found")
+	ErrConflict = errors.New("meeting response conflict")
+)
+
+type Service struct { repo Repository }
+func NewService(repo Repository)*Service{return &Service{repo:repo}}
+
+func(s *Service)Create(ctx context.Context,actor string,in CreateInput)(*Meeting,error){
+	in.Title=strings.TrimSpace(in.Title)
+	in.Purpose=strings.TrimSpace(in.Purpose)
+	if !domain.ValidUUID(actor)||in.Title==""||len(in.Title)>255||len(in.Purpose)>5000||len(in.Description)>50000{return nil,ErrInvalidInput}
+	if in.StartsAt.IsZero()||in.EndsAt.IsZero()||!in.EndsAt.After(in.StartsAt)||in.EndsAt.Sub(in.StartsAt)>24*time.Hour{return nil,ErrInvalidInput}
+	internal:=make([]string,0,len(in.InternalParticipantIDs)+1)
+	seen:=map[string]bool{}
+	for _,id:=range append(in.InternalParticipantIDs,actor){
+		if !domain.ValidUUID(id){return nil,ErrInvalidInput}
+		if !seen[id]{seen[id]=true;internal=append(internal,id)}
+	}
+	in.InternalParticipantIDs=internal
+	submitters:=make([]string,0,len(in.SubmitterIDs))
+	seen=map[string]bool{}
+	for _,id:=range in.SubmitterIDs{if !domain.ValidUUID(id){return nil,ErrInvalidInput};if !seen[id]{seen[id]=true;submitters=append(submitters,id)}}
+	in.SubmitterIDs=submitters
+	if len(in.ExternalParticipants)>100{return nil,ErrInvalidInput}
+	for i:=range in.ExternalParticipants{
+		p:=&in.ExternalParticipants[i]
+		p.Company=strings.TrimSpace(p.Company);p.FirstName=strings.TrimSpace(p.FirstName);p.LastName=strings.TrimSpace(p.LastName);p.Contact=strings.TrimSpace(p.Contact)
+		if p.FirstName==""||p.LastName==""||len(p.Company)>255||len(p.FirstName)>100||len(p.LastName)>100||len(p.Contact)>500{return nil,ErrInvalidInput}
+	}
+	return s.repo.Create(ctx,actor,in)
+}
+
+func validateResponse(in ResponseInput)error{
+	if in.Response!="attending"&&in.Response!="not_attending"&&in.Response!="time_proposed"{return ErrInvalidInput}
+	in.Comment=strings.TrimSpace(in.Comment)
+	if len(in.Comment)>2000{return ErrInvalidInput}
+	if in.Response=="time_proposed"{
+		if in.ProposedStartAt==nil||in.ProposedEndAt==nil||!in.ProposedEndAt.After(*in.ProposedStartAt)||in.ProposedEndAt.Sub(*in.ProposedStartAt)>24*time.Hour{return ErrInvalidInput}
+	}else if in.ProposedStartAt!=nil||in.ProposedEndAt!=nil{return ErrInvalidInput}
+	return nil
+}
+func(s *Service)RespondInternal(ctx context.Context,userID,meetingID string,in ResponseInput)error{
+	if !domain.ValidUUID(userID)||!domain.ValidUUID(meetingID){return ErrInvalidInput}
+	if err:=validateResponse(in);err!=nil{return err}
+	return s.repo.RespondInternal(ctx,userID,meetingID,in)
+}
+func(s *Service)PublicList(ctx context.Context,tokenHash string)([]Meeting,error){
+	if len(tokenHash)!=64{return nil,ErrInvalidInput}
+	return s.repo.PublicList(ctx,tokenHash)
+}
+func(s *Service)RespondSubmitter(ctx context.Context,tokenHash,meetingID string,in ResponseInput)error{
+	if len(tokenHash)!=64||!domain.ValidUUID(meetingID){return ErrInvalidInput}
+	if err:=validateResponse(in);err!=nil{return err}
+	return s.repo.RespondSubmitter(ctx,tokenHash,meetingID,in)
+}
