@@ -1607,3 +1607,11 @@ input,textarea,select{font-size:14px}
 .task-calendar-all-day-task.status-label-testing{border-left-color:#A78BFA;background:color-mix(in srgb,#A78BFA 20%,var(--surface-3))}
 .task-calendar-all-day-task.status-label-successful{border-left-color:#35B58A;background:color-mix(in srgb,#35B58A 20%,var(--surface-3))}
 .task-calendar-all-day-task.status-label-not_relevant{border-left-color:#697386;background:color-mix(in srgb,#697386 20%,var(--surface-3))}
+
+
+.note-code-block{margin:8px 0;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface-2)}
+.note-code-block>header{display:flex;align-items:center;justify-content:space-between;padding:5px 9px;border-bottom:1px solid var(--border);color:var(--text-muted);font-size:10px}
+.note-code-block>header button,.note-code-expand{border:0;border-radius:5px;padding:4px 7px;background:var(--surface-3);color:var(--text);font-size:10px;cursor:pointer}
+.note-code-block pre{max-width:100%;margin:0;padding:10px;overflow:auto;white-space:pre;font:11px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--text)}
+.note-code-expand{display:block;margin:0 9px 8px;color:var(--accent)}
+.note-window-markdown code{padding:1px 4px;border-radius:4px;background:var(--surface-3);font:0.9em ui-monospace,SFMono-Regular,Consolas,monospace}
