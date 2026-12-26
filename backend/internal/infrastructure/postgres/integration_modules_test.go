@@ -422,7 +422,7 @@ func TestMeetingInvitationsResponsesAndReschedulePostgres(t *testing.T) {
 	if !items[0].StartsAt.Equal(proposedStart){t.Fatalf("время встречи не изменено после одобрения организатором: %s",items[0].StartsAt)}
 	responses:=map[string]string{}
 	for _,person:=range items[0].InternalParticipants{responses[person.UserID]=person.Response}
-	if responses[invitee]!="attending"||responses[creator]!="pending"{t.Fatalf("после переноса предложивший участник подтверждён, остальные должны ответить заново: %+v",responses)}
+	if responses[invitee]!="attending"||responses[creator]!="attending"{t.Fatalf("организатор и предложивший участник должны быть подтверждены, остальные должны ответить заново: %+v",responses)}
 	if items[0].SubmitterParticipants[0].Response!="pending"{t.Fatalf("заявитель должен повторно подтвердить новое время: %+v",items[0].SubmitterParticipants[0])}
 
 	publicItems,err:=service.PublicList(ctx,tokenHash);if err!=nil{t.Fatalf("список встреч заявителя: %v",err)}
