@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { AlertTriangle, CalendarClock, CalendarDays, CheckCircle2, Clock3, ClipboardList, ListTodo, TrendingUp, Users, UserRound, UserX } from 'lucide-react'
+import { AlertTriangle, CalendarDays, Clock3, ClipboardList, ListTodo } from 'lucide-react'
 import { api, fetchAllTasks, getStoredUser } from '../../api'
-import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type Dashboard, type HelpdeskRequest, type Priority, type Task, type TaskStatus } from '../../types'
+import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type Dashboard, type HelpdeskRequest, type Meeting, type Priority, type Task, type TaskStatus } from '../../types'
 import { PageHeading } from '../../shared/ui/PageHeading'
 import { dateDaysAgo, toLocalDate } from '../../shared/lib/date'
 
@@ -104,7 +104,7 @@ function TaskWidget({ title, description, tasks, loading, error, empty, onOpen }
 }
 
 function MeetingWidget({ title, description, meetings, loading, error, empty, onOpen }: {
-  title: string; description: string; meetings: Dashboard['employee_load'] extends never ? never[] : import('../../types').Meeting[]
+  title: string; description: string; meetings: Meeting[]
   loading: boolean; error: boolean; empty: string; onOpen: (id: string) => void
 }) {
   return <section className="panel dashboard-work-widget">
@@ -171,8 +171,8 @@ export function AnalyticsPage() {
   const hotTasks = teamTasks.filter(task => isOpenTask(task) && (
     ['critical', 'high'].includes(task.priority) || Boolean(task.planned_due_date && String(task.planned_due_date).slice(0, 10) < today)
   )).sort(urgencyOrder)
-  const planningTasks = teamTasks.filter(task => task.status === 'planned').sort(dueOrder).slice(0, 6)
-  const unassignedTasks = teamTasks.filter(task => task.assignee_ids.length === 0 && isOpenTask(task)).sort(urgencyOrder).slice(0, 6)
+  const planningTasks = teamTasks.filter(task => task.status === 'planned').sort(dueOrder)
+  const unassignedTasks = teamTasks.filter(task => task.assignee_ids.length === 0 && isOpenTask(task)).sort(urgencyOrder)
   const upcomingDeadlines = teamTasks.filter(task => Boolean(task.planned_due_date) && isOpenTask(task) && String(task.planned_due_date).slice(0, 10) >= today && String(task.planned_due_date).slice(0, 10) <= deadlineEnd).sort(dueOrder).slice(0, 6)
   const teamMeetings = (meetingsQuery.data?.items ?? []).filter(meeting => !employee || meeting.internal_participants.some(person => person.user_id === employee))
   const upcomingMeetings = teamMeetings.filter(meeting => meeting.status === 'scheduled' && new Date(meeting.starts_at).getTime() >= Date.now() && new Date(meeting.starts_at).getTime() <= deadlineLimit.getTime()).sort((a, b) => a.starts_at.localeCompare(b.starts_at))
@@ -180,7 +180,7 @@ export function AnalyticsPage() {
   const rescheduledMeetings = teamMeetings.filter(meeting => meeting.status === 'scheduled' && (
     meeting.internal_participants.some(person => person.response === 'time_proposed') ||
     meeting.submitter_participants.some(person => person.response === 'time_proposed')
-  )).sort((a, b) => a.starts_at.localeCompare(b.starts_at)).slice(0, 6)
+  )).sort((a, b) => a.starts_at.localeCompare(b.starts_at))
   const allRequests = helpdeskQuery.data?.items ?? []
   const now = Date.now()
   const requestsNeedingAttention = allRequests.filter(request =>
