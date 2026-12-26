@@ -170,6 +170,7 @@ func TestAnalyticsAndDeadlineNotificationsPostgres(t *testing.T) {
 	overdueTask, err := taskRepo.Create(ctx, creator, taskapp.CreateInput{
 		Title: "Просроченная задача",
 		Priority: "critical",
+		AssigneeIDs: []string{creator},
 		PlannedStartDate: &yesterday,
 		PlannedDueDate: &yesterday,
 	})
