@@ -376,3 +376,59 @@ func TestAnalyticsLongPeriodUsesMonthlyTrendPostgres(t *testing.T) {
 	if len(dashboard.Trend)>1000{t.Fatalf("длинный период должен агрегироваться по месяцам, получено точек: %d",len(dashboard.Trend))}
 	if len(dashboard.Trend)<500{t.Fatalf("ожидались месячные точки за длительный период, получено: %d",len(dashboard.Trend))}
 }
+
+func TestHelpdeskTaskLinksManyToManyAndAutoCompletePostgres(t *testing.T) {
+	pool,ctx:=openIntegrationPool(t)
+	appPool:=openIntegrationAppPool(t)
+	actor:=createIntegrationUser(t,pool,ctx)
+
+	var submitterID string
+	if err:=pool.QueryRow(ctx,`
+		INSERT INTO helpdesk_submitters(first_name,last_name,department,access_token_hash,created_by)
+		VALUES('Тест','Связи','ИТ',encode(gen_random_bytes(32),'hex'),$1)
+		RETURNING id::text
+	`,actor).Scan(&submitterID);err!=nil{t.Fatalf("создание заявителя: %v",err)}
+
+	requestIDs:=make([]string,2)
+	requestTitles:=[]string{"Первая заявка для проверки","Вторая заявка для проверки"}
+	for i:=range requestIDs{
+		if err:=pool.QueryRow(ctx,`
+			INSERT INTO helpdesk_requests(submitter_id,title,description,impact,status)
+			VALUES($1,$2,'Проверка связей задач','work_convenience','new')
+			RETURNING id::text
+		`,submitterID,requestTitles[i]).Scan(&requestIDs[i]);err!=nil{t.Fatalf("создание заявки %d: %v",i+1,err)}
+	}
+
+	taskRepo:=NewTaskRepository(appPool)
+	tasks:=make([]*taskapp.Task,2)
+	for i:=range tasks{
+		title:="Задача для связи "+string(rune('А'+i))
+		task,err:=taskRepo.Create(ctx,actor,taskapp.CreateInput{Title:title,Priority:"normal"})
+		if err!=nil{t.Fatalf("создание задачи %d: %v",i+1,err)}
+		tasks[i]=task
+	}
+
+	helpdeskRepo:=NewHelpdeskRepository(appPool)
+	for _,pair:=range [][2]string{{requestIDs[0],tasks[0].ID},{requestIDs[0],tasks[1].ID},{requestIDs[1],tasks[0].ID}}{
+		if _,err:=helpdeskRepo.LinkTask(ctx,pair[0],pair[1],actor);err!=nil{t.Fatalf("привязка задачи к заявке: %v",err)}
+	}
+	var total int
+	if err:=appPool.QueryRow(ctx,`SELECT COUNT(*) FROM helpdesk_request_tasks`).Scan(&total);err!=nil{t.Fatal(err)}
+	if total!=3{t.Fatalf("ожидались три независимые связи многие-ко-многим, получено %d",total)}
+
+	if err:=helpdeskRepo.UnlinkTask(ctx,requestIDs[0],tasks[0].ID,actor);err!=nil{t.Fatalf("отвязка задачи от первой заявки: %v",err)}
+	var firstCount,secondCount int
+	if err:=appPool.QueryRow(ctx,`SELECT COUNT(*) FROM helpdesk_request_tasks WHERE request_id=$1`,requestIDs[0]).Scan(&firstCount);err!=nil{t.Fatal(err)}
+	if err:=appPool.QueryRow(ctx,`SELECT COUNT(*) FROM helpdesk_request_tasks WHERE request_id=$1`,requestIDs[1]).Scan(&secondCount);err!=nil{t.Fatal(err)}
+	if firstCount!=1||secondCount!=1{t.Fatalf("отвязка одной пары затронула чужие связи: первая заявка=%d, вторая=%d",firstCount,secondCount)}
+
+	if _,err:=taskRepo.Transition(ctx,actor,true,tasks[1].ID,"successful","");err!=nil{t.Fatalf("завершение задачи первой заявки: %v",err)}
+	var firstStatus string
+	if err:=appPool.QueryRow(ctx,`SELECT status FROM helpdesk_requests WHERE id=$1`,requestIDs[0]).Scan(&firstStatus);err!=nil{t.Fatal(err)}
+	if firstStatus!="completed"{t.Fatalf("заявка не завершилась после успешного выполнения единственной связанной задачи: %s",firstStatus)}
+
+	if _,err:=taskRepo.Transition(ctx,actor,true,tasks[0].ID,"successful","");err!=nil{t.Fatalf("завершение задачи второй заявки: %v",err)}
+	var secondStatus string
+	if err:=appPool.QueryRow(ctx,`SELECT status FROM helpdesk_requests WHERE id=$1`,requestIDs[1]).Scan(&secondStatus);err!=nil{t.Fatal(err)}
+	if secondStatus!="completed"{t.Fatalf("вторая заявка не завершилась после выполнения связанной задачи: %s",secondStatus)}
+}
