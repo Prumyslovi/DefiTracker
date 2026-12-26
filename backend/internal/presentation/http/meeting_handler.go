@@ -1,0 +1,50 @@
+package http
+
+import (
+	"errors"
+	"net/http"
+
+	meetingapp "defitracker/internal/application/meetings"
+	"github.com/gin-gonic/gin"
+)
+
+type MeetingHandler struct { service *meetingapp.Service }
+func NewMeetingHandler(service *meetingapp.Service)*MeetingHandler{return &MeetingHandler{service:service}}
+
+func(h *MeetingHandler)List(c *gin.Context){
+	items,err:=h.service.List(c.Request.Context(),c.GetString("user_id"))
+	if err!=nil{c.JSON(http.StatusInternalServerError,gin.H{"error":"Не удалось загрузить встречи."});return}
+	c.JSON(http.StatusOK,gin.H{"items":items})
+}
+func(h *MeetingHandler)Create(c *gin.Context){
+	var input meetingapp.CreateInput
+	if err:=c.ShouldBindJSON(&input);err!=nil{c.JSON(http.StatusBadRequest,gin.H{"error":"Проверьте заполнение встречи."});return}
+	item,err:=h.service.Create(c.Request.Context(),c.GetString("user_id"),input)
+	if err!=nil{meetingError(c,err);return}
+	c.JSON(http.StatusCreated,item)
+}
+func(h *MeetingHandler)RespondInternal(c *gin.Context){
+	var input meetingapp.ResponseInput
+	if err:=c.ShouldBindJSON(&input);err!=nil{c.JSON(http.StatusBadRequest,gin.H{"error":"Проверьте ответ на приглашение."});return}
+	if err:=h.service.RespondInternal(c.Request.Context(),c.GetString("user_id"),c.Param("id"),input);err!=nil{meetingError(c,err);return}
+	c.Status(http.StatusNoContent)
+}
+func(h *MeetingHandler)PublicList(c *gin.Context){
+	items,err:=h.service.PublicList(c.Request.Context(),tokenHash(c.Param("token")))
+	if err!=nil{meetingError(c,err);return}
+	c.JSON(http.StatusOK,gin.H{"items":items})
+}
+func(h *MeetingHandler)RespondSubmitter(c *gin.Context){
+	var input meetingapp.ResponseInput
+	if err:=c.ShouldBindJSON(&input);err!=nil{c.JSON(http.StatusBadRequest,gin.H{"error":"Проверьте ответ на приглашение."});return}
+	if err:=h.service.RespondSubmitter(c.Request.Context(),tokenHash(c.Param("token")),c.Param("id"),input);err!=nil{meetingError(c,err);return}
+	c.Status(http.StatusNoContent)
+}
+func meetingError(c *gin.Context,err error){
+	switch{
+	case errors.Is(err,meetingapp.ErrInvalidInput):c.JSON(http.StatusBadRequest,gin.H{"error":"Проверьте данные встречи и время её проведения."})
+	case errors.Is(err,meetingapp.ErrNotFound):c.JSON(http.StatusNotFound,gin.H{"error":"Встреча или участник не найдены."})
+	case errors.Is(err,meetingapp.ErrConflict):c.JSON(http.StatusConflict,gin.H{"error":"Нельзя изменить ответ для этой встречи."})
+	default:c.JSON(http.StatusInternalServerError,gin.H{"error":"Не удалось выполнить действие со встречей."})
+	}
+}
