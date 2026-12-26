@@ -380,6 +380,7 @@ func TestMeetingInvitationsResponsesAndReschedulePostgres(t *testing.T) {
 	appPool:=openIntegrationAppPool(t)
 	creator:=createIntegrationUser(t,pool,ctx)
 	invitee:=createIntegrationUser(t,pool,ctx)
+	outsider:=createIntegrationUser(t,pool,ctx)
 	var tokenHash,submitterID string
 	if err:=pool.QueryRow(ctx,`
 		INSERT INTO helpdesk_submitters(first_name,last_name,department,access_token_hash,created_by)
@@ -413,6 +414,8 @@ func TestMeetingInvitationsResponsesAndReschedulePostgres(t *testing.T) {
 	if err:=service.AcceptProposal(ctx,invitee,created.ID,"internal",invitee);err!=nil{t.Fatalf("принятие предложения другим внутренним участником: %v",err)}
 	items,err:=repository.List(ctx,creator);if err!=nil{t.Fatal(err)}
 	if len(items)!=1{t.Fatalf("ожидалась одна встреча, получено %d",len(items))}
+	outsiderItems,err:=repository.List(ctx,outsider);if err!=nil{t.Fatal(err)}
+	if len(outsiderItems)!=0{t.Fatalf("пользователь вне списка участников увидел чужую встречу: %+v",outsiderItems)}
 	if !items[0].StartsAt.Equal(proposedStart){t.Fatalf("время встречи не изменено: %s",items[0].StartsAt)}
 	responses:=map[string]string{}
 	for _,person:=range items[0].InternalParticipants{responses[person.UserID]=person.Response}
