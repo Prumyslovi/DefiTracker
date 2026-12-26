@@ -192,7 +192,8 @@ export function AnalyticsPage() {
   })
   const requestsAwaiting = allRequests.filter(request => request.status === 'new' || request.status === 'under_review').length
   const requestCounts = Object.fromEntries(Object.keys(HELPDESK_STATUS_LABELS).map(status => [status, allRequests.filter(request => request.status === status).length]))
-  const taskTotal = (person: Dashboard['employee_load'][number]) => Object.values(person.tasks_by_status ?? {}).reduce((sum, count) => sum + (count ?? 0), 0)
+  const activeStatuses = STATUSES.filter(status => status !== 'successful' && status !== 'not_relevant')
+  const taskTotal = (person: Dashboard['employee_load'][number]) => activeStatuses.reduce((sum, status) => sum + (person.tasks_by_status?.[status] ?? 0), 0)
   const openTask = (id: string) => window.dispatchEvent(new CustomEvent('defitracker:open-task', { detail: { id } }))
   const openMeeting = (id: string) => navigate('/meetings?meeting=' + encodeURIComponent(id))
   const openRequest = (id: string) => navigate('/helpdesk?request=' + encodeURIComponent(id))
@@ -227,9 +228,9 @@ export function AnalyticsPage() {
           return <button type="button" className="employee-load-row dashboard-employee-button" key={person.user_id} onClick={() => setEmployee(person.user_id)}>
             <div className="employee-load-heading"><b>{person.last_name} {person.first_name}</b><span>{person.open_tasks} активных задач · {meetings} встреч · {meetingHours} ч.</span></div>
             <div className="employee-load-track" role="img" aria-label={person.last_name + ' ' + person.first_name + ': ' + STATUSES.map(status => STATUS_LABELS[status] + ' — ' + (person.tasks_by_status?.[status] ?? 0)).join(', ')}>
-              {STATUSES.map(status => { const count = person.tasks_by_status?.[status] ?? 0; return count > 0 ? <i key={status} title={STATUS_LABELS[status] + ': ' + count} style={{ width: (count / Math.max(1, total) * 100) + '%', background: STATUS_COLORS[status] }}/> : null })}
+              {activeStatuses.map(status => { const count = person.tasks_by_status?.[status] ?? 0; return count > 0 ? <i key={status} title={STATUS_LABELS[status] + ': ' + count} style={{ width: (count / Math.max(1, total) * 100) + '%', background: STATUS_COLORS[status] }}/> : null })}
             </div>
-            <div className="employee-load-counts">{STATUSES.filter(status => (person.tasks_by_status?.[status] ?? 0) > 0).map(status => <span key={status}><i style={{ background: STATUS_COLORS[status] }}/>{STATUS_LABELS[status]}: <b>{person.tasks_by_status?.[status]}</b></span>)}{person.overdue_tasks > 0 && <span className="employee-load-overdue">Просрочено: <b>{person.overdue_tasks}</b></span>}</div>
+            <div className="employee-load-counts">{activeStatuses.filter(status => (person.tasks_by_status?.[status] ?? 0) > 0).map(status => <span key={status}><i style={{ background: STATUS_COLORS[status] }}/>{STATUS_LABELS[status]}: <b>{person.tasks_by_status?.[status]}</b></span>)}{person.overdue_tasks > 0 && <span className="employee-load-overdue">Просрочено: <b>{person.overdue_tasks}</b></span>}</div>
             {meetings > 0 && <div className="employee-load-counts">{Object.entries(MEETING_STATUS_LABELS).map(([status, label]) => { const count = person.meetings_by_status?.[status as keyof typeof MEETING_STATUS_LABELS] ?? 0; return count > 0 ? <span key={status}><i style={{ background: MEETING_STATUS_COLORS[status as keyof typeof MEETING_STATUS_LABELS] }}/>{label}: <b>{count}</b></span> : null })}</div>}
             {Object.values(person.meetings_by_response ?? {}).some(count => (count ?? 0) > 0) && <div className="employee-load-counts">{Object.entries(MEETING_RESPONSE_LABELS).map(([response, label]) => { const count = person.meetings_by_response?.[response as keyof typeof MEETING_RESPONSE_LABELS] ?? 0; return count > 0 ? <span key={response}><i style={{ background: MEETING_RESPONSE_COLORS[response as keyof typeof MEETING_RESPONSE_LABELS] }}/>{label}: <b>{count}</b></span> : null })}</div>}
           </button>
