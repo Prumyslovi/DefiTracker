@@ -105,6 +105,10 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
 	tasks.POST("/:id/comments", taskHandler.AddComment)
 	reports := api.Group("/reports", AuthMiddleware(tokenManager, pool))
 	reports.GET("/history", taskHandler.HistoryReport)
+	directorReports := reports.Group("", RequireRoles("admin"))
+	directorReportHandler := NewDirectorReportHandler(pool)
+	directorReports.GET("/director/:month", directorReportHandler.Get)
+	directorReports.PUT("/director/:month", directorReportHandler.Save)
 
 	users := api.Group("/users", AuthMiddleware(tokenManager, pool))
 	users.GET("/me", userHandler.Get)
