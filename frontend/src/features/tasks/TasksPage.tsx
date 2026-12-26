@@ -469,6 +469,13 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
       queryClient.invalidateQueries({ queryKey: ['history', currentTask.id] }); onChanged()
     },
   })
+  const unlinkHelpdeskRequest = useMutation({
+    mutationFn:(requestId:string)=>api.unlinkHelpdeskTask(requestId,currentTask.id),
+    onSuccess:()=>{
+      queryClient.invalidateQueries({queryKey:['task-helpdesk',currentTask.id]})
+      queryClient.invalidateQueries({queryKey:['helpdesk','requests']})
+    },
+  })
   const update = useMutation({
     mutationFn: async () => {
       const updated=await api.updateTask(currentTask.id, {
@@ -563,11 +570,12 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
           </section>
           {editing&&user.role==='admin'&&<section className="dialog-section task-based-on-field">
             <div className="section-heading"><h3>На основании</h3><span>{(helpdeskLinks.data?.items.length??0)+draftHelpdeskRequestIDs.length}</span></div>
-            {(helpdeskLinks.data?.items??[]).length>0&&<div className="task-based-on-selected-list"><small className="muted">Уже привязаны к задаче:</small>{helpdeskLinks.data?.items.map(q=><span className="task-based-on-selected" key={q.id}><b>{q.title}</b><small>{q.status}</small></span>)}</div>}
+            {(helpdeskLinks.data?.items??[]).length>0&&<div className="task-based-on-selected-list"><small className="muted">Уже привязаны к задаче:</small>{helpdeskLinks.data?.items.map(q=><span className="task-based-on-selected" key={q.id}><b>{q.title}</b><small>{q.status}</small><button type="button" className="icon-btn" title="Отвязать заявку от задачи" aria-label={'Отвязать заявку '+q.title} disabled={unlinkHelpdeskRequest.isPending} onClick={()=>unlinkHelpdeskRequest.mutate(q.id)}>×</button></span>)}</div>}
             <small className="muted">Можно добавить несколько новых, отложенных или находящихся на рассмотрении заявок. Существующие связи сохраняются.</small>
             <input type="search" value={draftRequestSearch} onChange={e=>setDraftRequestSearch(e.target.value)} placeholder="Найти заявку по теме, сотруднику или отделу…"/>
             <div className="task-based-on-results task-based-on-multiple">{helpdeskRequests.isLoading?<small className="muted">Загружаем заявки…</small>:eligibleHelpdeskRequests.length?eligibleHelpdeskRequests.map(q=><label key={q.id}><input type="checkbox" checked={draftHelpdeskRequestIDs.includes(q.id)} onChange={e=>setDraftHelpdeskRequestIDs(old=>e.target.checked?[...old,q.id]:old.filter(id=>id!==q.id))}/><span className={'helpdesk-status status-'+q.status}>{q.status==='new'?'Новая':q.status==='deferred'?'Отложена':'На рассмотрении'}</span><b>{q.title}</b><small>{q.last_name} {q.first_name} · {q.department}</small></label>):<small className="muted">Подходящих заявок не найдено.</small>}</div>
             {helpdeskRequests.error&&<p className="form-error">Не удалось загрузить список заявок.</p>}
+            {unlinkHelpdeskRequest.error&&<p className="form-error">Не удалось отвязать заявку. Обновите карточку задачи и повторите действие.</p>}
           </section>}
           {editing&&<>{(formError||update.error)&&<p className="form-error">{formError||update.error?.message}</p>}<div className="dialog-footer task-edit-actions"><button type="button" className="button secondary" onClick={()=>setEditing(false)}>Отмена</button><button type="button" className="button primary" disabled={!draftTitle.trim()||update.isPending} onClick={saveChanges}>Сохранить</button></div></>}
 
