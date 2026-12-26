@@ -21,9 +21,9 @@ function NotesCodeBlockView({node}:NodeViewProps){
 const NotesCodeBlock=CodeBlock.extend({addNodeView(){return ReactNodeViewRenderer(NotesCodeBlockView)}})
 
 type Props={value:string;onChange:(value:string)=>void;onOpen?:(kind:string,id:string)=>void;onReferenceTrigger?:(trigger:ReferenceTrigger|null)=>void;pendingReference?:PendingReference|null;onReferenceInserted?:(token:number)=>void}
-const referenceToken=/\[\[(task|person|request):([0-9a-f-]{36})\|([^\]]+)\]\]/gi
+const referenceToken=/\[\[(task|person|request|note):([0-9a-f-]{36})\|([^\]]+)\]\]/gi
 function toEditorMarkdown(value:string){return value.replace(referenceToken,(_all,kind,id,label)=>'['+String(label).replaceAll(']','\\\\]')+'](#'+kind+':'+id+')')}
-function toStoredMarkdown(value:string){return value.replace(/\[([^\]]+)\]\(#(task|person|request):([0-9a-f-]{36})\)/gi,(_all,label,kind,id)=>'[['+kind+':'+id+'|'+String(label).replaceAll(']',' ')+']]')}
+function toStoredMarkdown(value:string){return value.replace(/\[([^\]]+)\]\(#(task|person|request|note):([0-9a-f-]{36})\)/gi,(_all,label,kind,id)=>'[['+kind+':'+id+'|'+String(label).replaceAll(']',' ')+']]')}
 function detectReference(editor:any,onTrigger?:Props['onReferenceTrigger']){
  if(!onTrigger)return
  const {$from}=editor.state.selection
