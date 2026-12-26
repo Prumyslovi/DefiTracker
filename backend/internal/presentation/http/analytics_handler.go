@@ -22,7 +22,7 @@ func(h *AnalyticsHandler)Dashboard(c *gin.Context){
 	result,err:=h.service.Dashboard(c.Request.Context(),from,to,c.Query("assigned_to"))
 	if err!=nil{
 		if errors.Is(err,analyticsapp.ErrInvalidFilter){c.JSON(http.StatusBadRequest,gin.H{"error":"assigned_to must be a valid user ID"});return}
-		if errors.Is(err,analyticsapp.ErrInvalidPeriod){c.JSON(http.StatusBadRequest,gin.H{"error":"analytics period must not exceed 367 days"});return}
+		if errors.Is(err,analyticsapp.ErrInvalidPeriod){c.JSON(http.StatusBadRequest,gin.H{"error":"analytics period must not exceed 100 years"});return}
 		requestID := c.GetString(requestIDKey)
 		log.Printf("Ошибка аналитики: request_id=%s operation=dashboard from=%s to=%s assigned_to=%q error=%+v",
 			requestID, c.Query("from"), c.Query("to"), c.Query("assigned_to"), err)
