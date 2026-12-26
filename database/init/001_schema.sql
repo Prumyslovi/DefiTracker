@@ -598,6 +598,13 @@ CREATE INDEX idx_helpdesk_requests_due_reminders
     ON helpdesk_requests(next_reminder_at, id)
     WHERE status = 'deferred';
 
+-- Связь уведомлений с заявками Helpdesk.
+ALTER TABLE notifications
+    ADD COLUMN IF NOT EXISTS request_id UUID
+    REFERENCES helpdesk_requests(id) ON DELETE RESTRICT;
+CREATE INDEX IF NOT EXISTS idx_notifications_request
+    ON notifications(request_id) WHERE request_id IS NOT NULL;
+
 CREATE TABLE helpdesk_request_attachments (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     request_id UUID NOT NULL REFERENCES helpdesk_requests(id) ON DELETE RESTRICT,
