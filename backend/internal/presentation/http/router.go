@@ -9,12 +9,15 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"defitracker/internal/infrastructure/security"
+	meetingapp "defitracker/internal/application/meetings"
+	"defitracker/internal/infrastructure/postgres"
 )
 
 func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHandler *AuthHandler,
 	taskHandler *TaskHandler, userHandler *UserHandler, recurrenceHandler *RecurrenceHandler,
 	notificationHandler *NotificationHandler, analyticsHandler *AnalyticsHandler, searchHandler *SearchHandler, notesHandler *NotesHandler, helpdeskHandler *HelpdeskHandler) *gin.Engine {
 	router := gin.New()
+	meetingHandler := NewMeetingHandler(meetingapp.NewService(postgres.NewMeetingRepository(pool)))
 
 	if err := router.SetTrustedProxies(nil); err != nil {
 		panic(err)
@@ -63,6 +66,8 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
  helpdesk.POST("/form/:token/requests", helpdeskHandler.PublicSubmit)
  helpdesk.POST("/form/:token/requests/:id/attachments", helpdeskHandler.UploadAttachment)
  helpdesk.GET("/form/:token/notifications", helpdeskHandler.PublicNotifications)
+	helpdesk.GET("/form/:token/meetings", meetingHandler.PublicList)
+	helpdesk.PATCH("/form/:token/meetings/:id/response", meetingHandler.RespondSubmitter)
  adminHelpdesk := helpdesk.Group("", AuthMiddleware(tokenManager, pool), RequireRoles("admin"))
  adminHelpdesk.GET("/requests", helpdeskHandler.List)
   adminHelpdesk.POST("/requests", helpdeskHandler.CreateOnBehalf)
@@ -85,6 +90,11 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
 	auth.POST("/logout", authHandler.Logout)
 	auth.POST("/logout-all", AuthMiddleware(tokenManager, pool), authHandler.LogoutAll)
 	auth.GET("/me", AuthMiddleware(tokenManager, pool), authHandler.CurrentUser)
+
+	meetings := api.Group("/meetings", AuthMiddleware(tokenManager, pool))
+	meetings.GET("", meetingHandler.List)
+	meetings.POST("", meetingHandler.Create)
+	meetings.PATCH("/:id/response", meetingHandler.RespondInternal)
 
 	tasks := api.Group("/tasks", AuthMiddleware(tokenManager, pool))
 	tasks.GET("", taskHandler.List)
