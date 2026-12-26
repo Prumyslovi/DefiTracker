@@ -81,3 +81,8 @@ func(s *Service)AcceptProposal(ctx context.Context,actorID,meetingID,participant
 	if !domain.ValidUUID(actorID)||!domain.ValidUUID(meetingID)||!domain.ValidUUID(participantID)||(participantType!="internal"&&participantType!="submitter"){return ErrInvalidInput}
 	return s.repo.AcceptProposal(ctx,actorID,meetingID,participantType,participantID)
 }
+
+func(s *Service)Reschedule(ctx context.Context,actorID,meetingID string,startsAt,endsAt time.Time)error{
+	if !domain.ValidUUID(actorID)||!domain.ValidUUID(meetingID)||startsAt.IsZero()||endsAt.IsZero()||!endsAt.After(startsAt)||endsAt.Sub(startsAt)>24*time.Hour{return ErrInvalidInput}
+	return s.repo.Reschedule(ctx,actorID,meetingID,startsAt,endsAt)
+}
