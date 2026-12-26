@@ -57,6 +57,11 @@ func(s *Service)RespondInternal(ctx context.Context,userID,meetingID string,in R
 	if err:=validateResponse(in);err!=nil{return err}
 	return s.repo.RespondInternal(ctx,userID,meetingID,in)
 }
+func(s *Service)List(ctx context.Context,userID string)([]Meeting,error){
+	if !domain.ValidUUID(userID){return nil,ErrInvalidInput}
+	return s.repo.List(ctx,userID)
+}
+
 func(s *Service)PublicList(ctx context.Context,tokenHash string)([]PublicMeeting,error){
 	if len(tokenHash)!=64{return nil,ErrInvalidInput}
 	return s.repo.PublicList(ctx,tokenHash)
