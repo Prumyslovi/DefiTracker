@@ -258,6 +258,22 @@ func TestHelpdeskTaskCanBeUnlinkedPostgres(t *testing.T) {
 		t.Fatalf("create linked task: %v", err)
 	}
 
+	var taskAttachmentID string
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO task_attachments(task_id,uploaded_by,storage_key,original_name,media_type,size_bytes,sha256,data)
+		VALUES($1,$2,gen_random_uuid()::text,'task.txt','text/plain',1,repeat('b',64),decode('62','hex'))
+		RETURNING id::text
+	`, task.ID, actor).Scan(&taskAttachmentID); err != nil {
+		t.Fatalf("create task attachment: %v", err)
+	}
+	deletedTaskFile, err := appPool.Exec(ctx, `DELETE FROM task_attachments WHERE id=$1 AND task_id=$2`, taskAttachmentID, task.ID)
+	if err != nil {
+		t.Fatalf("delete task attachment through application role: %v", err)
+	}
+	if deletedTaskFile.RowsAffected() != 1 {
+		t.Fatalf("expected one deleted task attachment, got %d", deletedTaskFile.RowsAffected())
+	}
+
 	repository := NewHelpdeskRepository(appPool)
 	linked, err := repository.LinkTask(ctx, requestID, task.ID, actor)
 	if err != nil {
