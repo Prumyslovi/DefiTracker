@@ -545,6 +545,7 @@ CREATE TABLE note_attachments (
     media_type VARCHAR(127) NOT NULL,
     size_bytes BIGINT NOT NULL CHECK (size_bytes > 0),
     sha256 CHAR(64) NOT NULL,
+    data BYTEA NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX idx_note_attachments_note ON note_attachments(note_id, created_at, id);
@@ -605,6 +606,7 @@ CREATE TABLE helpdesk_request_attachments (
     media_type VARCHAR(127) NOT NULL,
     size_bytes BIGINT NOT NULL CHECK (size_bytes > 0),
     sha256 CHAR(64) NOT NULL,
+    data BYTEA NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX idx_helpdesk_request_attachments
