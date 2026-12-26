@@ -34,6 +34,10 @@ func(h *MeetingHandler)RespondInternal(c *gin.Context){
 	if err:=h.service.RespondInternal(c.Request.Context(),c.GetString("user_id"),c.Param("id"),input);err!=nil{meetingError(c,err);return}
 	c.Status(http.StatusNoContent)
 }
+func(h *MeetingHandler)AcceptProposal(c *gin.Context){
+ if err:=h.service.AcceptProposal(c.Request.Context(),c.GetString("user_id"),c.Param("id"),c.Param("participant_type"),c.Param("participant_id"));err!=nil{meetingError(c,err);return}
+ c.Status(http.StatusNoContent)
+}
 func(h *MeetingHandler)PublicList(c *gin.Context){
 	items,err:=h.service.PublicList(c.Request.Context(),tokenHash(c.Param("token")))
 	if err!=nil{meetingError(c,err);return}
