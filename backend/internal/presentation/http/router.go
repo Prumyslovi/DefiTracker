@@ -93,6 +93,7 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
 
 	meetings := api.Group("/meetings", AuthMiddleware(tokenManager, pool))
 	meetings.GET("", meetingHandler.List)
+	meetings.GET("/submitters", meetingHandler.ListSubmitters
 	meetings.POST("", meetingHandler.Create)
 	meetings.PATCH("/:id/response", meetingHandler.RespondInternal)
 
