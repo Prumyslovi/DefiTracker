@@ -88,15 +88,13 @@ func(r *MeetingRepository)ListSubmitters(ctx context.Context)([]meetingapp.Submi
  return items,rows.Err()
 }
 
-func(r *MeetingRepository)PublicList(ctx context.Context,tokenHash string)([]meetingapp.Meeting,error){
-	rows,err:=r.pool.Query(ctx,`SELECT m.id::text FROM meetings m JOIN meeting_submitter_participants p ON p.meeting_id=m.id JOIN helpdesk_submitters s ON s.id=p.submitter_id WHERE s.access_token_hash=$1 AND s.is_active=TRUE ORDER BY m.starts_at DESC`,tokenHash)
-	if err!=nil{return nil,err}
-	ids:=make([]string,0)
-	for rows.Next(){var id string;if err:=rows.Scan(&id);err!=nil{rows.Close();return nil,err};ids=append(ids,id)}
-	if err:=rows.Err();err!=nil{rows.Close();return nil,err};rows.Close()
-	items:=make([]meetingapp.Meeting,0,len(ids))
-	for _,id:=range ids{item,err:=r.get(ctx,id);if err!=nil{return nil,err};items=append(items,*item)}
-	return items,nil
+func(r *MeetingRepository)PublicList(ctx context.Context,tokenHash string)([]meetingapp.PublicMeeting,error){
+ rows,err:=r.pool.Query(ctx,`SELECT m.id::text,m.title,m.purpose,m.description,m.starts_at,m.ends_at,m.status,p.response,p.proposed_start_at,p.proposed_end_at,p.response_comment,p.responded_at FROM meetings m JOIN meeting_submitter_participants p ON p.meeting_id=m.id JOIN helpdesk_submitters s ON s.id=p.submitter_id WHERE s.access_token_hash=$1 AND s.is_active=TRUE ORDER BY m.starts_at DESC`,tokenHash)
+ if err!=nil{return nil,err}
+ defer rows.Close()
+ items:=make([]meetingapp.PublicMeeting,0)
+ for rows.Next(){var item meetingapp.PublicMeeting;if err:=rows.Scan(&item.ID,&item.Title,&item.Purpose,&item.Description,&item.StartsAt,&item.EndsAt,&item.Status,&item.MyResponse,&item.ProposedStartAt,&item.ProposedEndAt,&item.ResponseComment,&item.RespondedAt);err!=nil{return nil,err};items=append(items,item)}
+ return items,rows.Err()
 }
 
 func(r *MeetingRepository)RespondInternal(ctx context.Context,userID,meetingID string,in meetingapp.ResponseInput)error{
