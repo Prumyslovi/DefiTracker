@@ -1679,7 +1679,7 @@ input,textarea,select{font-size:14px}
 .dashboard-primary-grid>.dashboard-work-widget:nth-child(7){animation-delay:150ms}
 .dashboard-primary-grid>.dashboard-work-widget:nth-child(8){animation-delay:175ms}
 @keyframes dashboard-card-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
-.dashboard-employee-button{display:block;width:100%;padding:10px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--text);text-align:left;cursor:pointer;transition:background .16s ease,border-color .16s ease}
+.dashboard-employee-button{display:grid;gap:7px;width:100%;padding:10px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--text);text-align:left;cursor:pointer;transition:background .16s ease,border-color .16s ease}
 .dashboard-employee-button:hover{border-color:var(--border);background:var(--surface-2)}
 .dashboard-employee-button:focus-visible,.dashboard-work-row:focus-visible,.helpdesk-state-item:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .analytics-helpdesk-state{min-width:0}
