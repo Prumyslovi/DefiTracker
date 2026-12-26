@@ -96,7 +96,7 @@ function TaskWidget({ title, description, tasks, loading, error, empty, onOpen }
 }) {
   return <section className="panel dashboard-work-widget">
     <header><div><h2>{title}</h2><p className="muted">{description}</p></div><b>{loading || error ? '—' : tasks.length}</b></header>
-    {loading ? <p className="muted">Загружаем задачи…</p> : error ? <p className="form-error">Не удалось загрузить задачи.</p> : tasks.length === 0 ? <p className="muted">{empty}</p> : tasks.map(task => <button type="button" className="dashboard-work-row" key={task.id} onClick={() => onOpen(task.id)}>
+    {loading ? <p className="muted">Загружаем задачи…</p> : error ? <p className="form-error">Не удалось загрузить задачи.</p> : tasks.length === 0 ? <p className="muted">{empty}</p> : tasks.slice(0, 6).map(task => <button type="button" className="dashboard-work-row" key={task.id} onClick={() => onOpen(task.id)}>
       <span><b>{task.title}</b><small>{STATUS_LABELS[task.status]} · {PRIORITY_LABELS[task.priority]}{task.planned_due_date ? ' · срок ' + String(task.planned_due_date).slice(0, 10) : ' · без срока'}</small></span>
       <i className={`priority-dot priority-${task.priority}`}/>
     </button>)}
@@ -109,7 +109,7 @@ function MeetingWidget({ title, description, meetings, loading, error, empty, on
 }) {
   return <section className="panel dashboard-work-widget">
     <header><div><h2>{title}</h2><p className="muted">{description}</p></div><b>{loading || error ? '—' : meetings.length}</b></header>
-    {loading ? <p className="muted">Загружаем встречи…</p> : error ? <p className="form-error">Не удалось загрузить встречи.</p> : meetings.length === 0 ? <p className="muted">{empty}</p> : meetings.map(meeting => <button type="button" className="dashboard-work-row" key={meeting.id} onClick={() => onOpen(meeting.id)}>
+    {loading ? <p className="muted">Загружаем встречи…</p> : error ? <p className="form-error">Не удалось загрузить встречи.</p> : meetings.length === 0 ? <p className="muted">{empty}</p> : meetings.slice(0, 6).map(meeting => <button type="button" className="dashboard-work-row" key={meeting.id} onClick={() => onOpen(meeting.id)}>
       <span><b>{meeting.title}</b><small>{new Date(meeting.starts_at).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })} · {Math.round((new Date(meeting.ends_at).getTime() - new Date(meeting.starts_at).getTime()) / 60000)} мин.</small></span>
     </button>)}
   </section>
@@ -167,15 +167,15 @@ export function AnalyticsPage() {
     return (rank[a.priority] ?? 4) - (rank[b.priority] ?? 4) || dueOrder(a, b)
   }
   const focusUserId = employee || currentUser?.id || ''
-  const focusTasks = allTasks.filter(task => focusUserId && task.assignee_ids.includes(focusUserId) && isOpenTask(task)).sort(dueOrder).slice(0, 6)
+  const focusTasks = allTasks.filter(task => focusUserId && task.assignee_ids.includes(focusUserId) && isOpenTask(task)).sort(dueOrder)
   const hotTasks = teamTasks.filter(task => isOpenTask(task) && (
     ['critical', 'high'].includes(task.priority) || Boolean(task.planned_due_date && String(task.planned_due_date).slice(0, 10) < today)
-  )).sort(urgencyOrder).slice(0, 6)
+  )).sort(urgencyOrder)
   const planningTasks = teamTasks.filter(task => task.status === 'planned').sort(dueOrder).slice(0, 6)
   const unassignedTasks = teamTasks.filter(task => task.assignee_ids.length === 0 && isOpenTask(task)).sort(urgencyOrder).slice(0, 6)
   const upcomingDeadlines = teamTasks.filter(task => Boolean(task.planned_due_date) && isOpenTask(task) && String(task.planned_due_date).slice(0, 10) >= today && String(task.planned_due_date).slice(0, 10) <= deadlineEnd).sort(dueOrder).slice(0, 6)
   const teamMeetings = (meetingsQuery.data?.items ?? []).filter(meeting => !employee || meeting.internal_participants.some(person => person.user_id === employee))
-  const upcomingMeetings = teamMeetings.filter(meeting => meeting.status === 'scheduled' && new Date(meeting.starts_at).getTime() >= Date.now() && new Date(meeting.starts_at).getTime() <= deadlineLimit.getTime()).sort((a, b) => a.starts_at.localeCompare(b.starts_at)).slice(0, 6)
+  const upcomingMeetings = teamMeetings.filter(meeting => meeting.status === 'scheduled' && new Date(meeting.starts_at).getTime() >= Date.now() && new Date(meeting.starts_at).getTime() <= deadlineLimit.getTime()).sort((a, b) => a.starts_at.localeCompare(b.starts_at))
   const todayMeetings = teamMeetings.filter(meeting => meeting.status === 'scheduled' && toLocalDate(new Date(meeting.starts_at)) === today)
   const rescheduledMeetings = teamMeetings.filter(meeting => meeting.status === 'scheduled' && (
     meeting.internal_participants.some(person => person.response === 'time_proposed') ||
@@ -185,7 +185,7 @@ export function AnalyticsPage() {
   const now = Date.now()
   const requestsNeedingAttention = allRequests.filter(request =>
     request.status === 'new' || request.status === 'under_review' ||
-    (request.status === 'deferred' && Boolean(request.next_reminder_at) && new Date(request.next_reminder_at!).getTime() <= now)
+    (request.status === 'deferred' && Boolean(request.next_reminder_at || request.deferred_until) && new Date(request.next_reminder_at || request.deferred_until!).getTime() <= now)
   ).sort((a, b) => {
     const priority = (request: HelpdeskRequest) => request.status === 'new' ? 0 : request.status === 'under_review' ? 1 : 2
     return priority(a) - priority(b) || (a.next_reminder_at ?? a.submitted_at).localeCompare(b.next_reminder_at ?? b.submitted_at)
@@ -238,7 +238,7 @@ export function AnalyticsPage() {
       <div className="dashboard-primary-grid">
         <TaskWidget title="Задачи, требующие внимания" description="Просроченные, критические и высокого приоритета" tasks={hotTasks} loading={dashboardTasksQuery.isLoading} error={dashboardTasksQuery.isError} empty="Срочных задач нет." onOpen={openTask}/>
         <TaskWidget title="Ближайшие сроки" description="Активные задачи со сроком в следующие 14 дней" tasks={upcomingDeadlines} loading={dashboardTasksQuery.isLoading} error={dashboardTasksQuery.isError} empty="На ближайшие 14 дней сроков нет." onOpen={openTask}/>
-        <TaskWidget title={employee ? 'Задачи сотрудника' : 'Мои задачи'} description="Открытые задачи выбранного сотрудника" tasks={focusTasks} loading={dashboardTasksQuery.isLoading} error={dashboardTasksQuery.isError} empty="Открытых назначенных задач нет." onOpen={openTask}/>
+        <TaskWidget title={employee && employee !== currentUser?.id ? 'Задачи сотрудника' : 'Мои задачи'} description={employee && employee !== currentUser?.id && selectedEmployee ? 'Открытые задачи: ' + selectedEmployee.last_name + ' ' + selectedEmployee.first_name : 'Ваши открытые задачи'} tasks={focusTasks} loading={dashboardTasksQuery.isLoading} error={dashboardTasksQuery.isError} empty="Открытых назначенных задач нет." onOpen={openTask}/>
         <TaskWidget title="Планирование" description="Задачи в статусе «Запланировано»" tasks={planningTasks} loading={dashboardTasksQuery.isLoading} error={dashboardTasksQuery.isError} empty="Запланированных задач нет." onOpen={openTask}/>
         <TaskWidget title="Без исполнителя" description="Активные задачи, которые ещё нужно назначить" tasks={unassignedTasks} loading={dashboardTasksQuery.isLoading} error={dashboardTasksQuery.isError} empty="Все активные задачи назначены." onOpen={openTask}/>
         <MeetingWidget title="Ближайшие встречи" description="Встречи команды на следующие 14 дней" meetings={upcomingMeetings} loading={meetingsQuery.isLoading} error={meetingsQuery.isError} empty="Предстоящих встреч нет." onOpen={openMeeting}/>
