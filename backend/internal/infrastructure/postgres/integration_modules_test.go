@@ -8,6 +8,7 @@ import (
 	"time"
 
 	meetingapp "defitracker/internal/application/meetings"
+	reportsapp "defitracker/internal/application/reports"
 	notifyapp "defitracker/internal/application/notifications"
 	recapp "defitracker/internal/application/recurrence"
 	taskapp "defitracker/internal/application/tasks"
@@ -529,4 +530,46 @@ func TestHelpdeskTaskLinksManyToManyAndAutoCompletePostgres(t *testing.T) {
 	var secondStatus string
 	if err:=appPool.QueryRow(ctx,`SELECT status FROM helpdesk_requests WHERE id=$1`,requestIDs[1]).Scan(&secondStatus);err!=nil{t.Fatal(err)}
 	if secondStatus!="completed"{t.Fatalf("вторая заявка не завершилась после выполнения связанной задачи: %s",secondStatus)}
+}
+
+func TestDirectorReportUpsertOnePerMonthPostgres(t *testing.T) {
+	pool, ctx := openIntegrationPool(t)
+	appPool := openIntegrationAppPool(t)
+	firstAuthor := createIntegrationUser(t, pool, ctx)
+	secondAuthor := createIntegrationUser(t, pool, ctx)
+	month := time.Date(2099, 12, 1, 0, 0, 0, 0, time.UTC)
+	if _, err := pool.Exec(ctx, `DELETE FROM director_reports WHERE report_month=$1`, month.Format("2006-01-02")); err != nil {
+		t.Fatalf("очистка тестового отчёта: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM director_reports WHERE report_month=$1`, month.Format("2006-01-02"))
+	})
+
+	service := reportsapp.NewService(NewDirectorReportRepository(appPool))
+	monthKey := month.Format("2006-01")
+	if _, err := service.Save(ctx, monthKey, "Первый вариант", firstAuthor); err != nil {
+		t.Fatalf("первое сохранение отчёта: %v", err)
+	}
+	if _, err := service.Save(ctx, monthKey, "Обновлённый вариант", secondAuthor); err != nil {
+		t.Fatalf("обновление отчёта за тот же месяц: %v", err)
+	}
+	result, err := service.Get(ctx, monthKey)
+	if err != nil {
+		t.Fatalf("чтение отчёта: %v", err)
+	}
+	if result.Content != "Обновлённый вариант" {
+		t.Fatalf("содержимое отчёта не обновилось: %+v", result)
+	}
+
+	var count int
+	var createdBy, updatedBy string
+	if err := pool.QueryRow(ctx, `
+		SELECT COUNT(*), MIN(created_by)::text, MIN(updated_by)::text
+		FROM director_reports WHERE report_month=$1
+	`, month.Format("2006-01-02")).Scan(&count, &createdBy, &updatedBy); err != nil {
+		t.Fatalf("проверка записи отчёта: %v", err)
+	}
+	if count != 1 || createdBy != firstAuthor || updatedBy != secondAuthor {
+		t.Fatalf("должна остаться одна запись с исходным автором и новым редактором: count=%d created_by=%s updated_by=%s", count, createdBy, updatedBy)
+	}
 }
