@@ -10,6 +10,9 @@ import (
 	"testing"
 	"time"
 
+	reportsapp "defitracker/internal/application/reports"
+	"defitracker/internal/infrastructure/postgres"
+
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -27,7 +30,7 @@ func TestDirectorReportCanBeSavedAndUpdatedPostgres(t *testing.T) {
 	var actor string
 	if err:=adminPool.QueryRow(ctx,`INSERT INTO users(email,password_hash,first_name,last_name,role,is_active) VALUES('report-'||gen_random_uuid()::text||'@example.test','test-hash','Тест','Отчётов','admin',TRUE) RETURNING id::text`).Scan(&actor);err!=nil{t.Fatal(err)}
 	previousMode:=gin.Mode();gin.SetMode(gin.TestMode);t.Cleanup(func(){gin.SetMode(previousMode)})
-	handler:=NewDirectorReportHandler(appPool)
+	handler:=NewDirectorReportHandler(reportsapp.NewService(postgres.NewDirectorReportRepository(appPool)))
 	router:=gin.New()
 	router.PUT("/reports/director/:month",func(c *gin.Context){c.Set("user_id",actor);handler.Save(c)})
 	router.GET("/reports/director/:month",handler.Get)
