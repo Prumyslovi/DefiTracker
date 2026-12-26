@@ -47,35 +47,69 @@ docker compose exec postgres psql -U defitracker_admin -d defitracker -c "SELECT
 
 ## 3. Создание отдельной тестовой базы
 
-Создайте тестовую базу отдельно от рабочей. Сначала обновите рабочую схему всеми необходимыми миграциями. Затем выгрузите только структуру (без данных):
+Тестовая база создаётся внутри того же контейнера PostgreSQL. Рабочая база `defitracker` и её данные при этом не удаляются и не изменяются.
+
+Сначала проверьте, существует ли тестовая база:
 
 ```powershell
-New-Item -ItemType Directory -Force .\backups | Out-Null
-docker compose exec -T postgres pg_dump -U defitracker_admin -d defitracker --schema-only --no-owner --no-privileges > .\backups\defitracker-schema.sql
-docker compose exec postgres createdb -U defitracker_admin -O defitracker_admin defitracker_test
-docker compose cp .\backups\defitracker-schema.sql postgres:/tmp/defitracker-schema.sql
-docker compose exec postgres psql -v ON_ERROR_STOP=1 -U defitracker_admin -d defitracker_test -f /tmp/defitracker-schema.sql
+docker exec defitracker-postgres psql -U defitracker_admin -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='defitracker_test'"
 ```
 
-Выдайте роли приложения доступ к тестовой базе:
+Если команда вернула `1`, база уже существует — не создавайте её повторно и не перезаписывайте. Если вывода нет, создайте пустую базу и перенесите в неё только структуру рабочей базы, без пользовательских данных:
 
 ```powershell
-docker compose exec postgres psql -v ON_ERROR_STOP=1 -U defitracker_admin -d defitracker_test -c "GRANT CONNECT ON DATABASE defitracker_test TO defitracker_app; GRANT USAGE ON SCHEMA public TO defitracker_app; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO defitracker_app; GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO defitracker_app; ALTER DEFAULT PRIVILEGES FOR ROLE defitracker_admin IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO defitracker_app; ALTER DEFAULT PRIVILEGES FOR ROLE defitracker_admin IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO defitracker_app;"
+docker exec defitracker-postgres pg_dump -U defitracker_admin -d defitracker --schema-only --no-owner -f /tmp/defitracker-schema.sql
+if ($LASTEXITCODE -ne 0) { throw "Не удалось выгрузить структуру рабочей базы" }
+
+docker exec defitracker-postgres createdb -U defitracker_admin -O defitracker_admin defitracker_test
+if ($LASTEXITCODE -ne 0) { throw "Не удалось создать тестовую базу" }
+
+docker exec defitracker-postgres psql -U defitracker_admin -d defitracker_test -v ON_ERROR_STOP=1 -f /tmp/defitracker-schema.sql
+if ($LASTEXITCODE -ne 0) { throw "Не удалось перенести структуру в тестовую базу" }
+
+docker exec defitracker-postgres psql -U defitracker_admin -d postgres -c "GRANT CONNECT ON DATABASE defitracker_test TO defitracker_app"
 ```
 
-Чтобы backend подключался к тестовой базе, задайте в корневом `.env`:
+Выгрузка выполняется внутри контейнера, поэтому PowerShell не меняет кодировку SQL-файла. Права приложения сохраняются из структуры базы; дополнительные права выдаются соответствующими миграциями.
 
-```env
-DB_NAME=defitracker_test
-```
-
-Затем пересоздайте backend:
+После создания базы примените отсутствующие миграции по порядку. Миграция 013 допускает повторный запуск:
 
 ```powershell
-docker compose up -d --force-recreate backend
+$files = @(
+    "013_helpdesk_multiple_requests_per_task.sql",
+    "014_helpdesk_unlink_task.sql",
+    "015_helpdesk_schema_normalization.sql",
+    "016_helpdesk_attachment_delete.sql",
+    "017_task_attachments.sql",
+    "018_director_reports.sql",
+    "019_meetings_and_participants.sql",
+    "020_helpdesk_token_history.sql"
+)
+
+foreach ($file in $files) {
+    docker cp ".\database\migrations\$file" "defitracker-postgres:/tmp/$file"
+    if ($LASTEXITCODE -ne 0) { throw "Не удалось скопировать $file" }
+
+    docker exec defitracker-postgres psql -U defitracker_admin -d defitracker_test -v ON_ERROR_STOP=1 -f "/tmp/$file"
+    if ($LASTEXITCODE -ne 0) { throw "Ошибка миграции $file" }
+}
 ```
 
-Для возврата на рабочую базу установите `DB_NAME=defitracker` и повторите команду. Переключение `DB_NAME` само по себе не копирует и не удаляет данные.
+Чтобы backend подключался к тестовой базе только в текущем окне PowerShell:
+
+```powershell
+$env:DB_NAME = "defitracker_test"
+docker compose up -d --build backend frontend
+```
+
+Для возврата backend к рабочей базе в этом же окне выполните:
+
+```powershell
+$env:DB_NAME = "defitracker"
+docker compose up -d --build backend frontend
+```
+
+Переключение `DB_NAME` не копирует и не удаляет данные. Не используйте `docker compose down -v`: эта команда удаляет постоянный том PostgreSQL.
 
 ## 4. Полная очистка тестовой базы с сохранением статусов и приоритетов
 
