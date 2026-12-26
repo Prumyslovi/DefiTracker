@@ -168,6 +168,9 @@ func(r *HelpdeskRepository)PublicRequests(ctx context.Context,hash string)([]hd.
  for rows.Next(){
   var q hd.PublicRequest
   if err:=rows.Scan(&q.ID,&q.Title,&q.Impact,&q.Status,&q.SubmittedAt,&q.NextReminderAt);err!=nil{return nil,err}
+  fullRequest:=hd.Request{ID:q.ID}
+  if err:=r.loadAttachments(ctx,&fullRequest);err!=nil{return nil,err}
+  q.Attachments=fullRequest.Attachments
   out=append(out,q)
  }
  return out,rows.Err()
