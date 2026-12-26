@@ -77,6 +77,7 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
  adminHelpdesk.GET("/requests/:id/events", helpdeskHandler.Events)
  adminHelpdesk.POST("/requests/:id/attachments", helpdeskHandler.UploadAdminAttachment)
  adminHelpdesk.GET("/requests/:id/attachments/:attachment_id", helpdeskHandler.DownloadAttachment)
+ adminHelpdesk.DELETE("/requests/:id/attachments/:attachment_id", helpdeskHandler.DeleteAttachment)
 	auth := api.Group("/auth")
 	auth.POST("/login/session", authHandler.CreateLoginSession)
 	auth.POST("/login", authHandler.Login)
