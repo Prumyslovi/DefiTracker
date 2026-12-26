@@ -1528,3 +1528,12 @@ input,textarea,select{font-size:14px}
 .meeting-proposal-form>div{grid-column:1/-1;justify-content:flex-end}
 @media(max-width:850px){.meetings-layout{grid-template-columns:1fr}}
 @media(max-width:600px){.meeting-form-grid,.meeting-external-fields,.meeting-proposal-form{grid-template-columns:1fr}.meeting-form-wide,.meeting-proposal-form label:nth-child(3){grid-column:1}.meeting-participant-row{align-items:flex-start}}
+
+
+.public-meetings h2{display:flex;align-items:center;gap:7px}
+.public-meeting-invitation{display:grid;gap:8px;padding:12px 0;border-top:1px solid var(--border)}
+.public-meeting-invitation>div:first-child{display:grid;gap:4px}
+.public-meeting-invitation>div:first-child span{font-size:11px;color:var(--text-muted)}
+.public-meeting-invitation>p{margin:0;white-space:pre-wrap;font-size:12px;line-height:1.45}
+.public-meeting-invitation .meeting-response-actions{display:flex;flex-wrap:wrap;gap:6px;padding:0;border:0}
+.public-meeting-invitation .meeting-proposal-form{background:var(--surface-2)}
