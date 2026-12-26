@@ -80,3 +80,18 @@ type SubmitterOption struct {
 	LastName string `json:"last_name"`
 	Department string `json:"department"`
 }
+
+type PublicMeeting struct {
+	ID string `json:"id"`
+	Title string `json:"title"`
+	Purpose string `json:"purpose"`
+	Description string `json:"description"`
+	StartsAt time.Time `json:"starts_at"`
+	EndsAt time.Time `json:"ends_at"`
+	Status string `json:"status"`
+	MyResponse string `json:"my_response"`
+	ProposedStartAt *time.Time `json:"proposed_start_at,omitempty"`
+	ProposedEndAt *time.Time `json:"proposed_end_at,omitempty"`
+	ResponseComment string `json:"response_comment,omitempty"`
+	RespondedAt *time.Time `json:"responded_at,omitempty"`
+}
