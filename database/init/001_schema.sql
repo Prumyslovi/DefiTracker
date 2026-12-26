@@ -574,8 +574,8 @@ CREATE TABLE helpdesk_requests (
     impact VARCHAR(32) NOT NULL
         CHECK (impact IN ('financial_risk','work_blocked','compliance','time_optimization','convenience')),
     comment TEXT NOT NULL DEFAULT '',
-    status VARCHAR(24) NOT NULL DEFAULT 'unclarified'
-        CHECK (status IN ('unclarified','under_review','accepted','rejected','deferred','completed')),
+    status VARCHAR(24) NOT NULL DEFAULT 'new'
+        CHECK (status IN ('new','under_review','accepted','rejected','deferred','completed')),
     rejection_reason TEXT,
     deferred_until TIMESTAMPTZ,
     next_reminder_at TIMESTAMPTZ,
@@ -661,7 +661,7 @@ ALTER TABLE note_attachments ADD COLUMN IF NOT EXISTS data BYTEA;
 ALTER TABLE helpdesk_request_attachments ADD COLUMN IF NOT EXISTS data BYTEA;
 ALTER TABLE helpdesk_requests DROP CONSTRAINT IF EXISTS helpdesk_requests_impact_check;
 ALTER TABLE helpdesk_requests ADD CONSTRAINT helpdesk_requests_impact_check
-    CHECK (impact IN ('convenience','critical_error','wishlist'));
+    CHECK (impact IN ('financial_risk','work_blocked','regulatory','time_optimization','work_convenience'));
 GRANT SELECT, INSERT, UPDATE ON helpdesk_submitter_notifications TO defitracker_app;
 REVOKE DELETE ON helpdesk_submitter_notifications FROM defitracker_app;
 
