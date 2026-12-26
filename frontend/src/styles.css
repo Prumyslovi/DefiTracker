@@ -1597,3 +1597,5 @@ input,textarea,select{font-size:14px}
 .task-calendar-hour-meeting span{overflow:hidden;text-overflow:ellipsis;font-size:10px;line-height:1.2}
 @media(max-width:1000px){.task-calendar-year-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.task-calendar-year-grid{grid-template-columns:1fr}.task-calendar-year-month{padding:8px}.task-calendar-timeline.period-week .task-calendar-hour-grid,.task-calendar-timeline.period-week .task-calendar-all-day-grid{min-width:900px}}
+
+.task-calendar-year-day .year-due-mark{left:calc(50% - 1px);background:#E4A84F}
