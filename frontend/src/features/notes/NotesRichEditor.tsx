@@ -8,7 +8,7 @@ import StarterKit from '@tiptap/starter-kit'
 import {Markdown} from '@tiptap/markdown'
 import {Bold,Underline as UnderlineIcon,List,ListOrdered,ListTodo,Code} from 'lucide-react'
 
-type ReferenceKind='task'|'person'|'request'|'note'
+type ReferenceKind='task'|'person'|'request'
 type ReferenceTrigger={kind:ReferenceKind;query:string;from:number;to:number}
 type PendingReference={kind:ReferenceKind;from:number;to:number;id:string;label:string;token:number}
 function NotesCodeBlockView({node}:NodeViewProps){
