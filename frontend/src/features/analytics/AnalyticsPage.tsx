@@ -93,7 +93,7 @@ export function AnalyticsPage() {
   const selectedEmployee = directory.data?.items.find(user => user.id === employee)
   const taskTotal = (user: Dashboard['employee_load'][number]) => Object.values(user.tasks_by_status ?? {}).reduce((sum, count) => sum + (count ?? 0), 0)
   return <div className="page-stack analytics-page">
-    <PageHeading title="Аналитика" subtitle="Показатели команды, динамика и распределение нагрузки"/>
+    <PageHeading title="Дашборд" subtitle="Рабочие показатели команды и распределение нагрузки"/>
     <div className="analytics-toolbar">
       <label><span>Состав команды</span><select value={employee} onChange={event => setEmployee(event.target.value)}>
         <option value="">Вся команда</option>{directory.data?.items.map(user => <option key={user.id} value={user.id}>{user.first_name} {user.last_name}</option>)}
