@@ -101,7 +101,10 @@ foreach ($file in $files) {
 ```powershell
 $env:DB_NAME = "defitracker_test"
 docker compose up -d --build backend frontend
+docker compose run --rm --no-deps backend bootstrap-admin
 ```
+
+После создания администратора войдите в тестовую базу под учётной записью из корневого `.env`. В тестовой базе нет пользователей и рабочих записей, поскольку копировалась только структура.
 
 Для возврата backend к рабочей базе в этом же окне выполните:
 
