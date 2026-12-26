@@ -422,11 +422,13 @@ func TestHelpdeskTaskLinksManyToManyAndAutoCompletePostgres(t *testing.T) {
 	if err:=appPool.QueryRow(ctx,`SELECT COUNT(*) FROM helpdesk_request_tasks WHERE request_id=$1`,requestIDs[1]).Scan(&secondCount);err!=nil{t.Fatal(err)}
 	if firstCount!=1||secondCount!=1{t.Fatalf("отвязка одной пары затронула чужие связи: первая заявка=%d, вторая=%d",firstCount,secondCount)}
 
+	if _,err:=taskRepo.Transition(ctx,actor,true,tasks[1].ID,"in_progress","");err!=nil{t.Fatalf("начало работы по задаче первой заявки: %v",err)}
 	if _,err:=taskRepo.Transition(ctx,actor,true,tasks[1].ID,"successful","");err!=nil{t.Fatalf("завершение задачи первой заявки: %v",err)}
 	var firstStatus string
 	if err:=appPool.QueryRow(ctx,`SELECT status FROM helpdesk_requests WHERE id=$1`,requestIDs[0]).Scan(&firstStatus);err!=nil{t.Fatal(err)}
 	if firstStatus!="completed"{t.Fatalf("заявка не завершилась после успешного выполнения единственной связанной задачи: %s",firstStatus)}
 
+	if _,err:=taskRepo.Transition(ctx,actor,true,tasks[0].ID,"in_progress","");err!=nil{t.Fatalf("начало работы по задаче второй заявки: %v",err)}
 	if _,err:=taskRepo.Transition(ctx,actor,true,tasks[0].ID,"successful","");err!=nil{t.Fatalf("завершение задачи второй заявки: %v",err)}
 	var secondStatus string
 	if err:=appPool.QueryRow(ctx,`SELECT status FROM helpdesk_requests WHERE id=$1`,requestIDs[1]).Scan(&secondStatus);err!=nil{t.Fatal(err)}
