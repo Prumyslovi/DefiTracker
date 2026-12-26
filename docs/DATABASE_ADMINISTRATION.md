@@ -22,8 +22,11 @@ docker compose exec postgres psql -U defitracker_admin -d defitracker -c "SELECT
 ```powershell
 New-Item -ItemType Directory -Force .\backups | Out-Null
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-docker compose exec -T postgres pg_dump -U defitracker_admin -d defitracker > ".\backups\defitracker-before-update-$stamp.sql"
-if ($LASTEXITCODE -ne 0) { throw "Не удалось создать резервную копию базы" }
+$backupName = "defitracker-before-update-$stamp.sql"
+docker compose exec postgres pg_dump -U defitracker_admin -d defitracker -f "/tmp/$backupName"
+if ($LASTEXITCODE -ne 0) { throw "Не удалось создать резервную копию базы в контейнере" }
+docker compose cp "postgres:/tmp/$backupName" ".\backups\$backupName"
+if ($LASTEXITCODE -ne 0) { throw "Не удалось скопировать резервную копию на компьютер" }
 ```
 
 Проверьте подключение и остановите backend на время изменения структуры:
@@ -50,9 +53,12 @@ $migrations = @(
 )
 
 foreach ($file in $migrations) {
-    Get-Content ".\database\migrations\$file" -Raw |
-        docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U defitracker_admin -d defitracker
+    docker compose cp ".\database\migrations\$file" "postgres:/tmp/$file"
+    if ($LASTEXITCODE -ne 0) {
+        throw "Не удалось скопировать миграцию $file в контейнер PostgreSQL."
+    }
 
+    docker compose exec postgres psql -v ON_ERROR_STOP=1 -U defitracker_admin -d defitracker -f "/tmp/$file"
     if ($LASTEXITCODE -ne 0) {
         throw "Ошибка миграции $file. Остановитесь и проверьте состояние базы; не запускайте следующие миграции."
     }
@@ -191,7 +197,11 @@ docker compose exec postgres dropdb -U defitracker_admin --if-exists defitracker
 ```powershell
 New-Item -ItemType Directory -Force .\backups | Out-Null
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-docker compose exec -T postgres pg_dump -U defitracker_admin -d defitracker > ".\backups\defitracker-$stamp.sql"
+$backupName = "defitracker-$stamp.sql"
+docker compose exec postgres pg_dump -U defitracker_admin -d defitracker -f "/tmp/$backupName"
+if ($LASTEXITCODE -ne 0) { throw "Не удалось создать резервную копию базы" }
+docker compose cp "postgres:/tmp/$backupName" ".\backups\$backupName"
+if ($LASTEXITCODE -ne 0) { throw "Не удалось скопировать резервную копию на компьютер" }
 ```
 
 Не коммитьте `.env`, дампы и пароли в Git.
