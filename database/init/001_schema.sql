@@ -708,3 +708,14 @@ CREATE TABLE IF NOT EXISTS task_attachments (
 CREATE INDEX IF NOT EXISTS idx_task_attachments_task
     ON task_attachments(task_id, created_at, id);
 GRANT SELECT, INSERT, DELETE ON task_attachments TO defitracker_app;
+
+CREATE TABLE IF NOT EXISTS director_reports (
+    report_month DATE PRIMARY KEY,
+    content TEXT NOT NULL DEFAULT '',
+    created_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    updated_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CHECK (EXTRACT(DAY FROM report_month)=1)
+);
+GRANT SELECT, INSERT, UPDATE ON director_reports TO defitracker_app;
