@@ -82,13 +82,20 @@ function MetricCard({ label, value, detail, icon: Icon, tone }: {
 }
 
 export function AnalyticsPage() {
-  const [range, setRange] = useState(30)
+  const [periodMode,setPeriodMode]=useState<'day'|'week'|'two_weeks'|'month'|'custom'|'all'>('month')
+  const today=toLocalDate(new Date())
+  const [customFrom,setCustomFrom]=useState(()=>dateDaysAgo(toLocalDate(new Date()),29))
+  const [customTo,setCustomTo]=useState(()=>toLocalDate(new Date()))
   const [employee, setEmployee] = useState('')
   const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
   const period = useMemo(() => {
-    const end = toLocalDate(new Date())
-    return { from: dateDaysAgo(end, range), to: end }
-  }, [range])
+    const end=toLocalDate(new Date())
+    if(periodMode==='all')return {from:'1970-01-01',to:end}
+    if(periodMode==='custom')return {from:customFrom||end,to:customTo>=customFrom?customTo:customFrom}
+    const days=periodMode==='day'?0:periodMode==='week'?6:periodMode==='two_weeks'?13:29
+    return {from:dateDaysAgo(end,days),to:end}
+  },[periodMode,customFrom,customTo])
+  const periodDays=Math.max(1,Math.floor((new Date(period.to+'T00:00:00').getTime()-new Date(period.from+'T00:00:00').getTime())/86400000)+1)
   const query = useQuery({
     queryKey: ['dashboard', period.from, period.to, employee],
     queryFn: () => api.dashboard(period.from, period.to, employee),
@@ -102,9 +109,10 @@ export function AnalyticsPage() {
       <label><span>Состав команды</span><select value={employee} onChange={event => setEmployee(event.target.value)}>
         <option value="">Вся команда</option>{directory.data?.items.map(user => <option key={user.id} value={user.id}>{user.first_name} {user.last_name}</option>)}
       </select></label>
-      <label><span>Отчётный период</span><select value={range} onChange={event => setRange(Number(event.target.value))}>
-        <option value={7}>Последние 7 дней</option><option value={30}>Последние 30 дней</option><option value={90}>Последние 90 дней</option><option value={365}>Последний год</option>
+      <label><span>Отчётный период</span><select value={periodMode} onChange={event=>setPeriodMode(event.target.value as typeof periodMode)}>
+        <option value="day">День</option><option value="week">Неделя</option><option value="two_weeks">Две недели</option><option value="month">Месяц</option><option value="custom">Произвольный период</option><option value="all">За всё время</option>
       </select></label>
+      {periodMode==='custom'&&<><label><span>С даты</span><input type="date" value={customFrom} max={customTo} onChange={event=>setCustomFrom(event.target.value)}/></label><label><span>По дату</span><input type="date" value={customTo} min={customFrom} onChange={event=>setCustomTo(event.target.value)}/></label></>}
       <div className="analytics-period"><small>Период с учётом московского календаря</small><b>{period.from} — {period.to}</b></div>
     </div>
     {query.isLoading ? <div className="empty-state">Загружаем аналитику…</div> : query.error ? <div className="empty-state error-state">Не удалось загрузить аналитику. Проверьте соединение и повторите попытку.</div> : data && <>
@@ -119,7 +127,7 @@ export function AnalyticsPage() {
         <div className="panel-heading"><div><h2>Поток задач за период</h2><p className="muted">Сравнение созданных и завершённых задач</p></div><span>{data.created_in_period-data.completed_in_period>0?'Создано больше':data.created_in_period-data.completed_in_period<0?'Завершено больше':'Поровну'}</span></div>
         <div className="analytics-flow-row"><span>Создано</span><div className="analytics-flow-track"><i className="flow-created" style={{width:`${data.created_in_period/Math.max(1,data.created_in_period,data.completed_in_period)*100}%`}}/></div><b>{data.created_in_period}</b></div>
         <div className="analytics-flow-row"><span>Завершено</span><div className="analytics-flow-track"><i className="flow-completed" style={{width:`${data.completed_in_period/Math.max(1,data.created_in_period,data.completed_in_period)*100}%`}}/></div><b>{data.completed_in_period}</b></div>
-        <div className="analytics-flow-summary"><div><small>Среднее завершений в день</small><b>{(data.completed_in_period/range).toLocaleString('ru-RU',{maximumFractionDigits:1})}</b></div><div><small>Разница создано/завершено</small><b>{data.created_in_period-data.completed_in_period>0?'+':''}{data.created_in_period-data.completed_in_period}</b></div></div>
+        <div className="analytics-flow-summary"><div><small>Среднее завершений в день</small><b>{(data.completed_in_period/periodDays).toLocaleString('ru-RU',{maximumFractionDigits:1})}</b></div><div><small>Разница создано/завершено</small><b>{data.created_in_period-data.completed_in_period>0?'+':''}{data.created_in_period-data.completed_in_period}</b></div></div>
       </section>
       <section className="panel analytics-risk">
         <div className="panel-heading"><div><h2>Контроль сроков</h2><p className="muted">Доля просроченных среди открытых задач</p></div><span>{data.open_tasks} открытых</span></div>
