@@ -79,6 +79,15 @@ func(r *MeetingRepository)List(ctx context.Context,userID string)([]meetingapp.M
 	return items,nil
 }
 
+func(r *MeetingRepository)ListSubmitters(ctx context.Context)([]meetingapp.SubmitterOption,error){
+ rows,err:=r.pool.Query(ctx,`SELECT id::text,first_name,last_name,department FROM helpdesk_submitters WHERE is_active=TRUE ORDER BY last_name,first_name`)
+ if err!=nil{return nil,err}
+ defer rows.Close()
+ items:=make([]meetingapp.SubmitterOption,0)
+ for rows.Next(){var item meetingapp.SubmitterOption;if err:=rows.Scan(&item.ID,&item.FirstName,&item.LastName,&item.Department);err!=nil{return nil,err};items=append(items,item)}
+ return items,rows.Err()
+}
+
 func(r *MeetingRepository)PublicList(ctx context.Context,tokenHash string)([]meetingapp.Meeting,error){
 	rows,err:=r.pool.Query(ctx,`SELECT m.id::text FROM meetings m JOIN meeting_submitter_participants p ON p.meeting_id=m.id JOIN helpdesk_submitters s ON s.id=p.submitter_id WHERE s.access_token_hash=$1 AND s.is_active=TRUE ORDER BY m.starts_at DESC`,tokenHash)
 	if err!=nil{return nil,err}
