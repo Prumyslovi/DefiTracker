@@ -410,13 +410,13 @@ func TestMeetingInvitationsResponsesAndReschedulePostgres(t *testing.T) {
 	proposedStart:=start.Add(2*time.Hour)
 	proposedEnd:=proposedStart.Add(time.Hour)
 	if err:=service.RespondInternal(ctx,invitee,created.ID,meetingapp.ResponseInput{Response:"time_proposed",ProposedStartAt:&proposedStart,ProposedEndAt:&proposedEnd,Comment:"Предлагаю перенести"});err!=nil{t.Fatalf("предложение внутреннего участника: %v",err)}
-	if err:=service.AcceptProposal(ctx,creator,created.ID,"internal",invitee);err!=nil{t.Fatalf("принятие предложения внутреннего участника: %v",err)}
+	if err:=service.AcceptProposal(ctx,invitee,created.ID,"internal",invitee);err!=nil{t.Fatalf("принятие предложения другим внутренним участником: %v",err)}
 	items,err:=repository.List(ctx,creator);if err!=nil{t.Fatal(err)}
 	if len(items)!=1{t.Fatalf("ожидалась одна встреча, получено %d",len(items))}
 	if !items[0].StartsAt.Equal(proposedStart){t.Fatalf("время встречи не изменено: %s",items[0].StartsAt)}
 	responses:=map[string]string{}
 	for _,person:=range items[0].InternalParticipants{responses[person.UserID]=person.Response}
-	if responses[creator]!="attending"||responses[invitee]!="attending"{t.Fatalf("подтверждения после принятия переноса потеряны: %+v",responses)}
+	if responses[invitee]!="attending"||responses[creator]!="pending"{t.Fatalf("после переноса участник, принявший предложение, должен подтвердить участие, остальные — ответить заново: %+v",responses)}
 	if items[0].SubmitterParticipants[0].Response!="pending"{t.Fatalf("заявитель должен повторно подтвердить новое время: %+v",items[0].SubmitterParticipants[0])}
 
 	publicItems,err:=service.PublicList(ctx,tokenHash);if err!=nil{t.Fatalf("список встреч заявителя: %v",err)}
