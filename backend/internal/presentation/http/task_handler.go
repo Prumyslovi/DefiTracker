@@ -65,8 +65,8 @@ func (h *TaskHandler) UploadAttachment(c *gin.Context) {
 	data,err := io.ReadAll(io.LimitReader(file,(50<<20)+1))
 	if err != nil || len(data)==0 || len(data)>50<<20 { c.JSON(http.StatusBadRequest,gin.H{"error":"invalid file"}); return }
 	media := http.DetectContentType(data)
-	if strings.Contains(media,"x-dosexec") || strings.Contains(media,"x-executable") || strings.Contains(media,"x-sh") { c.JSON(http.StatusUnsupportedMediaType,gin.H{"error":"unsupported file type"}); return }
-	name := filepath.Base(header.Filename)
+	name := filepath.Base(strings.ReplaceAll(header.Filename, "\\", "/"))
+	if isUnsafeAttachment(name,media) { c.JSON(http.StatusUnsupportedMediaType,gin.H{"error":"unsupported file type"}); return }
 	if len(name)>255 { name=name[:255] }
 	sum := sha256.Sum256(data)
 	var id string
