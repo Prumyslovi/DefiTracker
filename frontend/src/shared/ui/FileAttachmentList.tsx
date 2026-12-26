@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FileText, Paperclip, X, Eye, ChevronDown, ChevronUp } from 'lucide-react'
+import { FileText, Paperclip, X, ChevronDown, ChevronUp } from 'lucide-react'
 
 export interface FileAttachment {
   id: string
