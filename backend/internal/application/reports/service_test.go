@@ -28,7 +28,7 @@ func TestGetValidatesExactMonth(t *testing.T) {
 	if err != nil || result.Month != "2026-12" {
 		t.Fatalf("valid month rejected: result=%+v err=%v", result, err)
 	}
-	for _, month := range []string{"2026-1", "2026-13", "2026-12-01", "abc"} {
+	for _, month := range []string{"2026-1", "2026-13", "2026-12-01", "0000-01", "abc"} {
 		if _, err := NewService(repo).Get(context.Background(), month); err != ErrInvalidInput {
 			t.Fatalf("month %q must be rejected, got %v", month, err)
 		}
