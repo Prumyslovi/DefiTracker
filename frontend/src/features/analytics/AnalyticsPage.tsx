@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useNavigate } from 'react-router-dom'
 import { Activity, AlertTriangle, CheckCircle2, Clock3, ListTodo, TrendingUp } from 'lucide-react'
-import { api } from '../../api'
+import { api, fetchAllTasks, getStoredUser } from '../../api'
 import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type Dashboard, type Priority, type TaskStatus } from '../../types'
 import { PageHeading } from '../../shared/ui/PageHeading'
 import { dateDaysAgo, toLocalDate } from '../../shared/lib/date'
@@ -86,7 +87,12 @@ export function AnalyticsPage() {
   const [customFrom,setCustomFrom]=useState(()=>dateDaysAgo(toLocalDate(new Date()),29))
   const [customTo,setCustomTo]=useState(()=>toLocalDate(new Date()))
   const [employee, setEmployee] = useState('')
+  const navigate=useNavigate()
+  const currentUser=getStoredUser()
   const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
+  const hotTasksQuery=useQuery({queryKey:['dashboard-hot-tasks',employee],queryFn:()=>{const params=new URLSearchParams({type:'standard'});if(employee)params.set('assigned_to',employee);return fetchAllTasks(params)}})
+  const meetingsQuery=useQuery({queryKey:['dashboard-meetings'],queryFn:api.meetings})
+  const helpdeskQuery=useQuery({queryKey:['dashboard-helpdesk'],queryFn:api.helpdeskRequests,enabled:currentUser?.role==='admin'})
   const period = useMemo(() => {
     const end=toLocalDate(new Date())
     if(periodMode==='all')return {from:'1970-01-01',to:end}
@@ -101,6 +107,9 @@ export function AnalyticsPage() {
   })
   const data = query.data
   const selectedEmployee = directory.data?.items.find(user => user.id === employee)
+  const hotTasks=(hotTasksQuery.data??[]).filter(task=>['critical','high'].includes(task.priority)&&!['successful','not_relevant'].includes(task.status)).sort((a,b)=>{const priority={critical:0,high:1,normal:2,low:3};const order=priority[a.priority]-priority[b.priority];if(order!==0)return order;return (a.planned_due_date??'9999-12-31').localeCompare(b.planned_due_date??'9999-12-31')}).slice(0,5)
+  const upcomingMeetings=(meetingsQuery.data?.items??[]).filter(meeting=>meeting.status==='scheduled'&&new Date(meeting.starts_at).getTime()>=Date.now()&&(!employee||meeting.internal_participants.some(person=>person.user_id===employee))).sort((a,b)=>a.starts_at.localeCompare(b.starts_at)).slice(0,5)
+  const helpdeskItems=helpdeskQuery.data?.items??[]
   const taskTotal = (user: Dashboard['employee_load'][number]) => Object.values(user.tasks_by_status ?? {}).reduce((sum, count) => sum + (count ?? 0), 0)
   return <div className="page-stack analytics-page">
     <PageHeading title="Дашборд" subtitle="Рабочие показатели команды и распределение нагрузки"/>
@@ -115,6 +124,11 @@ export function AnalyticsPage() {
       <div className="analytics-period"><small>Период с учётом московского календаря</small><b>{period.from} — {period.to}</b></div>
     </div>
     {query.isLoading ? <div className="empty-state">Загружаем аналитику…</div> : query.error ? <div className="empty-state error-state">Не удалось загрузить аналитику. Проверьте соединение и повторите попытку.</div> : data && <>
+      <div className="dashboard-work-widgets">
+        <section className="panel dashboard-work-widget"><header><div><h2>Горячие задачи</h2><p className="muted">Открытые задачи с высоким и критическим приоритетом</p></div><b>{hotTasks.length}</b></header>{hotTasksQuery.isLoading?<p className="muted">Загружаем задачи…</p>:hotTasks.length===0?<p className="muted">Нет открытых задач высокого или критического приоритета.</p>:hotTasks.map(task=><button type="button" className="dashboard-work-row" key={task.id} onClick={()=>window.dispatchEvent(new CustomEvent('defitracker:open-task',{detail:{id:task.id}}))}><span><b>{task.title}</b><small>{STATUS_LABELS[task.status]} · {PRIORITY_LABELS[task.priority]}{task.planned_due_date?' · срок '+task.planned_due_date.slice(0,10):''}</small></span><i className={'priority-dot priority-'+task.priority}/></button>)}</section>
+        <section className="panel dashboard-work-widget"><header><div><h2>Ближайшие встречи</h2><p className="muted">Предстоящие встречи команды</p></div><b>{upcomingMeetings.length}</b></header>{meetingsQuery.isLoading?<p className="muted">Загружаем встречи…</p>:upcomingMeetings.length===0?<p className="muted">Предстоящих встреч нет.</p>:upcomingMeetings.map(meeting=><button type="button" className="dashboard-work-row" key={meeting.id} onClick={()=>navigate('/meetings?meeting='+encodeURIComponent(meeting.id))}><span><b>{meeting.title}</b><small>{new Date(meeting.starts_at).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'})}</small></span></button>)}</section>
+        {currentUser?.role==='admin'&&<section className="panel dashboard-work-widget"><header><div><h2>Заявки Helpdesk</h2><p className="muted">Входящие обращения, требующие внимания</p></div><b>{helpdeskItems.length}</b></header>{helpdeskQuery.isLoading?<p className="muted">Загружаем заявки…</p>:helpdeskItems.length===0?<p className="muted">Необработанных заявок нет.</p>:helpdeskItems.slice(0,5).map(request=><button type="button" className="dashboard-work-row" key={request.id} onClick={()=>navigate('/helpdesk?request='+encodeURIComponent(request.id))}><span><b>{request.title}</b><small>{request.last_name} {request.first_name} · {request.status}</small></span></button>)}</section>}
+      </div>
       <div className="analytics-kpi-grid">
         <MetricCard label="Открытые задачи" value={data.open_tasks} detail="Текущее состояние" icon={ListTodo} tone="tone-blue"/>
         <MetricCard label="Завершено" value={data.completed_in_period} detail="За выбранный период" icon={CheckCircle2} tone="tone-green"/>
