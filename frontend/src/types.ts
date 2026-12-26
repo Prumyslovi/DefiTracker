@@ -91,4 +91,5 @@ export interface MeetingExternalParticipant { id:string; company:string; first_n
 export interface Meeting { id:string; title:string; purpose:string; description:string; starts_at:string; ends_at:string; status:'scheduled'|'cancelled'; created_by:string; created_at:string; updated_at:string; internal_participants:MeetingParticipant[]; submitter_participants:MeetingSubmitterParticipant[]; external_participants:MeetingExternalParticipant[] }
 export interface MeetingCreateInput { title:string; purpose:string; description:string; starts_at:string; ends_at:string; internal_participant_ids:string[]; submitter_ids:string[]; external_participants:Omit<MeetingExternalParticipant,'id'>[] }
 export interface MeetingResponseInput { response:MeetingResponse; proposed_start_at?:string|null; proposed_end_at?:string|null; comment?:string }
+export interface PublicMeeting { id:string; title:string; purpose:string; description:string; starts_at:string; ends_at:string; status:'scheduled'|'cancelled'; my_response:MeetingResponse; proposed_start_at?:string; proposed_end_at?:string; response_comment?:string; responded_at?:string }
 
