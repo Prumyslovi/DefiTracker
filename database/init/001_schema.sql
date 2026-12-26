@@ -643,6 +643,7 @@ GRANT DELETE ON notes, note_attachments TO defitracker_app;
 REVOKE UPDATE, DELETE ON helpdesk_request_events FROM defitracker_app;
 REVOKE DELETE ON helpdesk_submitters, helpdesk_requests,
     helpdesk_request_attachments, helpdesk_request_tasks FROM defitracker_app;
+GRANT DELETE ON helpdesk_request_tasks TO defitracker_app;
 
 -- Helpdesk requester notifications, attachments and automatic completion.
 CREATE TABLE helpdesk_submitter_notifications (
