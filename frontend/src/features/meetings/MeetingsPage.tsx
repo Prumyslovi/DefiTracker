@@ -1,0 +1,91 @@
+import {useEffect,useMemo,useState} from 'react'
+import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query'
+import {CalendarClock,Check,Clock,Plus,Users,X} from 'lucide-react'
+import {useSearchParams} from 'react-router-dom'
+import {api} from '../../api'
+import type {Meeting,MeetingCreateInput,MeetingResponseInput,User} from '../../types'
+import {PageHeading} from '../../shared/ui/PageHeading'
+
+function localDateTime(date:Date){
+ const pad=(value:number)=>String(value).padStart(2,'0')
+ return date.getFullYear()+'-'+pad(date.getMonth()+1)+'-'+pad(date.getDate())+'T'+pad(date.getHours())+':'+pad(date.getMinutes())
+}
+function formatMeetingTime(value:string){return new Date(value).toLocaleString('ru-RU',{dateStyle:'medium',timeStyle:'short'})}
+const responseLabels={pending:'Ожидает ответа',attending:'Идёт',not_attending:'Не идёт',time_proposed:'Предложено другое время'}
+const responseColors={pending:'neutral',attending:'success',not_attending:'danger',time_proposed:'warning'}
+
+export function MeetingsPage({user}:{user:User}){
+ const qc=useQueryClient()
+ const [searchParams,setSearchParams]=useSearchParams()
+ const selectedId=searchParams.get('meeting')??''
+ const [showCreate,setShowCreate]=useState(false)
+ const [title,setTitle]=useState('')
+ const [purpose,setPurpose]=useState('')
+ const [description,setDescription]=useState('')
+ const [startsAt,setStartsAt]=useState(()=>localDateTime(new Date(Date.now()+60*60*1000)))
+ const [endsAt,setEndsAt]=useState(()=>localDateTime(new Date(Date.now()+120*60*1000)))
+ const [internalIDs,setInternalIDs]=useState<string[]>([user.id])
+ const [submitterIDs,setSubmitterIDs]=useState<string[]>([])
+ const [externalParticipants,setExternalParticipants]=useState<MeetingCreateInput['external_participants']>([])
+ const [externalDraft,setExternalDraft]=useState({company:'',first_name:'',last_name:'',contact:''})
+ const [responseMeeting,setResponseMeeting]=useState('')
+ const [proposedStart,setProposedStart]=useState('')
+ const [proposedEnd,setProposedEnd]=useState('')
+ const [responseComment,setResponseComment]=useState('')
+ const meetings=useQuery({queryKey:['meetings'],queryFn:api.meetings})
+ const directory=useQuery({queryKey:['directory'],queryFn:api.directory})
+ const submitters=useQuery({queryKey:['meeting-submitters'],queryFn:api.meetingSubmitters})
+ const selected=useMemo(()=>meetings.data?.items.find(item=>item.id===selectedId),[meetings.data,selectedId])
+ useEffect(()=>{if(selectedId&&!meetings.isLoading&&!selected)setSearchParams({}, {replace:true})},[selectedId,meetings.isLoading,selected,setSearchParams])
+ const create=useMutation({mutationFn:()=>api.createMeeting({title,purpose,description,starts_at:new Date(startsAt).toISOString(),ends_at:new Date(endsAt).toISOString(),internal_participant_ids:internalIDs,submitter_ids:submitterIDs,external_participants:externalParticipants}),onSuccess:meeting=>{qc.invalidateQueries({queryKey:['meetings']});qc.invalidateQueries({queryKey:['notifications']});setShowCreate(false);setTitle('');setPurpose('');setDescription('');setSubmitterIDs([]);setExternalParticipants([]);setSearchParams({meeting:meeting.id})}})
+ const respond=useMutation({mutationFn:({id,input}:{id:string;input:MeetingResponseInput})=>api.respondMeeting(id,input),onSuccess:()=>{qc.invalidateQueries({queryKey:['meetings']});qc.invalidateQueries({queryKey:['notifications']});setResponseMeeting('');setProposedStart('');setProposedEnd('');setResponseComment('')}})
+ const usersById=new Map((directory.data?.items??[]).map(item=>[item.id,item]))
+ const canRespond=(meeting:Meeting)=>meeting.status==='scheduled'&&meeting.internal_participants.some(p=>p.user_id===user.id)
+ function beginProposal(meeting:Meeting){setResponseMeeting(meeting.id);setProposedStart(localDateTime(new Date(meeting.starts_at)));setProposedEnd(localDateTime(new Date(meeting.ends_at)));setResponseComment('')}
+ function sendResponse(meeting:Meeting,response:MeetingResponseInput['response']){
+  respond.mutate({id:meeting.id,input:{response,comment:responseComment.trim(),...(response==='time_proposed'?{proposed_start_at:new Date(proposedStart).toISOString(),proposed_end_at:new Date(proposedEnd).toISOString()}:{})}})
+ }
+ function addExternal(){
+  const first_name=externalDraft.first_name.trim(),last_name=externalDraft.last_name.trim()
+  if(!first_name||!last_name)return
+  setExternalParticipants(items=>[...items,{...externalDraft,first_name,last_name}])
+  setExternalDraft({company:'',first_name:'',last_name:'',contact:''})
+ }
+ return <div className="page-stack">
+  <PageHeading title="Встречи" subtitle="Приглашения, ответы участников и предложения переноса"/>
+  <div className="meetings-toolbar"><button className="button primary" onClick={()=>setShowCreate(value=>!value)}><Plus size={15}/> Создать встречу</button></div>
+  {showCreate&&<section className="panel meeting-create-panel">
+   <div className="panel-heading"><div><h2>Новая встреча</h2><p className="muted">Укажите время и добавьте внутренние, Helpdesk и внешние контакты.</p></div><button className="icon-btn" onClick={()=>setShowCreate(false)} aria-label="Закрыть"><X size={17}/></button></div>
+   <div className="meeting-form-grid">
+    <label className="meeting-form-wide">Название<input value={title} maxLength={255} onChange={e=>setTitle(e.target.value)} placeholder="Например, согласование требований"/></label>
+    <label className="meeting-form-wide">Цель встречи<input value={purpose} maxLength={5000} onChange={e=>setPurpose(e.target.value)} placeholder="Какой результат нужно получить"/></label>
+    <label>Начало<input type="datetime-local" value={startsAt} onChange={e=>setStartsAt(e.target.value)}/></label>
+    <label>Окончание<input type="datetime-local" value={endsAt} min={startsAt} onChange={e=>setEndsAt(e.target.value)}/></label>
+    <label className="meeting-form-wide">Описание<textarea rows={3} value={description} maxLength={50000} onChange={e=>setDescription(e.target.value)} placeholder="Повестка и дополнительные сведения"/></label>
+    <label>Внутренние участники<select multiple value={internalIDs} onChange={e=>setInternalIDs(Array.from(e.target.selectedOptions).map(option=>option.value))}>{(directory.data?.items??[]).map(person=><option key={person.id} value={person.id}>{person.last_name} {person.first_name}</option>)}</select><small className="muted">Создатель добавляется автоматически.</small></label>
+    <label>Заявители Helpdesk<select multiple value={submitterIDs} onChange={e=>setSubmitterIDs(Array.from(e.target.selectedOptions).map(option=>option.value))}>{(submitters.data?.items??[]).map(person=><option key={person.id} value={person.id}>{person.last_name} {person.first_name} · {person.department}</option>)}</select><small className="muted">Приглашение появится в личном кабинете заявителя.</small></label>
+    <div className="meeting-form-wide meeting-external-editor"><b>Внешние участники</b><div className="meeting-external-fields"><input placeholder="Компания" value={externalDraft.company} onChange={e=>setExternalDraft(v=>({...v,company:e.target.value}))}/><input placeholder="Имя" value={externalDraft.first_name} onChange={e=>setExternalDraft(v=>({...v,first_name:e.target.value}))}/><input placeholder="Фамилия" value={externalDraft.last_name} onChange={e=>setExternalDraft(v=>({...v,last_name:e.target.value}))}/><input placeholder="Контакт: телефон, почта…" value={externalDraft.contact} onChange={e=>setExternalDraft(v=>({...v,contact:e.target.value}))}/><button type="button" className="button secondary" onClick={addExternal} disabled={!externalDraft.first_name.trim()||!externalDraft.last_name.trim()}>Добавить</button></div>{externalParticipants.map((person,index)=><div className="meeting-external-chip" key={person.first_name+'-'+person.last_name+'-'+index}><span>{person.company&&person.company+' · '}{person.last_name} {person.first_name}{person.contact&&' · '+person.contact}</span><button type="button" className="icon-btn" onClick={()=>setExternalParticipants(items=>items.filter((_,i)=>i!==index))} aria-label="Удалить внешнего участника"><X size={13}/></button></div>)}</div>
+   </div>
+   {create.error&&<p className="form-error">Не удалось создать встречу. Проверьте даты и список участников.</p>}
+   <div className="dialog-footer"><button className="button secondary" onClick={()=>setShowCreate(false)}>Отмена</button><button className="button primary" disabled={!title.trim()||!startsAt||!endsAt||new Date(endsAt)<=new Date(startsAt)||create.isPending} onClick={()=>create.mutate()}>{create.isPending?'Создаём…':'Создать встречу'}</button></div>
+  </section>}
+  <div className="meetings-layout">
+   <section className="panel meetings-list-panel"><div className="panel-heading"><h2>Все встречи</h2><span>{meetings.data?.items.length??0}</span></div>
+    {meetings.isLoading?<p className="muted">Загружаем встречи…</p>:meetings.error?<p className="form-error">Не удалось загрузить встречи.</p>:(meetings.data?.items??[]).length===0?<p className="muted">Пока нет встреч.</p>:(meetings.data?.items??[]).map(meeting=><button type="button" className={'meeting-list-item'+(selectedId===meeting.id?' active':'')} key={meeting.id} onClick={()=>setSearchParams({meeting:meeting.id})}><b>{meeting.title}</b><span><CalendarClock size={13}/>{formatMeetingTime(meeting.starts_at)}</span><small>{meeting.internal_participants.length+meeting.submitter_participants.length+meeting.external_participants.length} участников</small></button>)}
+   </section>
+   <section className="panel meeting-detail-panel">
+    {!selected?<div className="meeting-empty"><CalendarClock size={26}/><b>Выберите встречу</b><span>Или создайте новую, чтобы отправить приглашения.</span></div>:<>
+     <div className="panel-heading"><div><h2>{selected.title}</h2><p className="muted">{selected.purpose}</p></div><span className="meeting-status">{selected.status==='scheduled'?'Запланирована':'Отменена'}</span></div>
+     <div className="meeting-time-card"><Clock size={16}/><div><b>{formatMeetingTime(selected.starts_at)} — {formatMeetingTime(selected.ends_at)}</b><small>{Math.round((new Date(selected.ends_at).getTime()-new Date(selected.starts_at).getTime())/60000)} мин.</small></div></div>
+     {selected.description&&<p className="meeting-description">{selected.description}</p>}
+     <div className="meeting-participant-section"><h3><Users size={15}/> Внутренние участники</h3>{selected.internal_participants.map(person=><div className="meeting-participant-row" key={person.user_id}><span>{person.last_name} {person.first_name}{person.user_id===selected.created_by?' · организатор':''}</span><span className={'meeting-response response-'+person.response}>{responseLabels[person.response]}</span>{person.response==='time_proposed'&&person.proposed_start_at&&<small>Предлагает: {formatMeetingTime(person.proposed_start_at)} — {person.proposed_end_at?formatMeetingTime(person.proposed_end_at):''}</small>}</div>)}</div>
+     {selected.submitter_participants.length>0&&<div className="meeting-participant-section"><h3>Заявители Helpdesk</h3>{selected.submitter_participants.map(person=><div className="meeting-participant-row" key={person.submitter_id}><span>{person.last_name} {person.first_name} · {person.department}</span><span className={'meeting-response response-'+person.response}>{responseLabels[person.response]}</span>{person.response==='time_proposed'&&person.proposed_start_at&&<small>Предлагает: {formatMeetingTime(person.proposed_start_at)} — {person.proposed_end_at?formatMeetingTime(person.proposed_end_at):''}</small>}</div>)}</div>}
+     {selected.external_participants.length>0&&<div className="meeting-participant-section"><h3>Внешние участники</h3>{selected.external_participants.map(person=><div className="meeting-participant-row" key={person.id}><span>{person.company&&person.company+' · '}{person.last_name} {person.first_name}</span><small>{person.contact||'Контакт не указан'} · без подтверждения участия</small></div>)}</div>}
+     {canRespond(selected)&&<div className="meeting-response-actions"><b>Ваш ответ</b><div><button className="button primary" disabled={respond.isPending} onClick={()=>sendResponse(selected,'attending')}><Check size={14}/> Иду</button><button className="button secondary" disabled={respond.isPending} onClick={()=>sendResponse(selected,'not_attending')}>Не иду</button><button className="button secondary" onClick={()=>beginProposal(selected)}>Предложить другое время</button></div></div>}
+     {responseMeeting===selected.id&&<div className="meeting-proposal-form"><label>Предлагаемое начало<input type="datetime-local" value={proposedStart} onChange={e=>setProposedStart(e.target.value)}/></label><label>Предлагаемое окончание<input type="datetime-local" value={proposedEnd} min={proposedStart} onChange={e=>setProposedEnd(e.target.value)}/></label><label>Комментарий<input value={responseComment} onChange={e=>setResponseComment(e.target.value)} maxLength={2000}/></label><div><button className="button secondary" onClick={()=>setResponseMeeting('')}>Отмена</button><button className="button primary" disabled={!proposedStart||!proposedEnd||new Date(proposedEnd)<=new Date(proposedStart)||respond.isPending} onClick={()=>sendResponse(selected,'time_proposed')}>Отправить предложение</button></div></div>}
+     {respond.error&&<p className="form-error">Не удалось сохранить ответ. Обновите список встреч.</p>}
+    </>}
+   </section>
+  </div>
+ </div>
+}
