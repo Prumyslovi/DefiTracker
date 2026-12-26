@@ -186,10 +186,10 @@ export function AnalyticsPage() {
   const now = Date.now()
   const requestsNeedingAttention = allRequests.filter(request =>
     request.status === 'new' || request.status === 'under_review' ||
-    (request.status === 'deferred' && Boolean(request.next_reminder_at || request.deferred_until) && new Date(request.next_reminder_at || request.deferred_until!).getTime() <= now)
+    (request.status === 'deferred' && ((Boolean(request.next_reminder_at) && new Date(request.next_reminder_at!).getTime() <= now) || (Boolean(request.deferred_until) && new Date(request.deferred_until!).getTime() <= now)))
   ).sort((a, b) => {
     const priority = (request: HelpdeskRequest) => request.status === 'new' ? 0 : request.status === 'under_review' ? 1 : 2
-    return priority(a) - priority(b) || (a.next_reminder_at ?? a.submitted_at).localeCompare(b.next_reminder_at ?? b.submitted_at)
+    const due = (request: HelpdeskRequest) => { const values = [request.next_reminder_at, request.deferred_until].filter((value): value is string => Boolean(value)).map(value => new Date(value).getTime()); return values.length ? Math.min(...values) : new Date(request.submitted_at).getTime() }\n    return priority(a) - priority(b) || due(a) - due(b)
   })
   const requestsAwaiting = allRequests.filter(request => request.status === 'new' || request.status === 'under_review').length
   const requestCounts = Object.fromEntries(Object.keys(HELPDESK_STATUS_LABELS).map(status => [status, allRequests.filter(request => request.status === status).length]))
