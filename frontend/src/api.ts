@@ -2,7 +2,7 @@ import { writeClientLog } from './logger'
 import type { Comment, Dashboard, HistoryItem, HistoryReportItem, Notification, Page, RecurringOccurrence, RecurringSeries, RecurringSeriesComment, Task, User } from './types'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
-import type { GlobalSearchResult, Note, HelpdeskRequest, PublicHelpdeskRequest, HelpdeskSubmitter, HelpdeskEvent, HelpdeskNotification, Meeting, MeetingCreateInput, MeetingResponseInput } from './types'
+import type { GlobalSearchResult, Note, HelpdeskRequest, PublicHelpdeskRequest, HelpdeskSubmitter, HelpdeskEvent, HelpdeskNotification, Meeting, MeetingCreateInput, MeetingResponseInput, MeetingRescheduleInput } from './types'
 
 type Tokens = { access_token: string; refresh_token: string; expires_in: number; user: User }
 let accessToken: string | null = null
