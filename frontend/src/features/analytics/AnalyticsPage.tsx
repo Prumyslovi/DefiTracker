@@ -83,11 +83,11 @@ function TrendChart({ data }: { data: Dashboard['trend'] }) {
 }
 
 function MetricCard({ label, value, detail, icon: Icon, tone }: {
-  label: string; value: number; detail: string; icon: typeof ListTodo; tone: string
+  label: string; value: number | string; detail: string; icon: typeof ListTodo; tone: string
 }) {
   return <article className={`analytics-kpi ${tone}`}>
     <div className="analytics-kpi-top"><span>{label}</span><i><Icon size={18}/></i></div>
-    <strong>{value.toLocaleString('ru-RU')}</strong><small>{detail}</small>
+    <strong>{typeof value === 'number' ? value.toLocaleString('ru-RU') : value}</strong><small>{detail}</small>
   </article>
 }
 
@@ -214,8 +214,8 @@ export function AnalyticsPage() {
       <div className="analytics-kpi-grid">
         <MetricCard label="Активные задачи" value={data.open_tasks} detail={selectedEmployee ? 'Назначены выбранному сотруднику' : 'По всей команде · текущее состояние'} icon={ListTodo} tone="tone-blue"/>
         <MetricCard label="Просрочено" value={data.overdue_tasks} detail="Среди активных задач" icon={AlertTriangle} tone="tone-red"/>
-        {currentUser?.role === 'admin' && <MetricCard label="Заявки ожидают" value={requestsAwaiting} detail="Не уточнены или на рассмотрении" icon={ClipboardList} tone="tone-violet"/>}
-        <MetricCard label="Встречи сегодня" value={todayMeetings.length} detail="Запланированные встречи" icon={CalendarDays} tone="tone-green"/>
+        {currentUser?.role === 'admin' && <MetricCard label="Заявки ожидают" value={helpdeskQuery.isLoading ? "…" : helpdeskQuery.isError ? "—" : requestsAwaiting} detail={helpdeskQuery.isError ? "Не удалось загрузить заявки" : "Не уточнены или на рассмотрении"} icon={ClipboardList} tone="tone-violet"/>}
+        <MetricCard label="Встречи сегодня" value={meetingsQuery.isLoading ? "…" : meetingsQuery.isError ? "—" : todayMeetings.length} detail={meetingsQuery.isError ? "Не удалось загрузить встречи" : "Запланированные встречи"} icon={CalendarDays} tone="tone-green"/>
       </div>
 
       <section className="panel analytics-load">
@@ -248,9 +248,9 @@ export function AnalyticsPage() {
 
       {currentUser?.role === 'admin' && <section className="panel analytics-helpdesk-state">
         <div className="panel-heading"><div><h2>Состояние Helpdesk</h2><p className="muted">Все заявки по текущим статусам</p></div><span>{allRequests.length} всего</span></div>
-        <div className="helpdesk-state-grid">{Object.entries(HELPDESK_STATUS_LABELS).map(([status, label]) => <div key={status} className="helpdesk-state-item">
+        {helpdeskQuery.isLoading ? <p className="muted">Загружаем состояние заявок…</p> : helpdeskQuery.isError ? <p className="form-error">Не удалось загрузить состояние заявок.</p> : <div className="helpdesk-state-grid">{Object.entries(HELPDESK_STATUS_LABELS).map(([status, label]) => <div key={status} className="helpdesk-state-item">
           <i style={{ background: HELPDESK_STATUS_COLORS[status] }}/><span>{label}</span><b>{requestCounts[status] ?? 0}</b>
-        </div>)}</div>
+        </div>)}</div>}
       </section>}
 
       <div className="analytics-insight-grid">
