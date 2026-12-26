@@ -84,6 +84,13 @@ func(h *HelpdeskHandler)DownloadAttachment(c *gin.Context){
  if err!=nil{c.Status(404);return};c.Header("Content-Disposition","attachment");c.Data(200,media,data)
 }
 
+func(h *HelpdeskHandler)DeleteAttachment(c *gin.Context){
+ tag,err:=h.pool.Exec(c.Request.Context(),`DELETE FROM helpdesk_request_attachments WHERE id=$1 AND request_id=$2`,c.Param("attachment_id"),c.Param("id"))
+ if err!=nil{c.JSON(http.StatusInternalServerError,gin.H{"error":"could not delete attachment"});return}
+ if tag.RowsAffected()==0{c.JSON(http.StatusNotFound,gin.H{"error":"attachment not found"});return}
+ c.Status(http.StatusNoContent)
+}
+
 func helpdeskError(c *gin.Context,err error){switch{case errors.Is(err,hd.ErrNotFound):c.JSON(404,gin.H{"error":"helpdesk item not found"});case errors.Is(err,hd.ErrInvalidInput):c.JSON(400,gin.H{"error":"invalid helpdesk input"});case errors.Is(err,hd.ErrConflict):c.JSON(409,gin.H{"error":"helpdesk transition conflict"});default:c.JSON(500,gin.H{"error":"helpdesk operation failed"})}}
 var _ = strings.TrimSpace
 var _ = http.StatusOK
