@@ -68,3 +68,8 @@ func(s *Service)RespondSubmitter(ctx context.Context,tokenHash,meetingID string,
 }
 
 func(s *Service)ListSubmitters(ctx context.Context)([]SubmitterOption,error){return s.repo.ListSubmitters(ctx)}
+
+func(s *Service)AcceptProposal(ctx context.Context,actorID,meetingID,participantType,participantID string)error{
+	if !domain.ValidUUID(actorID)||!domain.ValidUUID(meetingID)||!domain.ValidUUID(participantID)||(participantType!="internal"&&participantType!="submitter"){return ErrInvalidInput}
+	return s.repo.AcceptProposal(ctx,actorID,meetingID,participantType,participantID)
+}
