@@ -227,7 +227,7 @@ export function AnalyticsPage() {
           const meetingHours = (person.meetings_minutes / 60).toLocaleString('ru-RU', { maximumFractionDigits: 1 })
           return <button type="button" className="employee-load-row dashboard-employee-button" key={person.user_id} onClick={() => setEmployee(person.user_id)}>
             <div className="employee-load-heading"><b>{person.last_name} {person.first_name}</b><span>{person.open_tasks} активных задач · {meetings} встреч · {meetingHours} ч.</span></div>
-            <div className="employee-load-track" role="img" aria-label={person.last_name + ' ' + person.first_name + ': ' + STATUSES.map(status => STATUS_LABELS[status] + ' — ' + (person.tasks_by_status?.[status] ?? 0)).join(', ')}>
+            <div className="employee-load-track" role="img" aria-label={person.last_name + ' ' + person.first_name + ': ' + activeStatuses.map(status => STATUS_LABELS[status] + ' — ' + (person.tasks_by_status?.[status] ?? 0)).join(', ')}>
               {activeStatuses.map(status => { const count = person.tasks_by_status?.[status] ?? 0; return count > 0 ? <i key={status} title={STATUS_LABELS[status] + ': ' + count} style={{ width: (count / Math.max(1, total) * 100) + '%', background: STATUS_COLORS[status] }}/> : null })}
             </div>
             <div className="employee-load-counts">{activeStatuses.filter(status => (person.tasks_by_status?.[status] ?? 0) > 0).map(status => <span key={status}><i style={{ background: STATUS_COLORS[status] }}/>{STATUS_LABELS[status]}: <b>{person.tasks_by_status?.[status]}</b></span>)}{person.overdue_tasks > 0 && <span className="employee-load-overdue">Просрочено: <b>{person.overdue_tasks}</b></span>}</div>
