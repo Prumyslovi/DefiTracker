@@ -1,10 +1,8 @@
 -- Добавить встречи, приглашения и ответы участников.
 BEGIN;
-DO $$ BEGIN
-    ALTER TYPE notification_type ADD VALUE IF NOT EXISTS 'meeting_invitation';
-    ALTER TYPE notification_type ADD VALUE IF NOT EXISTS 'meeting_response';
-    ALTER TYPE notification_type ADD VALUE IF NOT EXISTS 'meeting_reschedule';
-END $$;
+ALTER TYPE notification_type ADD VALUE IF NOT EXISTS 'meeting_invitation';
+ALTER TYPE notification_type ADD VALUE IF NOT EXISTS 'meeting_response';
+ALTER TYPE notification_type ADD VALUE IF NOT EXISTS 'meeting_reschedule';
 CREATE TABLE IF NOT EXISTS meetings (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     title VARCHAR(255) NOT NULL,
