@@ -364,3 +364,15 @@ func TestMeetingInvitationsResponsesAndReschedulePostgres(t *testing.T) {
 	publicItems,err=service.PublicList(ctx,tokenHash);if err!=nil{t.Fatal(err)}
 	if publicItems[0].MyResponse!="attending"{t.Fatalf("ответ заявителя не сохранён: %+v",publicItems[0])}
 }
+
+func TestAnalyticsLongPeriodUsesMonthlyTrendPostgres(t *testing.T) {
+	pool,ctx:=openIntegrationPool(t)
+	appPool:=openIntegrationAppPool(t)
+	actor:=createIntegrationUser(t,pool,ctx)
+	from:=time.Date(1970,time.January,1,0,0,0,0,time.UTC)
+	to:=time.Now()
+	dashboard,err:=NewAnalyticsRepository(appPool).Dashboard(ctx,actor,from,to)
+	if err!=nil{t.Fatalf("расчёт аналитики за всё время: %v",err)}
+	if len(dashboard.Trend)>1000{t.Fatalf("длинный период должен агрегироваться по месяцам, получено точек: %d",len(dashboard.Trend))}
+	if len(dashboard.Trend)<500{t.Fatalf("ожидались месячные точки за длительный период, получено: %d",len(dashboard.Trend))}
+}
