@@ -2,7 +2,11 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -10,6 +14,7 @@ import (
 	recapp "defitracker/internal/application/recurrence"
 	taskapp "defitracker/internal/application/tasks"
 
+	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -291,5 +296,55 @@ func TestHelpdeskTaskCanBeUnlinkedPostgres(t *testing.T) {
 	}
 	if len(updated.Tasks) != 0 {
 		t.Fatalf("task link remains after unlink: %+v", updated.Tasks)
+	}
+}
+
+func TestDirectorReportCanBeSavedAndUpdatedPostgres(t *testing.T) {
+	pool, ctx := openIntegrationPool(t)
+	appPool := openIntegrationAppPool(t)
+	actor := createIntegrationUser(t, pool, ctx)
+
+	previousMode := gin.Mode()
+	gin.SetMode(gin.TestMode)
+	t.Cleanup(func() { gin.SetMode(previousMode) })
+
+	handler := NewDirectorReportHandler(appPool)
+	router := gin.New()
+	router.PUT("/reports/director/:month", func(c *gin.Context) {
+		c.Set("user_id", actor)
+		handler.Save(c)
+	})
+	router.GET("/reports/director/:month", handler.Get)
+
+	for _, content := range []string{"Первый вариант", "Обновлённый вариант"} {
+		body := `{"content":"` + content + `"}`
+		request := httptest.NewRequest(http.MethodPut, "/reports/director/2026-12", strings.NewReader(body))
+		request.Header.Set("Content-Type", "application/json")
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, request)
+		if response.Code != http.StatusOK {
+			t.Fatalf("save director report returned %d: %s", response.Code, response.Body.String())
+		}
+	}
+
+	request := httptest.NewRequest(http.MethodGet, "/reports/director/2026-12", nil)
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("get director report returned %d: %s", response.Code, response.Body.String())
+	}
+	var result struct { Content string `json:"content"` }
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatalf("decode director report: %v", err)
+	}
+	if result.Content != "Обновлённый вариант" {
+		t.Fatalf("expected latest report content, got %q", result.Content)
+	}
+	var count int
+	if err := appPool.QueryRow(ctx, `SELECT COUNT(*) FROM director_reports WHERE report_month='2026-12-01'`).Scan(&count); err != nil {
+		t.Fatalf("count director report rows: %v", err)
+	}
+	if count != 1 {
+		t.Fatalf("expected one report row for month, got %d", count)
 	}
 }
