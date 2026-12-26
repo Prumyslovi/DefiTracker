@@ -55,6 +55,7 @@ jobs:
       - name: Initialize database
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/init/001_schema.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/init/002_notification_request_reference.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/001_performance_indexes.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/002_task_assignee_permissions.sql
 
