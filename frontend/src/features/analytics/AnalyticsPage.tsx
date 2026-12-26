@@ -203,11 +203,11 @@ export function AnalyticsPage() {
       <label><span>Сотрудник</span><select value={employee} onChange={event => setEmployee(event.target.value)}>
         <option value="">Вся команда</option>{directory.data?.items.map(person => <option key={person.id} value={person.id}>{person.first_name} {person.last_name}</option>)}
       </select></label>
-      <label><span>Период для динамики</span><select value={periodMode} onChange={event => setPeriodMode(event.target.value as typeof periodMode)}>
+      <label><span>Период аналитики</span><select value={periodMode} onChange={event => setPeriodMode(event.target.value as typeof periodMode)}>
         <option value="day">День</option><option value="week">Неделя</option><option value="two_weeks">Две недели</option><option value="month">Месяц</option><option value="custom">Произвольный период</option><option value="all">За всё время</option>
       </select></label>
       {periodMode === 'custom' && <><label><span>С даты</span><input type="date" value={customFrom} max={customTo} onChange={event => setCustomFrom(event.target.value)}/></label><label><span>По дату</span><input type="date" value={customTo} min={customFrom} onChange={event => setCustomTo(event.target.value)}/></label></>}
-      <div className="analytics-period"><small>Период динамики · московское время</small><b>{period.from} — {period.to}</b><small>Очереди задач и встреч показывают текущее состояние</small></div>
+      <div className="analytics-period"><small>Период аналитики · московское время</small><b>{period.from} — {period.to}</b><small>Очереди задач и встреч показывают текущее состояние</small></div>
     </div>
 
     {query.isLoading ? <div className="empty-state">Загружаем показатели…</div> : query.error ? <div className="empty-state error-state">Не удалось загрузить показатели. Проверьте соединение и повторите попытку.</div> : data && <>
@@ -236,7 +236,7 @@ export function AnalyticsPage() {
       </section>
 
       <div className="dashboard-primary-grid">
-        <TaskWidget title="Задачи, требующие внимания" description="Просроченные, критические и высокого приоритета" tasks={hotTasks} loading={dashboardTasksQuery.isLoading} error={dashboardTasksQuery.isError} empty="Срочных задач нет." onOpen={openTask}/>
+        <TaskWidget title="Горячие задачи" description="Просроченные, критические и высокого приоритета" tasks={hotTasks} loading={dashboardTasksQuery.isLoading} error={dashboardTasksQuery.isError} empty="Срочных задач нет." onOpen={openTask}/>
         <TaskWidget title="Ближайшие сроки" description="Активные задачи со сроком в следующие 14 дней" tasks={upcomingDeadlines} loading={dashboardTasksQuery.isLoading} error={dashboardTasksQuery.isError} empty="На ближайшие 14 дней сроков нет." onOpen={openTask}/>
         <TaskWidget title={employee && employee !== currentUser?.id ? 'Задачи сотрудника' : 'Мои задачи'} description={employee && employee !== currentUser?.id && selectedEmployee ? 'Открытые задачи: ' + selectedEmployee.last_name + ' ' + selectedEmployee.first_name : 'Ваши открытые задачи'} tasks={focusTasks} loading={dashboardTasksQuery.isLoading} error={dashboardTasksQuery.isError} empty="Открытых назначенных задач нет." onOpen={openTask}/>
         <TaskWidget title="Планирование" description="Задачи в статусе «Запланировано»" tasks={planningTasks} loading={dashboardTasksQuery.isLoading} error={dashboardTasksQuery.isError} empty="Запланированных задач нет." onOpen={openTask}/>
