@@ -1563,3 +1563,37 @@ input,textarea,select{font-size:14px}
 .task-calendar-grid.period-year .task-calendar-meetings time{font-size:8px}
 .task-calendar-grid.period-year .task-calendar-meetings span{display:none}
 @media(max-width:760px){.task-calendar-header{align-items:stretch}.task-calendar-period-controls{flex-wrap:wrap}.task-calendar-navigation{margin-left:0;width:100%;justify-content:space-between}.task-calendar-navigation h2{font-size:14px}.task-calendar-period-controls select,.task-calendar-period-controls input{min-width:105px}.task-calendar-grid.period-year .task-calendar-day{min-height:42px;padding:2px}.task-calendar-grid.period-year .task-calendar-date{font-size:9px}}
+
+
+.task-calendar-year-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.task-calendar-year-month{min-width:0;padding:10px;border:1px solid var(--border);border-radius:9px;background:var(--surface-2)}
+.task-calendar-year-title{padding:0 0 8px;border:0;background:transparent;color:var(--text);font-size:13px;font-weight:700;text-transform:capitalize;cursor:pointer}
+.task-calendar-year-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.task-calendar-year-weekday{padding:2px;text-align:center;color:var(--text-muted);font-size:9px}
+.task-calendar-year-empty{min-height:28px}
+.task-calendar-year-day{position:relative;display:grid;place-items:center;gap:2px;min-width:0;min-height:28px;padding:2px;border:0;border-radius:5px;background:transparent;color:var(--text);font-size:10px;cursor:pointer}
+.task-calendar-year-day:hover{background:var(--surface-3)}
+.task-calendar-year-day.today{outline:1px solid var(--accent);color:var(--accent);font-weight:750}
+.task-calendar-year-day i{position:absolute;bottom:2px;width:4px;height:4px;border-radius:50%}
+.task-calendar-year-day .year-task-mark{left:calc(50% - 5px);background:#4C9BE8}
+.task-calendar-year-day .year-meeting-mark{left:calc(50% + 2px);background:#A78BFA}
+.task-calendar-timeline{overflow-x:auto;border:1px solid var(--border);border-radius:8px}
+.task-calendar-all-day-grid{display:grid;min-width:720px;border-bottom:1px solid var(--border);background:var(--surface-2)}
+.task-calendar-all-day-label{position:sticky;left:0;z-index:2;display:grid;place-items:center;padding:8px;border-right:1px solid var(--border);color:var(--text-muted);font-size:10px;background:var(--surface-2)}
+.task-calendar-all-day-cell{min-width:0;padding:6px;border-right:1px solid var(--border)}
+.task-calendar-all-day-cell>b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:5px;color:var(--text-muted);font-size:10px;text-transform:capitalize}
+.task-calendar-all-day-cell>div{display:grid;grid-template-rows:repeat(3,22px);gap:2px}
+.task-calendar-all-day-task{grid-column:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 4px;border:0;border-left:3px solid var(--accent);border-radius:3px;background:var(--surface-3);color:var(--text);font-size:9px;text-align:left;cursor:pointer}
+.task-calendar-all-day-cell small{display:block;color:var(--text-muted);font-size:9px}
+.task-calendar-hour-grid{display:grid;min-width:720px}
+.task-calendar-hour-labels{display:grid;grid-template-rows:repeat(24,48px);background:var(--surface-2)}
+.task-calendar-hour-labels span{padding:3px 6px;border-bottom:1px solid var(--border);color:var(--text-muted);font-size:9px;text-align:right}
+.task-calendar-hour-column{position:relative;min-width:0;height:1152px;border-left:1px solid var(--border)}
+.task-calendar-hour-lines{display:grid;grid-template-rows:repeat(24,48px)}
+.task-calendar-hour-lines span{border-bottom:1px solid var(--border)}
+.task-calendar-hour-meeting{position:absolute;z-index:1;display:grid;align-content:start;gap:2px;min-width:0;overflow:hidden;margin:1px;padding:4px;border:0;border-left:3px solid #A78BFA;border-radius:4px;background:color-mix(in srgb,#A78BFA 17%,var(--surface));color:var(--text);text-align:left;cursor:pointer}
+.task-calendar-hour-meeting:hover{z-index:2;background:color-mix(in srgb,#A78BFA 28%,var(--surface))}
+.task-calendar-hour-meeting b{font-size:9px;white-space:nowrap}
+.task-calendar-hour-meeting span{overflow:hidden;text-overflow:ellipsis;font-size:10px;line-height:1.2}
+@media(max-width:1000px){.task-calendar-year-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.task-calendar-year-grid{grid-template-columns:1fr}.task-calendar-year-month{padding:8px}.task-calendar-timeline.period-week .task-calendar-hour-grid,.task-calendar-timeline.period-week .task-calendar-all-day-grid{min-width:900px}}
