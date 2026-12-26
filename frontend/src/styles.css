@@ -1543,3 +1543,23 @@ input,textarea,select{font-size:14px}
 .employee-load-meeting-track{display:flex;width:100%;height:6px;overflow:hidden;border-radius:7px;background:var(--surface-3)}.employee-load-meeting-track i{display:block;min-width:2px;height:100%;transition:width 300ms var(--ease-ui)}
 
 .file-attachment-overflow{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:5px;border:1px dashed var(--border);border-radius:6px;background:transparent;color:var(--text-muted);font-size:10px;cursor:pointer}.file-attachment-overflow:hover{border-color:var(--accent);color:var(--text)}.file-attachment-open:not(:disabled):hover b{color:var(--accent)}
+
+
+.task-calendar-header{align-items:flex-end;justify-content:space-between;flex-wrap:wrap}
+.task-calendar-period-controls,.task-calendar-navigation{display:flex;align-items:flex-end;gap:8px;min-width:0}
+.task-calendar-period-controls label{display:grid;gap:4px;color:var(--text-muted);font-size:10px}
+.task-calendar-period-controls select,.task-calendar-period-controls input{min-width:125px;max-width:180px}
+.task-calendar-navigation{margin-left:auto}
+.task-calendar-navigation h2{min-width:0;max-width:360px;text-align:center}
+.task-calendar-grid.period-day{grid-template-columns:minmax(0,1fr)}
+.task-calendar-grid.period-day .task-calendar-day{min-height:300px}
+.task-calendar-grid.period-year .task-calendar-day{min-height:58px;padding:4px}
+.task-calendar-grid.period-year .task-calendar-items{grid-template-rows:repeat(1,minmax(12px,auto));gap:2px;margin-top:3px}
+.task-calendar-grid.period-year .task-calendar-item{height:10px;min-height:10px;padding:0}
+.task-calendar-grid.period-year .task-calendar-item span{display:none}
+.task-calendar-grid.period-year .task-calendar-more{font-size:8px}
+.task-calendar-grid.period-year .task-calendar-meetings{gap:1px;margin-top:2px}
+.task-calendar-grid.period-year .task-calendar-meetings button{display:block;padding:1px 2px}
+.task-calendar-grid.period-year .task-calendar-meetings time{font-size:8px}
+.task-calendar-grid.period-year .task-calendar-meetings span{display:none}
+@media(max-width:760px){.task-calendar-header{align-items:stretch}.task-calendar-period-controls{flex-wrap:wrap}.task-calendar-navigation{margin-left:0;width:100%;justify-content:space-between}.task-calendar-navigation h2{font-size:14px}.task-calendar-period-controls select,.task-calendar-period-controls input{min-width:105px}.task-calendar-grid.period-year .task-calendar-day{min-height:42px;padding:2px}.task-calendar-grid.period-year .task-calendar-date{font-size:9px}}
