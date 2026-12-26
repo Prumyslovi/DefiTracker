@@ -126,6 +126,7 @@ export const api = {
   publicHelpdeskNotifications:(token:string)=>request<{items:HelpdeskNotification[]}>('/helpdesk/form/'+encodeURIComponent(token)+'/notifications',{},false),
   publicHelpdeskMeetings:(token:string)=>request<{items:Meeting[]}>('/helpdesk/form/'+encodeURIComponent(token)+'/meetings',{},false),
   respondPublicMeeting:(token:string,id:string,input:MeetingResponseInput)=>request<void>('/helpdesk/form/'+encodeURIComponent(token)+'/meetings/'+encodeURIComponent(id)+'/response',{method:'PATCH',body:JSON.stringify(input)},false),
+  meetingSubmitters:()=>request<{items:Array<{id:string;first_name:string;last_name:string;department:string}>}>('/meetings/submitters'),
   meetings:()=>request<{items:Meeting[]}>('/meetings'),
   createMeeting:(input:MeetingCreateInput)=>request<Meeting>('/meetings',{method:'POST',body:JSON.stringify(input)}),
   respondMeeting:(id:string,input:MeetingResponseInput)=>request<void>('/meetings/'+encodeURIComponent(id)+'/response',{method:'PATCH',body:JSON.stringify(input)}),
