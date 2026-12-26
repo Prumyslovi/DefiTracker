@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"defitracker/internal/infrastructure/security"
+	reportsapp "defitracker/internal/application/reports"
 	meetingapp "defitracker/internal/application/meetings"
 	"defitracker/internal/infrastructure/postgres"
 )
@@ -122,7 +123,7 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
 	reports := api.Group("/reports", AuthMiddleware(tokenManager, pool))
 	reports.GET("/history", taskHandler.HistoryReport)
 	directorReports := reports.Group("", RequireRoles("admin"))
-	directorReportHandler := NewDirectorReportHandler(pool)
+	directorReportHandler := NewDirectorReportHandler(reportsapp.NewService(postgres.NewDirectorReportRepository(pool)))
 	directorReports.GET("/director/:month", directorReportHandler.Get)
 	directorReports.PUT("/director/:month", directorReportHandler.Save)
 
