@@ -13,6 +13,7 @@ var (
 	ErrInvalidInput = errors.New("invalid meeting input")
 	ErrNotFound = errors.New("meeting not found")
 	ErrConflict = errors.New("meeting response conflict")
+	ErrForbidden = errors.New("only the meeting organizer can approve a reschedule")
 )
 
 type Service struct { repo Repository }
