@@ -134,6 +134,16 @@ func(r *HelpdeskRepository)LinkTask(ctx context.Context,id,task,actor string)(*h
  }
  if err=tx.Commit(ctx);err!=nil{return nil,err};return r.Get(ctx,id)
 }
+func(r *HelpdeskRepository)UnlinkTask(ctx context.Context,id,task,actor string)error{
+ tx,err:=r.pool.Begin(ctx);if err!=nil{return err};defer tx.Rollback(ctx)
+ var status string
+ if err=tx.QueryRow(ctx,`SELECT status FROM helpdesk_requests WHERE id=$1 FOR UPDATE`,id).Scan(&status);err==pgx.ErrNoRows{return hd.ErrNotFound}else if err!=nil{return err}
+ if status!="new"&&status!="under_review"&&status!="deferred"&&status!="accepted"{return hd.ErrConflict}
+ tag,err:=tx.Exec(ctx,`DELETE FROM helpdesk_request_tasks WHERE request_id=$1 AND task_id=$2`,id,task);if err!=nil{return err}
+ if tag.RowsAffected()==0{return hd.ErrNotFound}
+ if _,err=tx.Exec(ctx,`INSERT INTO helpdesk_request_events(request_id,actor_id,event_type,new_value) VALUES($1,$2,'task_unlinked',jsonb_build_object('task_id',$3::text))`,id,actor,task);err!=nil{return err}
+ return tx.Commit(ctx)
+}
 func(r *HelpdeskRepository)Events(ctx context.Context,id string)([]hd.Event,error){
  rows,err:=r.pool.Query(ctx,`SELECT id::text,actor_id::text,event_type,COALESCE(old_value::text,''),COALESCE(new_value::text,''),COALESCE(reason,''),created_at FROM helpdesk_request_events WHERE request_id=$1 ORDER BY created_at DESC,id DESC`,id);if err!=nil{return nil,err};defer rows.Close();out:=make([]hd.Event,0)
  for rows.Next(){var e hd.Event;if err:=rows.Scan(&e.ID,&e.ActorID,&e.Type,&e.OldValue,&e.NewValue,&e.Reason,&e.CreatedAt);err!=nil{return nil,err};out=append(out,e)};return out,rows.Err()
