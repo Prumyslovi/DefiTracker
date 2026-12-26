@@ -65,6 +65,8 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
  helpdesk.GET("/form/:token/requests", helpdeskHandler.PublicRequests)
  helpdesk.POST("/form/:token/requests", helpdeskHandler.PublicSubmit)
  helpdesk.POST("/form/:token/requests/:id/attachments", helpdeskHandler.UploadAttachment)
+ helpdesk.GET("/form/:token/requests/:id/attachments/:attachment_id", helpdeskHandler.DownloadPublicAttachment)
+ helpdesk.DELETE("/form/:token/requests/:id/attachments/:attachment_id", helpdeskHandler.DeletePublicAttachment)
  helpdesk.GET("/form/:token/notifications", helpdeskHandler.PublicNotifications)
 	helpdesk.GET("/form/:token/meetings", meetingHandler.PublicList)
 	helpdesk.PATCH("/form/:token/meetings/:id/response", meetingHandler.RespondSubmitter)
