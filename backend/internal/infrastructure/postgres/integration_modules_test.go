@@ -223,13 +223,24 @@ func TestHelpdeskTaskCanBeUnlinkedPostgres(t *testing.T) {
 	appPool := openIntegrationAppPool(t)
 	actor := createIntegrationUser(t, pool, ctx)
 
-	var submitterID, requestID string
+	var submitterID, requestID, oldTokenHash string
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO helpdesk_submitters(first_name,last_name,department,access_token_hash,created_by)
 		VALUES('Тест','Заявитель','ИТ',encode(gen_random_bytes(32),'hex'),$1)
-		RETURNING id::text
-	`, actor).Scan(&submitterID); err != nil {
+		RETURNING id::text,access_token_hash
+	`, actor).Scan(&submitterID,&oldTokenHash); err != nil {
 		t.Fatalf("create helpdesk submitter: %v", err)
+	}
+	newTokenHash := strings.Repeat("c",64)
+	helpdeskRepository := NewHelpdeskRepository(appPool)
+	if err := helpdeskRepository.RotateSubmitterToken(ctx,submitterID,newTokenHash,[]byte("encrypted-token")); err != nil {
+		t.Fatalf("rotate submitter token: %v",err)
+	}
+	if submitter,err := helpdeskRepository.PublicSubmitter(ctx,oldTokenHash); err != nil || submitter.ID!=submitterID {
+		t.Fatalf("old public link stopped working after token rotation: submitter=%+v err=%v",submitter,err)
+	}
+	if submitter,err := helpdeskRepository.PublicSubmitter(ctx,newTokenHash); err != nil || submitter.ID!=submitterID {
+		t.Fatalf("new public link does not work after token rotation: submitter=%+v err=%v",submitter,err)
 	}
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO helpdesk_requests(submitter_id,title,description,impact,status)
