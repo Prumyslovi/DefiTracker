@@ -9,4 +9,5 @@ type Repository interface {
 	ListSubmitters(context.Context)([]SubmitterOption,error)
 	RespondInternal(context.Context,string,string,ResponseInput)error
 	RespondSubmitter(context.Context,string,string,ResponseInput)error
+	AcceptProposal(context.Context,string,string,string,string)error
 }
