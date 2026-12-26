@@ -176,6 +176,8 @@ export function TasksPage(p: {
   const calendarTasks=useMemo(()=>visibleTasks.filter(task=>Boolean(task.planned_start_date)),[visibleTasks])
   const calendarRangeStart=calendarDateKey(calendarRange.start)
   const calendarRangeEnd=calendarDateKey(calendarRange.end)
+  const calendarGridRangeStart=calendarDateKey(calendarRange.gridStart)
+  const calendarGridRangeEnd=calendarDateKey(calendarRange.gridEnd)
   const calendarHeading=calendarPeriod==='month'?calendarMonth.toLocaleDateString('ru-RU',{month:'long',year:'numeric'}):calendarPeriod==='year'?String(calendarMonth.getFullYear()):calendarPeriod==='day'?calendarMonth.toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long',year:'numeric'}):calendarDateKey(calendarRange.start).split('-').reverse().join('.')+' — '+calendarDateKey(calendarRange.end).split('-').reverse().join('.')
   function shiftCalendar(direction:number){
     if(calendarPeriod==='custom'){
@@ -194,7 +196,7 @@ export function TasksPage(p: {
   }
   const calendarTaskLanes=useMemo(()=>{
     const candidates=calendarTasks.map(task=>({id:task.id,start:dateValue(task.planned_start_date),end:dateValue(task.planned_due_date)||dateValue(task.planned_start_date)}))
-      .filter(task=>task.start&&task.end&&task.start<=calendarRangeEnd&&task.end>=calendarRangeStart)
+      .filter(task=>task.start&&task.end&&task.start<=calendarGridRangeEnd&&task.end>=calendarGridRangeStart)
       .sort((a,b)=>a.start.localeCompare(b.start)||b.end.localeCompare(a.end)||a.id.localeCompare(b.id))
     const laneEnds:string[]=[]
     const lanes=new Map<string,number>()
@@ -205,7 +207,7 @@ export function TasksPage(p: {
       lanes.set(task.id,lane)
     }
     return lanes
-  },[calendarTasks,calendarRangeStart,calendarRangeEnd])
+  },[calendarTasks,calendarGridRangeStart,calendarGridRangeEnd])
   const calendarHistories=useQueries({queries:view==='calendar'&&calendarPeriod!=='year'?calendarTasks.map(task=>({queryKey:['history',task.id],queryFn:()=>api.history(task.id),staleTime:60_000})):[]})
   const historyByTask=new Map(calendarTasks.map((task,index)=>[task.id,calendarHistories[index]?.data?.items??[]]))
   const setSortMode = (next: typeof sort) => { setSort(next); localStorage.setItem('defitracker.tasks.sort', next) }
