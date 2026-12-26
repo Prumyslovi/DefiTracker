@@ -166,8 +166,8 @@ func(r *HelpdeskRepository)PublicRequests(ctx context.Context,hash string)([]hd.
  return out,rows.Err()
 }
 func(r *HelpdeskRepository)PublicNotifications(ctx context.Context,hash string)([]hd.Notification,error){
- rows,err:=r.pool.Query(ctx,`SELECT n.id::text,n.request_id::text,n.title,n.message,n.created_at,n.read_at FROM helpdesk_submitter_notifications n JOIN helpdesk_submitters s ON s.id=n.submitter_id WHERE s.access_token_hash=$1 AND s.is_active=TRUE ORDER BY n.created_at DESC LIMIT 100`,hash);if err!=nil{return nil,err};defer rows.Close();out:=make([]hd.Notification,0)
- for rows.Next(){var n hd.Notification;if err:=rows.Scan(&n.ID,&n.RequestID,&n.Title,&n.Message,&n.CreatedAt,&n.ReadAt);err!=nil{return nil,err};out=append(out,n)};return out,rows.Err()
+ rows,err:=r.pool.Query(ctx,`SELECT n.id::text,n.request_id::text,n.meeting_id::text,n.title,n.message,n.created_at,n.read_at FROM helpdesk_submitter_notifications n JOIN helpdesk_submitters s ON s.id=n.submitter_id WHERE s.access_token_hash=$1 AND s.is_active=TRUE ORDER BY n.created_at DESC LIMIT 100`,hash);if err!=nil{return nil,err};defer rows.Close();out:=make([]hd.Notification,0)
+ for rows.Next(){var n hd.Notification;if err:=rows.Scan(&n.ID,&n.RequestID,&n.MeetingID,&n.Title,&n.Message,&n.CreatedAt,&n.ReadAt);err!=nil{return nil,err};out=append(out,n)};return out,rows.Err()
 }
 func(r *HelpdeskRepository)MarkPublicNotificationsRead(ctx context.Context,hash string)error{_,err:=r.pool.Exec(ctx,`UPDATE helpdesk_submitter_notifications n SET read_at=COALESCE(read_at,NOW()) FROM helpdesk_submitters s WHERE s.id=n.submitter_id AND s.access_token_hash=$1 AND s.is_active=TRUE AND n.read_at IS NULL`,hash);return err}
 func(r *HelpdeskRepository)ProcessDueReminders(ctx context.Context)(int64,error){
