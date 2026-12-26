@@ -92,7 +92,6 @@ export function AnalyticsPage() {
   const data = query.data
   const selectedEmployee = directory.data?.items.find(user => user.id === employee)
   const taskTotal = (user: Dashboard['employee_load'][number]) => Object.values(user.tasks_by_status ?? {}).reduce((sum, count) => sum + (count ?? 0), 0)
-  const maxLoad = Math.max(1, ...(data?.employee_load ?? []).map(taskTotal))
   return <div className="page-stack analytics-page">
     <PageHeading title="Аналитика" subtitle="Показатели команды, динамика и распределение нагрузки"/>
     <div className="analytics-toolbar">
