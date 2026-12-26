@@ -1695,3 +1695,5 @@ input,textarea,select{font-size:14px}
 @media(max-width:850px){.dashboard-primary-grid{grid-template-columns:1fr}.helpdesk-state-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.helpdesk-state-grid{grid-template-columns:1fr}.analytics-period{margin-left:0;text-align:left}}
 @media(prefers-reduced-motion:reduce){.dashboard-primary-grid>.dashboard-work-widget{animation:none}.dashboard-work-row,.dashboard-employee-button,.helpdesk-state-item{transition:none}}
+
+.analytics-kpi-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
