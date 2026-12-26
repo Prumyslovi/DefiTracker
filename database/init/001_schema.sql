@@ -796,3 +796,12 @@ GRANT SELECT,INSERT,UPDATE ON meetings TO defitracker_app;
 GRANT SELECT,INSERT,UPDATE,DELETE ON meeting_internal_participants TO defitracker_app;
 GRANT SELECT,INSERT,UPDATE,DELETE ON meeting_submitter_participants TO defitracker_app;
 GRANT SELECT,INSERT,UPDATE,DELETE ON meeting_external_participants TO defitracker_app;
+
+-- Сохранять предыдущие хеши ссылок заявителей, чтобы старые ссылки продолжали работать.
+CREATE TABLE IF NOT EXISTS helpdesk_submitter_token_history (
+    submitter_id UUID NOT NULL REFERENCES helpdesk_submitters(id) ON DELETE CASCADE,
+    token_hash CHAR(64) NOT NULL UNIQUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (submitter_id,token_hash)
+);
+GRANT SELECT,INSERT ON helpdesk_submitter_token_history TO defitracker_app;
