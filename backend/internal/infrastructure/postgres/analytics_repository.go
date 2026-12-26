@@ -61,15 +61,19 @@ func(r *AnalyticsRepository)Dashboard(ctx context.Context,assignedTo string,from
 					'created', COALESCE(c.created,0),
 					'completed', COALESCE(x.completed,0)
 				) ORDER BY d.day)
-				FROM generate_series($2::date,$3::date,INTERVAL '1 day') AS d(day)
+				FROM generate_series(
+					CASE WHEN ($3::date-$2::date)>180 THEN date_trunc('month',$2::date)::date ELSE $2::date END,
+					CASE WHEN ($3::date-$2::date)>180 THEN date_trunc('month',$3::date)::date ELSE $3::date END,
+					CASE WHEN ($3::date-$2::date)>180 THEN INTERVAL '1 month' ELSE INTERVAL '1 day' END
+				) AS d(day)
 				LEFT JOIN (
-					SELECT (created_at AT TIME ZONE 'Europe/Moscow')::date AS day,COUNT(*) AS created
+					SELECT CASE WHEN ($3::date-$2::date)>180 THEN date_trunc('month',created_at AT TIME ZONE 'Europe/Moscow')::date ELSE (created_at AT TIME ZONE 'Europe/Moscow')::date END AS day,COUNT(*) AS created
 					FROM visible_tasks
 					WHERE (created_at AT TIME ZONE 'Europe/Moscow')::date BETWEEN $2::date AND $3::date
 					GROUP BY 1
 				) c ON c.day=d.day::date
 				LEFT JOIN (
-					SELECT (h.created_at AT TIME ZONE 'Europe/Moscow')::date AS day,COUNT(*) AS completed
+					SELECT CASE WHEN ($3::date-$2::date)>180 THEN date_trunc('month',h.created_at AT TIME ZONE 'Europe/Moscow')::date ELSE (h.created_at AT TIME ZONE 'Europe/Moscow')::date END AS day,COUNT(*) AS completed
 					FROM task_status_history h JOIN visible_tasks v ON v.id=h.task_id
 					WHERE h.new_status='successful'
 						AND (h.created_at AT TIME ZONE 'Europe/Moscow')::date BETWEEN $2::date AND $3::date
