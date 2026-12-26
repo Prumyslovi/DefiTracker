@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	meetingapp "defitracker/internal/application/meetings"
 	notifyapp "defitracker/internal/application/notifications"
 	recapp "defitracker/internal/application/recurrence"
 	taskapp "defitracker/internal/application/tasks"
@@ -304,4 +305,62 @@ func TestHelpdeskTaskCanBeUnlinkedPostgres(t *testing.T) {
 	if len(updated.Tasks) != 0 {
 		t.Fatalf("task link remains after unlink: %+v", updated.Tasks)
 	}
+}
+
+func TestMeetingInvitationsResponsesAndReschedulePostgres(t *testing.T) {
+	pool,ctx:=openIntegrationPool(t)
+	appPool:=openIntegrationAppPool(t)
+	creator:=createIntegrationUser(t,pool,ctx)
+	invitee:=createIntegrationUser(t,pool,ctx)
+	var tokenHash,submitterID string
+	if err:=pool.QueryRow(ctx,`
+		INSERT INTO helpdesk_submitters(first_name,last_name,department,access_token_hash,created_by)
+		VALUES('Анна','Заявитель','ИТ',encode(gen_random_bytes(32),'hex'),$1)
+		RETURNING id::text,access_token_hash
+	`,creator).Scan(&submitterID,&tokenHash);err!=nil{t.Fatalf("создание заявителя: %v",err)}
+
+	repository:=NewMeetingRepository(appPool)
+	service:=meetingapp.NewService(repository)
+	start:=time.Now().Add(48*time.Hour).Truncate(time.Minute)
+	created,err:=service.Create(ctx,creator,meetingapp.CreateInput{
+		Title:"Проверка интеграции встреч",
+		Purpose:"Проверить приглашения и перенос времени",
+		Description:"Тестовая встреча",
+		StartsAt:start,
+		EndsAt:start.Add(time.Hour),
+		InternalParticipantIDs:[]string{invitee},
+		SubmitterIDs:[]string{submitterID},
+		ExternalParticipants:[]meetingapp.ExternalParticipantInput{{Company:"Тестовая компания",FirstName:"Иван",LastName:"Тестов",Contact:"test@example.test"}},
+	})
+	if err!=nil{t.Fatalf("создание встречи: %v",err)}
+	if len(created.InternalParticipants)!=2||len(created.SubmitterParticipants)!=1||len(created.ExternalParticipants)!=1{t.Fatalf("не все участники сохранены: %+v",created)}
+	var internalInvitations,submitterInvitations int
+	if err:=appPool.QueryRow(ctx,`SELECT COUNT(*) FROM notifications WHERE user_id=$1 AND meeting_id=$2 AND type='meeting_invitation'`,invitee,created.ID).Scan(&internalInvitations);err!=nil{t.Fatal(err)}
+	if err:=appPool.QueryRow(ctx,`SELECT COUNT(*) FROM helpdesk_submitter_notifications WHERE submitter_id=$1 AND meeting_id=$2`,submitterID,created.ID).Scan(&submitterInvitations);err!=nil{t.Fatal(err)}
+	if internalInvitations!=1||submitterInvitations!=1{t.Fatalf("приглашения не созданы: внутренние=%d заявители=%d",internalInvitations,submitterInvitations)}
+
+	proposedStart:=start.Add(2*time.Hour)
+	proposedEnd:=proposedStart.Add(time.Hour)
+	if err:=service.RespondInternal(ctx,invitee,created.ID,meetingapp.ResponseInput{Response:"time_proposed",ProposedStartAt:&proposedStart,ProposedEndAt:&proposedEnd,Comment:"Предлагаю перенести"});err!=nil{t.Fatalf("предложение внутреннего участника: %v",err)}
+	if err:=service.AcceptProposal(ctx,creator,created.ID,"internal",invitee);err!=nil{t.Fatalf("принятие предложения внутреннего участника: %v",err)}
+	items,err:=repository.List(ctx,creator);if err!=nil{t.Fatal(err)}
+	if len(items)!=1{t.Fatalf("ожидалась одна встреча, получено %d",len(items))}
+	if !items[0].StartsAt.Equal(proposedStart){t.Fatalf("время встречи не изменено: %s",items[0].StartsAt)}
+	responses:=map[string]string{}
+	for _,person:=range items[0].InternalParticipants{responses[person.UserID]=person.Response}
+	if responses[creator]!="attending"||responses[invitee]!="attending"{t.Fatalf("подтверждения после принятия переноса потеряны: %+v",responses)}
+	if items[0].SubmitterParticipants[0].Response!="pending"{t.Fatalf("заявитель должен повторно подтвердить новое время: %+v",items[0].SubmitterParticipants[0])}
+
+	publicItems,err:=service.PublicList(ctx,tokenHash);if err!=nil{t.Fatalf("список встреч заявителя: %v",err)}
+	if len(publicItems)!=1||publicItems[0].MyResponse!="pending"{t.Fatalf("публичный список заявителя неверен: %+v",publicItems)}
+	submitterStart:=proposedStart.Add(time.Hour)
+	submitterEnd:=submitterStart.Add(time.Hour)
+	if err:=service.RespondSubmitter(ctx,tokenHash,created.ID,meetingapp.ResponseInput{Response:"time_proposed",ProposedStartAt:&submitterStart,ProposedEndAt:&submitterEnd});err!=nil{t.Fatalf("предложение заявителя: %v",err)}
+	if err:=service.AcceptProposal(ctx,creator,created.ID,"submitter",submitterID);err!=nil{t.Fatalf("принятие предложения заявителя: %v",err)}
+	items,err=repository.List(ctx,creator);if err!=nil{t.Fatal(err)}
+	if !items[0].StartsAt.Equal(submitterStart){t.Fatalf("время встречи не изменено по предложению заявителя: %s",items[0].StartsAt)}
+	if items[0].SubmitterParticipants[0].Response!="attending"{t.Fatalf("принятое предложение заявителя не отмечено как подтверждение: %+v",items[0].SubmitterParticipants[0])}
+	if err:=service.RespondSubmitter(ctx,tokenHash,created.ID,meetingapp.ResponseInput{Response:"attending"});err!=nil{t.Fatalf("подтверждение заявителем: %v",err)}
+	publicItems,err=service.PublicList(ctx,tokenHash);if err!=nil{t.Fatal(err)}
+	if publicItems[0].MyResponse!="attending"{t.Fatalf("ответ заявителя не сохранён: %+v",publicItems[0])}
 }
