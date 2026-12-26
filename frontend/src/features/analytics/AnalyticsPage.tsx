@@ -87,7 +87,7 @@ export function AnalyticsPage() {
   const [periodMode,setPeriodMode]=useState<'day'|'week'|'two_weeks'|'month'|'custom'|'all'>('month')
   const [customFrom,setCustomFrom]=useState(()=>dateDaysAgo(toLocalDate(new Date()),29))
   const [customTo,setCustomTo]=useState(()=>toLocalDate(new Date()))
-  const [employee, setEmployee] = useState('')
+  const [employee, setEmployee] = useState(()=>{const user=getStoredUser();return user?.role==='admin'?'':user?.id??''})
   const navigate=useNavigate()
   const currentUser=getStoredUser()
   const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
