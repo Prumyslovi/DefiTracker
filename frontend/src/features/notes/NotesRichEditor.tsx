@@ -6,7 +6,7 @@ import TaskList from '@tiptap/extension-task-list'
 import TaskItem from '@tiptap/extension-task-item'
 import StarterKit from '@tiptap/starter-kit'
 import {Markdown} from '@tiptap/markdown'
-import {Bold,Underline as UnderlineIcon,List,ListOrdered,ListTodo} from 'lucide-react'
+import {Bold,Underline as UnderlineIcon,List,ListOrdered,ListTodo,Code} from 'lucide-react'
 
 type ReferenceKind='task'|'person'|'request'
 type ReferenceTrigger={kind:ReferenceKind;query:string;from:number;to:number}
@@ -65,6 +65,7 @@ export function NotesRichEditor({value,onChange,onOpen,onReferenceTrigger,pendin
    <button type="button" title="Маркированный список" aria-label="Маркированный список" className={editor.isActive('bulletList')?'active':''} onClick={()=>editor.chain().focus().toggleBulletList().run()}><List size={15}/></button>
    <button type="button" title="Нумерованный список" aria-label="Нумерованный список" className={editor.isActive('orderedList')?'active':''} onClick={()=>editor.chain().focus().toggleOrderedList().run()}><ListOrdered size={15}/></button>
    <button type="button" title="Чек-лист" aria-label="Чек-лист" className={editor.isActive('taskList')?'active':''} onClick={()=>editor.chain().focus().toggleTaskList().run()}><ListTodo size={15}/></button>
+   <button type="button" title="Блок кода" aria-label="Блок кода" className={editor.isActive('codeBlock')?'active':''} onClick={()=>editor.chain().focus().toggleCodeBlock().run()}><Code size={15}/></button>
   </div>
   <EditorContent editor={editor}/>
  </div>
