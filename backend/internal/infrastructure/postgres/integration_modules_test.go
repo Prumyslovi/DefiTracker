@@ -463,7 +463,7 @@ func TestMeetingInvitationsResponsesAndReschedulePostgres(t *testing.T) {
 			continue
 		}
 		foundInvitee = true
-		if employee.MeetingsByStatus["scheduled"] != 1 || employee.MeetingsByResponse["pending"] != 1 {
+		if employee.MeetingsByStatus["scheduled"] != 1 || employee.MeetingsByResponse["pending"] != 1 || employee.MeetingsMinutes != 60 {
 			t.Fatalf("нагрузка должна учитывать запланированную встречу и подтверждённое участие: %+v", employee)
 		}
 		break
