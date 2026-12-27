@@ -153,27 +153,6 @@ func TestAnalyticsAndDeadlineNotificationsPostgres(t *testing.T) {
 	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "testing", ""); err != nil { t.Fatal(err) }
 	if tested, err := taskRepo.Get(ctx, creator, false, completedTask.ID); err != nil || tested.TestingAt == nil { t.Fatalf("дата передачи задачи на тестирование не сохранена: task=%+v err=%v", tested, err) }
 	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "successful", ""); err != nil { t.Fatal(err) }
-	monthlyTasks, err := NewDirectorReportRepository(appPool).ListMonthlyCompletedTasks(ctx, today)
-	if err != nil { t.Fatalf("получение фактически выполненных задач за месяц: %v", err) }
-	foundMonthlyTask := false
-	for _, item := range monthlyTasks { if item.ID == completedTask.ID && item.Status == "successful" { foundMonthlyTask = true } }
-	if !foundMonthlyTask { t.Fatalf("месячный отчёт не вернул завершённую задачу: %+v", monthlyTasks) }
-	testingTask, err := taskRepo.Create(ctx, creator, taskapp.CreateInput{Title:"Задача ожидает проверки", Priority:"normal", AssigneeIDs:[]string{creator}, PlannedStartDate:&today, PlannedDueDate:&today})
-	if err != nil { t.Fatalf("создание задачи на тестировании: %v", err) }
-	if _, err := taskRepo.Transition(ctx, creator, false, testingTask.ID, "in_progress", ""); err != nil { t.Fatal(err) }
-	if _, err := taskRepo.Transition(ctx, creator, false, testingTask.ID, "testing", ""); err != nil { t.Fatal(err) }
-	monthlyTasks, err = NewDirectorReportRepository(appPool).ListMonthlyCompletedTasks(ctx, today)
-	if err != nil { t.Fatalf("получение задач на тестировании за месяц: %v", err) }
-	foundTestingTask := false
-	for _, item := range monthlyTasks { if item.ID == testingTask.ID && item.Status == "testing" { foundTestingTask = true } }
-	if !foundTestingTask { t.Fatalf("задача на тестировании должна считаться фактически выполненной: %+v", monthlyTasks) }
-	irrelevantTask, err := taskRepo.Create(ctx, creator, taskapp.CreateInput{Title:"Неактуальная задача", Priority:"normal", AssigneeIDs:[]string{creator}, PlannedStartDate:&today, PlannedDueDate:&today})
-	if err != nil { t.Fatalf("создание неактуальной задачи: %v", err) }
-	if _, err := taskRepo.Transition(ctx, creator, false, irrelevantTask.ID, "in_progress", ""); err != nil { t.Fatal(err) }
-	if _, err := taskRepo.Transition(ctx, creator, false, irrelevantTask.ID, "not_relevant", "Задача больше не требуется"); err != nil { t.Fatal(err) }
-	monthlyTasks, err = NewDirectorReportRepository(appPool).ListMonthlyCompletedTasks(ctx, today)
-	if err != nil { t.Fatalf("повторная выборка задач отчёта: %v", err) }
-	for _, item := range monthlyTasks { if item.ID == irrelevantTask.ID { t.Fatalf("неактуальная задача не должна считаться выполненной: %+v", item) } }
 	// Повторный запуск должен учитываться как отдельный завершённый цикл.
 	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "in_progress", "Повторный цикл"); err != nil { t.Fatal(err) }
 	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "testing", ""); err != nil { t.Fatal(err) }
@@ -238,6 +217,28 @@ func TestAnalyticsAndDeadlineNotificationsPostgres(t *testing.T) {
 	if len(selectedView.EmployeeLoad) != 1 || selectedView.EmployeeLoad[0].TasksByStatus["planned"] < 1 || selectedView.EmployeeLoad[0].TasksByStatus["successful"] < 1 {
 		t.Fatalf("employee load must include task counts for each status: %+v", selectedView.EmployeeLoad)
 	}
+
+	monthlyTasks, err := NewDirectorReportRepository(appPool).ListMonthlyCompletedTasks(ctx, today)
+	if err != nil { t.Fatalf("получение фактически выполненных задач за месяц: %v", err) }
+	foundMonthlyTask := false
+	for _, item := range monthlyTasks { if item.ID == completedTask.ID && item.Status == "successful" { foundMonthlyTask = true } }
+	if !foundMonthlyTask { t.Fatalf("месячный отчёт не вернул завершённую задачу: %+v", monthlyTasks) }
+	testingTask, err := taskRepo.Create(ctx, creator, taskapp.CreateInput{Title:"Задача ожидает проверки", Priority:"normal", AssigneeIDs:[]string{creator}, PlannedStartDate:&today, PlannedDueDate:&today})
+	if err != nil { t.Fatalf("создание задачи на тестировании: %v", err) }
+	if _, err := taskRepo.Transition(ctx, creator, false, testingTask.ID, "in_progress", ""); err != nil { t.Fatal(err) }
+	if _, err := taskRepo.Transition(ctx, creator, false, testingTask.ID, "testing", ""); err != nil { t.Fatal(err) }
+	monthlyTasks, err = NewDirectorReportRepository(appPool).ListMonthlyCompletedTasks(ctx, today)
+	if err != nil { t.Fatalf("получение задач на тестировании за месяц: %v", err) }
+	foundTestingTask := false
+	for _, item := range monthlyTasks { if item.ID == testingTask.ID && item.Status == "testing" { foundTestingTask = true } }
+	if !foundTestingTask { t.Fatalf("задача на тестировании должна считаться фактически выполненной: %+v", monthlyTasks) }
+	irrelevantTask, err := taskRepo.Create(ctx, creator, taskapp.CreateInput{Title:"Неактуальная задача", Priority:"normal", AssigneeIDs:[]string{creator}, PlannedStartDate:&today, PlannedDueDate:&today})
+	if err != nil { t.Fatalf("создание неактуальной задачи: %v", err) }
+	if _, err := taskRepo.Transition(ctx, creator, false, irrelevantTask.ID, "in_progress", ""); err != nil { t.Fatal(err) }
+	if _, err := taskRepo.Transition(ctx, creator, false, irrelevantTask.ID, "not_relevant", "Задача больше не требуется"); err != nil { t.Fatal(err) }
+	monthlyTasks, err = NewDirectorReportRepository(appPool).ListMonthlyCompletedTasks(ctx, today)
+	if err != nil { t.Fatalf("повторная выборка задач отчёта: %v", err) }
+	for _, item := range monthlyTasks { if item.ID == irrelevantTask.ID { t.Fatalf("неактуальная задача не должна считаться выполненной: %+v", item) } }
 }
 
 func TestHelpdeskTaskCanBeUnlinkedPostgres(t *testing.T) {
