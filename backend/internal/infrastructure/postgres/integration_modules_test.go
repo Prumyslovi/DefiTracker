@@ -167,6 +167,13 @@ func TestAnalyticsAndDeadlineNotificationsPostgres(t *testing.T) {
 	foundTestingTask := false
 	for _, item := range monthlyTasks { if item.ID == testingTask.ID && item.Status == "testing" { foundTestingTask = true } }
 	if !foundTestingTask { t.Fatalf("задача на тестировании должна считаться фактически выполненной: %+v", monthlyTasks) }
+	irrelevantTask, err := taskRepo.Create(ctx, creator, taskapp.CreateInput{Title:"Неактуальная задача", Priority:"normal", AssigneeIDs:[]string{creator}, PlannedStartDate:&today, PlannedDueDate:&today})
+	if err != nil { t.Fatalf("создание неактуальной задачи: %v", err) }
+	if _, err := taskRepo.Transition(ctx, creator, false, irrelevantTask.ID, "in_progress", ""); err != nil { t.Fatal(err) }
+	if _, err := taskRepo.Transition(ctx, creator, false, irrelevantTask.ID, "not_relevant", "Задача больше не требуется"); err != nil { t.Fatal(err) }
+	monthlyTasks, err = NewDirectorReportRepository(appPool).ListMonthlyCompletedTasks(ctx, today)
+	if err != nil { t.Fatalf("повторная выборка задач отчёта: %v", err) }
+	for _, item := range monthlyTasks { if item.ID == irrelevantTask.ID { t.Fatalf("неактуальная задача не должна считаться выполненной: %+v", item) } }
 	// Повторный запуск должен учитываться как отдельный завершённый цикл.
 	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "in_progress", "Повторный цикл"); err != nil { t.Fatal(err) }
 	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "testing", ""); err != nil { t.Fatal(err) }
