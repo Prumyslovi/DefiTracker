@@ -8,58 +8,73 @@ import {NoteBody} from '../notes/NotesWindowHost'
 import {toLocalDate} from '../../shared/lib/date'
 
 const REPORT_STATUSES:TaskStatus[]=['successful','testing','planned','in_progress']
-const REPORT_STATUS_TITLES:Record<TaskStatus,string>={successful:'Выполнено',testing:'Тестирование',planned:'Планирование',in_progress:'В работе',reassessment:'Переоценка',not_relevant:'Неактуально'}
+const REPORT_STATUS_TITLES:Record<TaskStatus,string>={successful:'Выполнено',testing:'Выполнено — ожидает проверки',planned:'Планирование',in_progress:'В работе',reassessment:'Переоценка',not_relevant:'Неактуально'}
 
 function buildDirectorReport(month:string,tasks:Task[],users:Array<{id:string;first_name:string;last_name:string}>,selectedStatuses:TaskStatus[]):string {
-  const titleDate=new Date(month+'-01T00:00:00')
-  const title=titleDate.toLocaleDateString('ru-RU',{month:'long',year:'numeric'})
-  const lines=['Отчёт о выполненных и планируемых задачах','За '+title,'']
+  const monthDate=new Date(month+'-01T00:00:00')
+  const monthTitle=monthDate.toLocaleDateString('ru-RU',{month:'long',year:'numeric'})
+  const nextMonthStart=new Date(monthDate.getFullYear(),monthDate.getMonth()+1,1)
+  const nextMonthEnd=new Date(monthDate.getFullYear(),monthDate.getMonth()+2,0)
+  const nextMonthTitle=nextMonthStart.toLocaleDateString('ru-RU',{month:'long',year:'numeric'})
+  const nextStart=toLocalDate(nextMonthStart)
+  const nextEnd=toLocalDate(nextMonthEnd)
+  const isInMonth=(value?:string|null)=>Boolean(value)&&toLocalDate(new Date(value!)).slice(0,7)===month
+  const completed=tasks.filter(task=>{
+    if(!selectedStatuses.includes(task.status)||!['successful','testing'].includes(task.status))return false
+    const completionDate=task.status==='successful'?(task.completed_at||task.updated_at):task.updated_at
+    return isInMonth(completionDate)
+  })
+  const planned=tasks.filter(task=>{
+    if(!selectedStatuses.includes(task.status)||!['planned','in_progress'].includes(task.status))return false
+    const start=task.planned_start_date||task.planned_due_date
+    const end=task.planned_due_date||task.planned_start_date
+    return Boolean(start&&end&&start<=nextEnd&&end>=nextStart)
+  })
+  const lines=['Месячный отчёт деятельности команды','За '+monthTitle,'']
   const groups=[
-    {title:'Сделано',statuses:['successful'] as TaskStatus[]},
-    {title:'На тестировании',statuses:['testing'] as TaskStatus[]},
-    {title:'В планах',statuses:['planned','in_progress'] as TaskStatus[]},
-  ].map(group=>({...group,statuses:group.statuses.filter(status=>selectedStatuses.includes(status))})).filter(group=>group.statuses.length>0)
+    {title:'Фактически выполнено за месяц',items:completed},
+    {title:'Запланировано на следующий месяц ('+nextMonthTitle+')',items:planned},
+  ]
   for(const user of users){
     lines.push('## '+user.last_name+' '+user.first_name,'')
-    const assigned=tasks.filter(task=>task.assignee_ids.includes(user.id))
-    for(const group of groups){
-      const selected=assigned.filter(task=>group.statuses.includes(task.status))
+    const assignedCompleted=completed.filter(task=>task.assignee_ids.includes(user.id))
+    const assignedPlanned=planned.filter(task=>task.assignee_ids.includes(user.id))
+    for(const [index,group] of groups.entries()){
+      const selected=index===0?assignedCompleted:assignedPlanned
       lines.push('### '+group.title)
-      if(selected.length===0) lines.push('- Нет задач')
+      if(selected.length===0)lines.push('- Нет задач')
       for(const task of selected){
-        lines.push('- **'+task.title+'**')
-        if(task.description.trim()) lines.push('  '+task.description.trim().replace(/\n/g,'\n  '))
+        lines.push('- **'+task.title+'**'+(task.status==='testing'?' *(работа выполнена, ожидается проверка и обратная связь)*':''))
+        if(task.description.trim())lines.push('  '+task.description.trim().replace(/\n/g,'\n  '))
       }
       lines.push('')
     }
   }
-  const unassigned=tasks.filter(task=>task.assignee_ids.length===0&&groups.some(group=>group.statuses.includes(task.status)))
-  if(unassigned.length){
+  const unassigned=[completed.filter(task=>task.assignee_ids.length===0),planned.filter(task=>task.assignee_ids.length===0)]
+  if(unassigned.some(group=>group.length)){
     lines.push('## Без исполнителя','')
-    for(const group of groups){
-      const selected=unassigned.filter(task=>group.statuses.includes(task.status))
-      lines.push('### '+group.title)
-      if(selected.length===0)lines.push('- Нет задач')
-      for(const task of selected){lines.push('- **'+task.title+'**');if(task.description.trim())lines.push('  '+task.description.trim().replace(/\n/g,'\n  '))}
+    for(let index=0;index<groups.length;index++){
+      lines.push('### '+groups[index].title)
+      if(unassigned[index].length===0)lines.push('- Нет задач')
+      for(const task of unassigned[index])lines.push('- **'+task.title+'**'+(task.status==='testing'?' *(работа выполнена, ожидается проверка и обратная связь)*':''))
       lines.push('')
     }
   }
   return lines.join('\n').trim()
 }
-
 export function DirectorReportPanel(){
   const queryClient=useQueryClient()
   const [month,setMonth]=useState(()=>toLocalDate(new Date()).slice(0,7))
   const [content,setContent]=useState('')
+  const [savedContent,setSavedContent]=useState('')
   const [selectedUserIds,setSelectedUserIds]=useState<string[]|null>(null)
   const [selectedStatuses,setSelectedStatuses]=useState<TaskStatus[]>(REPORT_STATUSES)
   const params=useMemo(()=>new URLSearchParams({type:'standard',include_archived:'true'}),[])
   const tasks=useQuery({queryKey:['director-report-tasks'],queryFn:()=>fetchAllTasks(params)})
   const directory=useQuery({queryKey:['directory'],queryFn:api.directory})
   const report=useQuery({queryKey:['director-report',month],queryFn:()=>api.directorReport(month)})
-  useEffect(()=>{setContent('')},[month])
-  useEffect(()=>{if(report.data?.month===month)setContent(report.data.content)},[month,report.data?.month])
-  const save=useMutation({mutationFn:()=>api.saveDirectorReport(month,content),onSuccess:result=>{setContent(result.content);queryClient.invalidateQueries({queryKey:['director-report',month]})}})
+  useEffect(()=>{if(report.data?.month===month){setContent(report.data.content);setSavedContent(report.data.content)}},[month,report.data?.month,report.data?.content])
+  const save=useMutation({mutationFn:()=>api.saveDirectorReport(month,content),onSuccess:result=>{setContent(result.content);setSavedContent(result.content);queryClient.invalidateQueries({queryKey:['director-report',month]})}})
   function toggleUser(id:string,checked:boolean){
     const all=directory.data?.items.map(user=>user.id)??[]
     setSelectedUserIds(current=>{
@@ -81,7 +96,7 @@ export function DirectorReportPanel(){
   const allUsers=directory.data?.items??[]
   const allUsersSelected=selectedUserIds===null||selectedUserIds.length===allUsers.length
   return <section className="panel director-report-panel">
-    <div className="panel-heading"><div><h2>Ежемесячный отчёт для директора</h2><p className="muted">Выберите сотрудников и статусы, сформируйте черновик, затем свободно отредактируйте его. Сохраняется один текст на месяц без версий.</p></div><label className="director-report-month">Месяц<input type="month" value={month} onChange={event=>setMonth(event.target.value)}/></label></div>
+    <div className="panel-heading"><div><h2>Месячный отчёт деятельности команды</h2><p className="muted">Отразите фактически выполненные задачи за выбранный месяц и планы на следующий. Сформированный текст можно свободно изменить или полностью удалить; поддерживается Markdown.</p></div><label className="director-report-month">Месяц<input type="month" value={month} onChange={event=>{const nextMonth=event.target.value;if(content!==savedContent&&!window.confirm('Есть несохранённые изменения. Переключить месяц и потерять их?'))return;setMonth(nextMonth)}}/></label></div>
     <div className="director-report-filters">
       <fieldset><legend>Участники</legend><label><input type="checkbox" checked={allUsersSelected} onChange={event=>setSelectedUserIds(event.target.checked?null:[])}/> Вся команда</label><div className="director-report-filter-list">{allUsers.map(user=><label key={user.id}><input type="checkbox" checked={selectedUserIds===null||selectedUserIds.includes(user.id)} onChange={event=>toggleUser(user.id,event.target.checked)}/>{user.last_name} {user.first_name}</label>)}</div></fieldset>
       <fieldset><legend>Статусы задач</legend><div className="director-report-filter-list">{REPORT_STATUSES.map(status=><label key={status}><input type="checkbox" checked={selectedStatuses.includes(status)} onChange={event=>toggleStatus(status,event.target.checked)}/>{REPORT_STATUS_TITLES[status]}</label>)}</div></fieldset>
@@ -92,6 +107,7 @@ export function DirectorReportPanel(){
     {save.error&&<p className="form-error">Не удалось сохранить отчёт.</p>}
     {report.data?.updated_at&&<p className="director-report-saved">Последнее сохранение: {new Date(report.data.updated_at).toLocaleString('ru-RU')}</p>}
     <div className="director-report-editor"><NotesRichEditor value={content} onChange={setContent}/></div>
-    <div className="director-report-print"><h1>Отчёт для директора</h1><NoteBody content={content} onOpen={()=>{}}/></div>
+    <p className={content===savedContent?'director-report-saved':'director-report-dirty'}>{content===savedContent?'Все изменения сохранены':'Есть несохранённые изменения'}</p>
+    <div className="director-report-print"><h1>Месячный отчёт деятельности команды</h1><NoteBody content={content} onOpen={()=>{}}/></div>
   </section>
 }
