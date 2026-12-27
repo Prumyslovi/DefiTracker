@@ -478,6 +478,8 @@ func TestMeetingInvitationsResponsesAndReschedulePostgres(t *testing.T) {
 
 	repository:=NewMeetingRepository(appPool)
 	service:=meetingapp.NewService(repository)
+	pastStart:=time.Now().Add(-2*time.Hour)
+	if _,err:=service.Create(ctx,creator,meetingapp.CreateInput{Title:"Встреча в прошлом",StartsAt:pastStart,EndsAt:pastStart.Add(time.Hour)});err!=meetingapp.ErrInvalidInput{t.Fatalf("создание встречи в прошлом должно быть запрещено: %v",err)}
 	start:=time.Now().Add(48*time.Hour).Truncate(time.Minute)
 	created,err:=service.Create(ctx,creator,meetingapp.CreateInput{
 		Title:"Проверка интеграции встреч",
@@ -498,6 +500,9 @@ func TestMeetingInvitationsResponsesAndReschedulePostgres(t *testing.T) {
 
 	proposedStart:=start.Add(2*time.Hour)
 	proposedEnd:=proposedStart.Add(time.Hour)
+	pastProposalStart:=time.Now().Add(-time.Hour)
+	pastProposalEnd:=pastProposalStart.Add(time.Hour)
+	if err:=service.RespondInternal(ctx,invitee,created.ID,meetingapp.ResponseInput{Response:"time_proposed",ProposedStartAt:&pastProposalStart,ProposedEndAt:&pastProposalEnd});err!=meetingapp.ErrInvalidInput{t.Fatalf("предложение времени в прошлом должно быть запрещено: %v",err)}
 	if err:=service.RespondInternal(ctx,invitee,created.ID,meetingapp.ResponseInput{Response:"time_proposed",ProposedStartAt:&proposedStart,ProposedEndAt:&proposedEnd,Comment:"Предлагаю перенести"});err!=nil{t.Fatalf("предложение внутреннего участника: %v",err)}
 	if err:=service.AcceptProposal(ctx,invitee,created.ID,"internal",invitee);err!=meetingapp.ErrForbidden{t.Fatalf("обычный участник не должен одобрять перенос, получено: %v",err)}
 	items,err:=repository.List(ctx,creator);if err!=nil{t.Fatal(err)}
@@ -531,6 +536,8 @@ func TestMeetingInvitationsResponsesAndReschedulePostgres(t *testing.T) {
 	directStart:=submitterStart.Add(2*time.Hour)
 	directEnd:=directStart.Add(time.Hour)
 	if err:=service.Reschedule(ctx,creator,created.ID,directStart,directStart);err!=meetingapp.ErrInvalidInput{t.Fatalf("перенос с нулевой длительностью должен быть отклонён: %v",err)}
+	pastRescheduleStart:=time.Now().Add(-time.Hour)
+	if err:=service.Reschedule(ctx,creator,created.ID,pastRescheduleStart,pastRescheduleStart.Add(time.Hour));err!=meetingapp.ErrInvalidInput{t.Fatalf("перенос встречи в прошлое должен быть запрещён: %v",err)}
 	if err:=service.Reschedule(ctx,creator,created.ID,directStart,directStart.Add(25*time.Hour));err!=meetingapp.ErrInvalidInput{t.Fatalf("перенос длительностью более суток должен быть отклонён: %v",err)}
 	if err:=service.Reschedule(ctx,invitee,created.ID,directStart,directEnd);err!=meetingapp.ErrForbidden{t.Fatalf("обычный участник не должен напрямую переносить встречу: %v",err)}
 	if err:=service.Reschedule(ctx,creator,created.ID,directStart,directEnd);err!=nil{t.Fatalf("прямой перенос организатором: %v",err)}
