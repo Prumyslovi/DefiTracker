@@ -1,6 +1,7 @@
 package attachments
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -88,13 +89,14 @@ func (s *Service) Upload(ctx context.Context, kind Kind, parentID, actorID, subm
 	if kind != HelpdeskKind && !domain.ValidUUID(actorID) {
 		return Metadata{}, ErrInvalidInput
 	}
-	if kind == HelpdeskKind && submitterID != "" && !domain.ValidUUID(submitterID) {
-		return Metadata{}, ErrInvalidInput
+	if kind == HelpdeskKind {
+		if submitterID != "" && !domain.ValidUUID(submitterID) { return Metadata{}, ErrInvalidInput }
+		if submitterID == "" && !domain.ValidUUID(actorID) { return Metadata{}, ErrInvalidInput }
 	}
 
 	name := normalizeName(input.Name)
 	mediaType := strings.Split(http.DetectContentType(input.Data), ";")[0]
-	if isUnsafeType(input.Name, mediaType) || isUnsafeType(name, mediaType) {
+	if isUnsafeType(input.Name, mediaType) || isUnsafeType(name, mediaType) || isExecutableContent(input.Data) {
 		return Metadata{}, ErrUnsupportedType
 	}
 	sum := sha256.Sum256(input.Data)
@@ -185,6 +187,39 @@ func isUnsafeType(name, mediaType string) bool {
 		"application/java-archive", "application/vnd.android.package-archive",
 		"application/x-iso9660-image":
 		return true
+	}
+	return false
+}
+
+func isExecutableContent(data []byte) bool {
+	if len(data) >= 2 && bytes.Equal(data[:2], []byte("MZ")) {
+		return true
+	}
+	if len(data) >= 4 {
+		signature := data[:4]
+		for _, magic := range [][]byte{
+			{0x7f, 'E', 'L', 'F'},
+			{0xfe, 0xed, 0xfa, 0xce},
+			{0xfe, 0xed, 0xfa, 0xcf},
+			{0xce, 0xfa, 0xed, 0xfe},
+			{0xcf, 0xfa, 0xed, 0xfe},
+			{0xca, 0xfe, 0xba, 0xbe},
+			{0x00, 'a', 's', 'm'},
+			{'d', 'e', 'x', '\n'},
+		} {
+			if bytes.Equal(signature, magic) {
+				return true
+			}
+		}
+	}
+	sample := bytes.ToLower(bytes.TrimSpace(data[:min(len(data), 512)]))
+	for _, prefix := range [][]byte{
+		[]byte("#!"), []byte("<?php"), []byte("<script"), []byte("<html"),
+		[]byte("<!doctype html"), []byte("<svg"),
+	} {
+		if bytes.HasPrefix(sample, prefix) {
+			return true
+		}
 	}
 	return false
 }
