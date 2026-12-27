@@ -27,7 +27,7 @@ function buildDirectorReport(month:string,completedTasks:MonthlyReportTask[],tas
   })
   const lines=['Месячный отчёт деятельности команды','За '+monthTitle,'']
   const groups=[
-    {title:'Фактически выполнено за месяц',items:completed},
+    {title:'Сделано',items:completed},
     {title:'В планах',items:planned},
   ]
   for(const user of users){
