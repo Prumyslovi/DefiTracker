@@ -6,13 +6,13 @@ import(
  "crypto/cipher"
  "io"
  "log"
- "path/filepath"
+
  "crypto/sha256"
  "encoding/hex"
  "encoding/base64"
  "errors"
  "net/http"
- "strings"
+
  hd "defitracker/internal/application/helpdesk"
  "github.com/gin-gonic/gin"
  "github.com/jackc/pgx/v5/pgxpool"
@@ -59,9 +59,9 @@ func(h *HelpdeskHandler)UploadAttachment(c *gin.Context){
  err:=h.pool.QueryRow(c.Request.Context(),`SELECT id::text FROM helpdesk_submitters s WHERE s.is_active=TRUE AND (s.access_token_hash=$1 OR EXISTS(SELECT 1 FROM helpdesk_submitter_token_history h WHERE h.submitter_id=s.id AND h.token_hash=$1))`,hash).Scan(&submitterID)
  if err!=nil{c.JSON(404,gin.H{"error":"helpdesk item not found"});return}
  file,header,err:=c.Request.FormFile("file");if err!=nil{c.JSON(400,gin.H{"error":"file is required"});return};defer file.Close()
- if header.Size<1||header.Size>50<<20{c.JSON(413,gin.H{"error":"file size must be 1-50 MiB"});return}
- data,err:=io.ReadAll(io.LimitReader(file,(50<<20)+1));if err!=nil||len(data)==0||len(data)>50<<20{c.JSON(400,gin.H{"error":"invalid file"});return}
- media:=http.DetectContentType(data);name:=filepath.Base(strings.ReplaceAll(header.Filename,"\\","/"));if isUnsafeAttachment(name,media){c.JSON(415,gin.H{"error":"unsupported file type"});return}
+ if header.Size<1||header.Size>maxAttachmentSize{c.JSON(413,gin.H{"error":"file size must be 1-50 MiB"});return}
+ data,err:=io.ReadAll(io.LimitReader(file,(maxAttachmentSize)+1));if err!=nil||len(data)==0||len(data)>maxAttachmentSize{c.JSON(400,gin.H{"error":"invalid file"});return}
+ media:=http.DetectContentType(data);name:=normalizeAttachmentName(header.Filename);if isUnsafeAttachment(name,media){c.JSON(415,gin.H{"error":"unsupported file type"});return}
  if len(name)>255{name=name[:255]};sum:=sha256.Sum256(data);var aid string
  err=h.pool.QueryRow(c.Request.Context(),`INSERT INTO helpdesk_request_attachments(request_id,storage_key,original_name,media_type,size_bytes,sha256,data) SELECT $1,gen_random_uuid()::text,$2,$3,$4,$5,$6 WHERE EXISTS(SELECT 1 FROM helpdesk_requests WHERE id=$1 AND submitter_id=$7) RETURNING id::text` ,c.Param("id"),name,media,int64(len(data)),hex.EncodeToString(sum[:]),data,submitterID).Scan(&aid)
  if err!=nil{c.JSON(404,gin.H{"error":"request not found"});return}
@@ -81,12 +81,7 @@ func(h *HelpdeskHandler)DownloadPublicAttachment(c *gin.Context){
   WHERE h.submitter_id=s.id AND h.token_hash=$3
  ))`,c.Param("attachment_id"),c.Param("id"),hash).Scan(&name,&media,&data)
  if err!=nil{c.Status(http.StatusNotFound);return}
- if media=="image/png"||media=="image/jpeg"||media=="image/gif"||media=="image/webp"||media=="image/bmp"||media=="application/pdf"{
-  c.Header("Content-Disposition","inline")
- }else{
-  c.Header("Content-Disposition","attachment")
- }
- c.Header("X-Content-Type-Options","nosniff")
+ setAttachmentResponseHeaders(c,name,media,true)
  c.Data(http.StatusOK,media,data)
 }
 
@@ -108,8 +103,8 @@ func(h *HelpdeskHandler)DeletePublicAttachment(c *gin.Context){
 func(h *HelpdeskHandler)UploadAdminAttachment(c *gin.Context){
  c.Request.Body=http.MaxBytesReader(c.Writer,c.Request.Body,52<<20)
  file,header,err:=c.Request.FormFile("file");if err!=nil{c.JSON(400,gin.H{"error":"file is required"});return};defer file.Close()
- if header.Size<1||header.Size>50<<20{c.JSON(413,gin.H{"error":"file size must be 1-50 MiB"});return}
- data,err:=io.ReadAll(io.LimitReader(file,(50<<20)+1));if err!=nil||len(data)==0||len(data)>50<<20{c.JSON(400,gin.H{"error":"invalid file"});return}
+ if header.Size<1||header.Size>maxAttachmentSize{c.JSON(413,gin.H{"error":"file size must be 1-50 MiB"});return}
+ data,err:=io.ReadAll(io.LimitReader(file,(maxAttachmentSize)+1));if err!=nil||len(data)==0||len(data)>maxAttachmentSize{c.JSON(400,gin.H{"error":"invalid file"});return}
  media:=http.DetectContentType(data);name:=filepath.Base(strings.ReplaceAll(header.Filename,"\\","/"));if isUnsafeAttachment(name,media){c.JSON(415,gin.H{"error":"unsupported file type"});return}
  if len(name)>255{name=name[:255]};sum:=sha256.Sum256(data);var aid string
  err=h.pool.QueryRow(c.Request.Context(),`INSERT INTO helpdesk_request_attachments(request_id,storage_key,original_name,media_type,size_bytes,sha256,data) VALUES($1,gen_random_uuid()::text,$2,$3,$4,$5,$6) RETURNING id::text`,c.Param("id"),name,media,int64(len(data)),hex.EncodeToString(sum[:]),data).Scan(&aid)
@@ -119,7 +114,7 @@ func(h *HelpdeskHandler)UploadAdminAttachment(c *gin.Context){
 func(h *HelpdeskHandler)DownloadAttachment(c *gin.Context){
  var name,media string;var data []byte
  err:=h.pool.QueryRow(c.Request.Context(),`SELECT original_name,media_type,data FROM helpdesk_request_attachments WHERE id=$1 AND request_id=$2`,c.Param("attachment_id"),c.Param("id")).Scan(&name,&media,&data)
- if err!=nil{c.Status(404);return};c.Header("Content-Disposition","attachment");c.Data(200,media,data)
+ if err!=nil{c.Status(404);return};setAttachmentResponseHeaders(c,name,media,false);c.Data(200,media,data)
 }
 
 func(h *HelpdeskHandler)DeleteAttachment(c *gin.Context){
@@ -130,5 +125,4 @@ func(h *HelpdeskHandler)DeleteAttachment(c *gin.Context){
 }
 
 func helpdeskError(c *gin.Context,err error){switch{case errors.Is(err,hd.ErrNotFound):c.JSON(404,gin.H{"error":"helpdesk item not found"});case errors.Is(err,hd.ErrInvalidInput):c.JSON(400,gin.H{"error":"invalid helpdesk input"});case errors.Is(err,hd.ErrConflict):c.JSON(409,gin.H{"error":"helpdesk transition conflict"});default:c.JSON(500,gin.H{"error":"helpdesk operation failed"})}}
-var _ = strings.TrimSpace
 var _ = http.StatusOK

@@ -6,8 +6,6 @@ import (
 	"errors"
 	"io"
 	"log"
-	"path/filepath"
-	"strings"
 	"time"
 	"net/http"
 	"strconv"
@@ -61,14 +59,13 @@ func (h *TaskHandler) UploadAttachment(c *gin.Context) {
 	file,header,err := c.Request.FormFile("file")
 	if err != nil { c.JSON(http.StatusBadRequest,gin.H{"error":"file is required"}); return }
 	defer file.Close()
-	if header.Size < 1 || header.Size > 50<<20 { c.JSON(http.StatusRequestEntityTooLarge,gin.H{"error":"file size must be 1-50 MiB"}); return }
-	data,err := io.ReadAll(io.LimitReader(file,(50<<20)+1))
-	if err != nil || len(data)==0 || len(data)>50<<20 { c.JSON(http.StatusBadRequest,gin.H{"error":"invalid file"}); return }
+	if header.Size < 1 || header.Size > maxAttachmentSize { c.JSON(http.StatusRequestEntityTooLarge,gin.H{"error":"file size must be 1-50 MiB"}); return }
+	data,err := io.ReadAll(io.LimitReader(file,(maxAttachmentSize)+1))
+	if err != nil || len(data)==0 || len(data)>maxAttachmentSize { c.JSON(http.StatusBadRequest,gin.H{"error":"invalid file"}); return }
 	media := http.DetectContentType(data)
-	name := filepath.Base(strings.ReplaceAll(header.Filename, "\\", "/"))
+	name := normalizeAttachmentName(header.Filename)
 	if isUnsafeAttachment(name,media) { c.JSON(http.StatusUnsupportedMediaType,gin.H{"error":"unsupported file type"}); return }
-	if len(name)>255 { name=name[:255] }
-	sum := sha256.Sum256(data)
+		sum := sha256.Sum256(data)
 	var id string
 	err = h.pool.QueryRow(c.Request.Context(),`INSERT INTO task_attachments(task_id,uploaded_by,storage_key,original_name,media_type,size_bytes,sha256,data) VALUES($1,$2,gen_random_uuid()::text,$3,$4,$5,$6,$7) RETURNING id::text`,c.Param("id"),c.GetString("user_id"),name,media,int64(len(data)),hex.EncodeToString(sum[:]),data).Scan(&id)
 	if err != nil { c.JSON(http.StatusInternalServerError,gin.H{"error":"could not store task attachment"}); return }
@@ -81,7 +78,7 @@ func (h *TaskHandler) DownloadAttachment(c *gin.Context) {
 	var data []byte
 	err := h.pool.QueryRow(c.Request.Context(),`SELECT original_name,media_type,data FROM task_attachments WHERE id=$1 AND task_id=$2`,c.Param("attachment_id"),c.Param("id")).Scan(&name,&media,&data)
 	if err != nil { c.JSON(http.StatusNotFound,gin.H{"error":"attachment not found"}); return }
-	c.Header("Content-Disposition","attachment")
+	setAttachmentResponseHeaders(c,name,media,false)
 	c.Data(http.StatusOK,media,data)
 }
 
