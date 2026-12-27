@@ -66,7 +66,8 @@ func (r *AttachmentRepository) Save(ctx context.Context, kind attachmentsapp.Kin
 		if submitterID == "" {
 			query = `
 				INSERT INTO helpdesk_request_attachments(request_id,storage_key,original_name,media_type,size_bytes,sha256,data)
-				VALUES($1,gen_random_uuid()::text,$2,$3,$4,$5,$6)
+				SELECT $1,gen_random_uuid()::text,$2,$3,$4,$5,$6
+				WHERE EXISTS(SELECT 1 FROM helpdesk_requests WHERE id=$1)
 				RETURNING id::text,original_name,media_type,size_bytes,created_at
 			`
 			args = []any{parentID, file.Name, file.MediaType, file.SizeBytes, file.SHA256, file.Data}
@@ -74,7 +75,11 @@ func (r *AttachmentRepository) Save(ctx context.Context, kind attachmentsapp.Kin
 			query = `
 				INSERT INTO helpdesk_request_attachments(request_id,storage_key,original_name,media_type,size_bytes,sha256,data)
 				SELECT $1,gen_random_uuid()::text,$2,$3,$4,$5,$6
-				WHERE EXISTS(SELECT 1 FROM helpdesk_requests WHERE id=$1 AND submitter_id=$7)
+				WHERE EXISTS(
+					SELECT 1 FROM helpdesk_requests q
+					JOIN helpdesk_submitters s ON s.id=q.submitter_id
+					WHERE q.id=$1 AND q.submitter_id=$7 AND s.is_active=TRUE
+				)
 				RETURNING id::text,original_name,media_type,size_bytes,created_at
 			`
 			args = []any{parentID, file.Name, file.MediaType, file.SizeBytes, file.SHA256, file.Data, submitterID}
@@ -105,7 +110,7 @@ func (r *AttachmentRepository) Get(ctx context.Context, kind attachmentsapp.Kind
 			query = `SELECT id::text,original_name,media_type,size_bytes,created_at,data FROM helpdesk_request_attachments WHERE id=$1 AND request_id=$2`
 			args = []any{attachmentID, parentID}
 		} else {
-			query = `SELECT a.id::text,a.original_name,a.media_type,a.size_bytes,a.created_at,a.data FROM helpdesk_request_attachments a JOIN helpdesk_requests q ON q.id=a.request_id WHERE a.id=$1 AND a.request_id=$2 AND q.submitter_id=$3`
+			query = `SELECT a.id::text,a.original_name,a.media_type,a.size_bytes,a.created_at,a.data FROM helpdesk_request_attachments a JOIN helpdesk_requests q ON q.id=a.request_id JOIN helpdesk_submitters s ON s.id=q.submitter_id AND s.is_active=TRUE WHERE a.id=$1 AND a.request_id=$2 AND q.submitter_id=$3`
 			args = []any{attachmentID, parentID, submitterID}
 		}
 	default:
@@ -134,7 +139,7 @@ func (r *AttachmentRepository) Delete(ctx context.Context, kind attachmentsapp.K
 			query = `DELETE FROM helpdesk_request_attachments WHERE id=$1 AND request_id=$2`
 			args = []any{attachmentID, parentID}
 		} else {
-			query = `DELETE FROM helpdesk_request_attachments a USING helpdesk_requests q WHERE a.id=$1 AND a.request_id=$2 AND q.id=a.request_id AND q.submitter_id=$3`
+			query = `DELETE FROM helpdesk_request_attachments a USING helpdesk_requests q,helpdesk_submitters s WHERE a.id=$1 AND a.request_id=$2 AND q.id=a.request_id AND q.submitter_id=$3 AND s.id=q.submitter_id AND s.is_active=TRUE`
 			args = []any{attachmentID, parentID, submitterID}
 		}
 	default:
