@@ -1522,6 +1522,8 @@ input,textarea,select{font-size:14px}
 .meeting-outcome-section,.meeting-outcome-editor{display:grid;gap:10px;padding:12px;border:1px solid var(--border);border-radius:9px;background:var(--surface-2)}
 .meeting-outcome-section h3,.meeting-outcome-editor .meeting-response-actions>b{margin:0;font-size:12px}
 .meeting-outcome-section .note-body{min-width:0}
+.public-meeting-outcome{display:grid;gap:6px;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);font-size:11px}
+.public-meeting-outcome>b{font-size:11px}
 .meeting-outcome-editor .notes-rich-editor{min-height:180px}
 .meeting-outcome-editor .notes-rich-editor-content{min-height:130px}
 .meeting-participant-section{display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--border)}

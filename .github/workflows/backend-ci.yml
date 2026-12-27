@@ -66,6 +66,9 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/019_meetings_and_participants.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/020_helpdesk_token_history.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/021_attachment_content_storage.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/022_notes_recycle_bin.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/023_meeting_outcome.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/024_task_testing_timestamp.sql
 
       - name: Verify dependencies
         working-directory: backend
