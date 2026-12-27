@@ -13,6 +13,7 @@ import (
 	recapp "defitracker/internal/application/recurrence"
 	taskapp "defitracker/internal/application/tasks"
 	helpdeskapp "defitracker/internal/application/helpdesk"
+	attachmentsapp "defitracker/internal/application/attachments"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -309,23 +310,19 @@ func TestHelpdeskTaskCanBeUnlinkedPostgres(t *testing.T) {
 	`, actor).Scan(&noteID); err != nil {
 		t.Fatalf("create note for attachment test: %v", err)
 	}
-	var noteAttachmentID string
-	if err := appPool.QueryRow(ctx, `
-		INSERT INTO note_attachments(note_id,owner_id,storage_key,original_name,media_type,size_bytes,sha256,data)
-		VALUES($1,$2,gen_random_uuid()::text,'note.txt','text/plain',1,repeat('c',64),decode('63','hex'))
-		RETURNING id::text
-	`, noteID, actor).Scan(&noteAttachmentID); err != nil {
-		t.Fatalf("create note attachment through application role: %v", err)
+	attachmentRepository := NewAttachmentRepository(appPool)
+	noteAttachment, err := attachmentRepository.Save(ctx, attachmentsapp.NoteKind, noteID, actor, "", attachmentsapp.StoredFile{
+		Name: "note.txt", MediaType: "text/plain", SizeBytes: 1, SHA256: strings.Repeat("c", 64), Data: []byte("c"),
+	})
+	if err != nil {
+		t.Fatalf("create note attachment through repository: %v", err)
 	}
-	var noteAttachmentData []byte
-	if err := appPool.QueryRow(ctx, `SELECT data FROM note_attachments WHERE id=$1 AND note_id=$2`, noteAttachmentID, noteID).Scan(&noteAttachmentData); err != nil {
-		t.Fatalf("read note attachment through application role: %v", err)
+	noteFile, err := attachmentRepository.Get(ctx, attachmentsapp.NoteKind, noteID, noteAttachment.ID, actor, "")
+	if err != nil || string(noteFile.Data) != "c" {
+		t.Fatalf("read note attachment through repository: file=%+v err=%v", noteFile, err)
 	}
-	if string(noteAttachmentData) != "c" {
-		t.Fatalf("note attachment content was not preserved: %q", noteAttachmentData)
-	}
-	if _, err := appPool.Exec(ctx, `DELETE FROM note_attachments WHERE id=$1 AND note_id=$2`, noteAttachmentID, noteID); err != nil {
-		t.Fatalf("delete note attachment through application role: %v", err)
+	if err := attachmentRepository.Delete(ctx, attachmentsapp.NoteKind, noteID, noteAttachment.ID, actor, ""); err != nil {
+		t.Fatalf("delete note attachment through repository: %v", err)
 	}
 
 	var submitterID, requestID, oldTokenHash string
@@ -381,34 +378,25 @@ func TestHelpdeskTaskCanBeUnlinkedPostgres(t *testing.T) {
 		t.Fatalf("notification points to wrong request: got %s want %s", linkedRequestID, requestID)
 	}
 
-	var attachmentID string
-	if err := pool.QueryRow(ctx, `
-		INSERT INTO helpdesk_request_attachments(request_id,storage_key,original_name,media_type,size_bytes,sha256,data)
-		VALUES($1,gen_random_uuid()::text,'test.txt','text/plain',1,repeat('a',64),decode('61','hex'))
-		RETURNING id::text
-	`, requestID).Scan(&attachmentID); err != nil {
-		t.Fatalf("create helpdesk attachment: %v", err)
+	helpdeskAttachment, err := attachmentRepository.Save(ctx, attachmentsapp.HelpdeskKind, requestID, "", submitterID, attachmentsapp.StoredFile{
+		Name: "test.txt", MediaType: "text/plain", SizeBytes: 1, SHA256: strings.Repeat("a", 64), Data: []byte("a"),
+	})
+	if err != nil {
+		t.Fatalf("create public helpdesk attachment through repository: %v", err)
 	}
-	var attachmentData []byte
-	if err := appPool.QueryRow(ctx, `SELECT data FROM helpdesk_request_attachments WHERE id=$1`, attachmentID).Scan(&attachmentData); err != nil {
-		t.Fatalf("read helpdesk attachment content: %v", err)
-	}
-	if string(attachmentData) != "a" {
-		t.Fatalf("helpdesk attachment content was not preserved: %q", attachmentData)
+	publicFile, err := attachmentRepository.Get(ctx, attachmentsapp.HelpdeskKind, requestID, helpdeskAttachment.ID, "", submitterID)
+	if err != nil || string(publicFile.Data) != "a" {
+		t.Fatalf("read public helpdesk attachment through repository: file=%+v err=%v", publicFile, err)
 	}
 	publicRequests, err := helpdeskRepository.PublicRequests(ctx, newTokenHash)
 	if err != nil {
 		t.Fatalf("list public requests with attachments: %v", err)
 	}
-	if len(publicRequests) != 1 || len(publicRequests[0].Attachments) != 1 || publicRequests[0].Attachments[0].ID != attachmentID {
+	if len(publicRequests) != 1 || len(publicRequests[0].Attachments) != 1 || publicRequests[0].Attachments[0].ID != helpdeskAttachment.ID {
 		t.Fatalf("public request must include its attachment metadata: %+v", publicRequests)
 	}
-	deleted, err := appPool.Exec(ctx, `DELETE FROM helpdesk_request_attachments WHERE id=$1 AND request_id=$2`, attachmentID, requestID)
-	if err != nil {
-		t.Fatalf("delete helpdesk attachment through application role: %v", err)
-	}
-	if deleted.RowsAffected() != 1 {
-		t.Fatalf("expected one deleted attachment, got %d", deleted.RowsAffected())
+	if err := attachmentRepository.Delete(ctx, attachmentsapp.HelpdeskKind, requestID, helpdeskAttachment.ID, "", submitterID); err != nil {
+		t.Fatalf("delete public helpdesk attachment through repository: %v", err)
 	}
 
 	task, err := NewTaskRepository(appPool).Create(ctx, actor, taskapp.CreateInput{
@@ -419,20 +407,22 @@ func TestHelpdeskTaskCanBeUnlinkedPostgres(t *testing.T) {
 		t.Fatalf("create linked task: %v", err)
 	}
 
-	var taskAttachmentID string
-	if err := appPool.QueryRow(ctx, `
-		INSERT INTO task_attachments(task_id,uploaded_by,storage_key,original_name,media_type,size_bytes,sha256,data)
-		VALUES($1,$2,gen_random_uuid()::text,'task.txt','text/plain',1,repeat('b',64),decode('62','hex'))
-		RETURNING id::text
-	`, task.ID, actor).Scan(&taskAttachmentID); err != nil {
-		t.Fatalf("create task attachment: %v", err)
-	}
-	deletedTaskFile, err := appPool.Exec(ctx, `DELETE FROM task_attachments WHERE id=$1 AND task_id=$2`, taskAttachmentID, task.ID)
+	taskAttachment, err := attachmentRepository.Save(ctx, attachmentsapp.TaskKind, task.ID, actor, "", attachmentsapp.StoredFile{
+		Name: "task.txt", MediaType: "text/plain", SizeBytes: 1, SHA256: strings.Repeat("b", 64), Data: []byte("b"),
+	})
 	if err != nil {
-		t.Fatalf("delete task attachment through application role: %v", err)
+		t.Fatalf("create task attachment through repository: %v", err)
 	}
-	if deletedTaskFile.RowsAffected() != 1 {
-		t.Fatalf("expected one deleted task attachment, got %d", deletedTaskFile.RowsAffected())
+	taskFiles, err := attachmentRepository.List(ctx, attachmentsapp.TaskKind, task.ID)
+	if err != nil || len(taskFiles) != 1 || taskFiles[0].ID != taskAttachment.ID {
+		t.Fatalf("list task attachments through repository: files=%+v err=%v", taskFiles, err)
+	}
+	taskFile, err := attachmentRepository.Get(ctx, attachmentsapp.TaskKind, task.ID, taskAttachment.ID, actor, "")
+	if err != nil || string(taskFile.Data) != "b" {
+		t.Fatalf("read task attachment through repository: file=%+v err=%v", taskFile, err)
+	}
+	if err := attachmentRepository.Delete(ctx, attachmentsapp.TaskKind, task.ID, taskAttachment.ID, actor, ""); err != nil {
+		t.Fatalf("delete task attachment through repository: %v", err)
 	}
 
 	repository := NewHelpdeskRepository(appPool)
