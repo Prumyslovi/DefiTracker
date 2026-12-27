@@ -68,3 +68,22 @@ func TestUploadRejectsOversizedAndInvalidRequests(t *testing.T) {
 		t.Fatalf("имя файла нормализовано неверно: %q", got)
 	}
 }
+
+
+func TestUploadRejectsExecutableContentRegardlessOfExtension(t *testing.T) {
+	repository := &fakeRepository{}
+	service := NewService(repository)
+	actor := "123e4567-e89b-12d3-a456-426614174000"
+	payloads := [][]byte{
+		append([]byte{0x7f, 'E', 'L', 'F'}, make([]byte, 32)...),
+		append([]byte("MZ"), make([]byte, 64)...),
+		[]byte("#!/bin/sh\necho unsafe"),
+		[]byte("<?php echo 'unsafe';"),
+	}
+	for _, data := range payloads {
+		_, err := service.Upload(context.Background(), TaskKind, actor, actor, "", UploadInput{Name: "renamed.txt", Data: data})
+		if !errors.Is(err, ErrUnsupportedType) {
+			t.Fatalf("исполняемое содержимое должно блокироваться независимо от расширения, получено: %v", err)
+		}
+	}
+}
