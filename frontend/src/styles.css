@@ -1731,3 +1731,24 @@ input,textarea,select{font-size:14px}
 .meeting-list-item.is-started{border-color:var(--warning,#d49a3a);background:color-mix(in srgb,var(--warning,#d49a3a) 10%,var(--panel))}
 .meeting-list-item.is-soon{border-color:var(--accent,#4c9be8);background:color-mix(in srgb,var(--accent,#4c9be8) 9%,var(--panel))}
 @media(max-width:640px){.meeting-summary-grid{grid-template-columns:1fr}.meeting-summary-grid>article{padding:12px 14px}}
+
+
+/* Расписание календаря по сотрудникам */
+.calendar-employee-schedule{display:flex;flex-direction:column;gap:10px;padding:12px;border-top:1px solid var(--border)}
+.calendar-employee-row{display:grid;grid-template-columns:minmax(170px,220px) minmax(0,1fr);gap:12px;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2)}
+.calendar-employee-row>header{display:flex;align-items:center;gap:8px;min-width:0}
+.calendar-employee-row>header>b{overflow:hidden;text-overflow:ellipsis}
+.calendar-employee-row>header>small{margin-left:auto;color:var(--text-muted);white-space:nowrap;font-size:11px}
+.calendar-employee-items{display:flex;flex-wrap:wrap;gap:7px;min-width:0}
+.calendar-employee-task,.calendar-employee-meeting{display:flex;flex-direction:column;gap:3px;min-width:150px;max-width:260px;padding:7px 9px;border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:7px;background:var(--surface);color:var(--text);text-align:left}
+.calendar-employee-task.status-label-planned{border-left-color:#8290A3}.calendar-employee-task.status-label-in_progress{border-left-color:#4C9BE8}.calendar-employee-task.status-label-reassessment{border-left-color:#E4A84F}.calendar-employee-task.status-label-testing{border-left-color:#A78BFA}.calendar-employee-task.status-label-successful{border-left-color:#35B58A}.calendar-employee-task.status-label-not_relevant{border-left-color:#697386}
+.calendar-employee-items button>small{color:var(--text-muted);font-size:10px}.calendar-employee-items button>b{font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.calendar-employee-more{flex-basis:100%}.calendar-employee-more>summary{cursor:pointer;color:var(--accent);font-size:12px;padding:4px}.calendar-employee-more>button{margin:4px}
+.task-calendar-item.segment-middle,.task-calendar-item.segment-end{border-left:0!important}
+.task-calendar-item.status-label-planned.segment-middle,.task-calendar-item.status-label-planned.segment-end{background:color-mix(in srgb,#8290A3 24%,var(--surface-3))}
+.task-calendar-item.status-label-in_progress.segment-middle,.task-calendar-item.status-label-in_progress.segment-end{background:color-mix(in srgb,#4C9BE8 24%,var(--surface-3))}
+.task-calendar-item.status-label-reassessment.segment-middle,.task-calendar-item.status-label-reassessment.segment-end{background:color-mix(in srgb,#E4A84F 25%,var(--surface-3))}
+.task-calendar-item.status-label-testing.segment-middle,.task-calendar-item.status-label-testing.segment-end{background:color-mix(in srgb,#A78BFA 24%,var(--surface-3))}
+.task-calendar-item.status-label-successful.segment-middle,.task-calendar-item.status-label-successful.segment-end{background:color-mix(in srgb,#35B58A 24%,var(--surface-3))}
+.task-calendar-item.status-label-not_relevant.segment-middle,.task-calendar-item.status-label-not_relevant.segment-end{background:color-mix(in srgb,#697386 25%,var(--surface-3))}
+@media(max-width:760px){.calendar-employee-row{grid-template-columns:1fr}.calendar-employee-row>header>small{margin-left:auto}}
