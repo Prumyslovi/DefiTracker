@@ -7,6 +7,7 @@ import {useSearchParams} from 'react-router-dom'
 import {api} from '../../api'
 import type {Meeting,MeetingCreateInput,MeetingResponseInput,User} from '../../types'
 import {PageHeading} from '../../shared/ui/PageHeading'
+import {DateTimePicker} from '../../shared/ui/DateTimePicker'
 
 function localDateTime(date:Date){
  const pad=(value:number)=>String(value).padStart(2,'0')
@@ -79,15 +80,15 @@ export function MeetingsPage({user}:{user:User}){
    <div className="meeting-form-grid">
     <label className="meeting-form-wide">Название<input value={title} maxLength={255} onChange={e=>setTitle(e.target.value)} placeholder="Например, согласование требований"/></label>
     <label className="meeting-form-wide">Цель встречи<input value={purpose} maxLength={5000} onChange={e=>setPurpose(e.target.value)} placeholder="Какой результат нужно получить"/></label>
-    <label>Начало<input type="datetime-local" value={startsAt} onChange={e=>setStartsAt(e.target.value)}/></label>
-    <label>Окончание<input type="datetime-local" value={endsAt} min={startsAt} onChange={e=>setEndsAt(e.target.value)}/></label>
+    <label>Начало<DateTimePicker value={startsAt} onChange={setStartsAt}/></label>
+    <label>Окончание<DateTimePicker value={endsAt} min={startsAt} onChange={setEndsAt}/></label>
     <label className="meeting-form-wide">Описание<textarea rows={3} value={description} maxLength={50000} onChange={e=>setDescription(e.target.value)} placeholder="Повестка и дополнительные сведения"/></label>
     <div className="meeting-participant-picker"><b>Внутренние участники</b>{(directory.data?.items??[]).map(person=><label key={person.id}><input type="checkbox" checked={internalIDs.includes(person.id)} onChange={e=>setInternalIDs(ids=>e.target.checked?[...ids,person.id]:ids.filter(id=>id!==person.id))}/>{person.last_name} {person.first_name}{person.id===user.id?' · вы':''}</label>)}<small className="muted">Создатель добавляется автоматически.</small></div>
     <label>Заявители Helpdesk<select multiple value={submitterIDs} onChange={e=>setSubmitterIDs(Array.from(e.target.selectedOptions).map(option=>option.value))}>{(submitters.data?.items??[]).map(person=><option key={person.id} value={person.id}>{person.last_name} {person.first_name} · {person.department}</option>)}</select><small className="muted">Приглашение появится в личном кабинете заявителя.</small></label>
     <div className="meeting-form-wide meeting-external-editor"><b>Внешние участники · необязательно</b><div className="meeting-external-fields"><input placeholder="Фамилия" value={externalDraft.last_name} onChange={e=>setExternalDraft(v=>({...v,last_name:e.target.value}))}/><input placeholder="Имя" value={externalDraft.first_name} onChange={e=>setExternalDraft(v=>({...v,first_name:e.target.value}))}/><input placeholder="Компания" value={externalDraft.company} onChange={e=>setExternalDraft(v=>({...v,company:e.target.value}))}/><input placeholder="Контакт: телефон, почта…" value={externalDraft.contact} onChange={e=>setExternalDraft(v=>({...v,contact:e.target.value}))}/><button type="button" className="button secondary" onClick={addExternal} disabled={!externalDraft.first_name.trim()||!externalDraft.last_name.trim()}>Добавить</button></div>{externalParticipants.map((person,index)=><div className="meeting-external-chip" key={person.first_name+'-'+person.last_name+'-'+index}><span>{person.company&&person.company+' · '}{person.last_name} {person.first_name}{person.contact&&' · '+person.contact}</span><button type="button" className="icon-btn" onClick={()=>setExternalParticipants(items=>items.filter((_,i)=>i!==index))} aria-label="Удалить внешнего участника"><X size={13}/></button></div>)}</div>
    </div>
    {create.error&&<p className="form-error">Не удалось создать встречу. Проверьте даты и список участников.</p>}
-   <div className="dialog-footer"><button className="button secondary" onClick={()=>setShowCreate(false)}>Отмена</button><button className="button primary" disabled={!title.trim()||!startsAt||!endsAt||new Date(startsAt).getTime()<=Date.now()||new Date(endsAt)<=new Date(startsAt)||create.isPending} onClick={()=>create.mutate()}>{create.isPending?'Создаём…':'Создать встречу'}</button></div>
+   <div className="dialog-footer"><button className="button secondary" onClick={()=>setShowCreate(false)}>Отмена</button><button className="button primary" disabled={!title.trim()||!startsAt||!endsAt||new Date(endsAt)<=new Date(startsAt)||create.isPending} onClick={()=>create.mutate()}>{create.isPending?'Создаём…':'Создать встречу'}</button></div>
   </section></div>}
   <div className="meetings-layout">
    <section className="panel meetings-list-panel"><div className="panel-heading"><h2>Все встречи</h2><span>{meetings.data?.items.length??0}</span></div>
@@ -95,7 +96,7 @@ export function MeetingsPage({user}:{user:User}){
    </section>
    <section className="panel meeting-detail-panel">
     {!selected?<div className="meeting-empty"><CalendarClock size={26}/><b>Выберите встречу</b><span>Или создайте новую, чтобы отправить приглашения.</span></div>:<>
-     <div className="panel-heading"><div><h2>{selected.is_participant?selected.title:'Встреча'}</h2>{selected.is_participant&&selected.purpose&&<p className="muted">{selected.purpose}</p>}</div>{selected.is_participant&&<span className="meeting-status">{selected.status==='scheduled'?'Запланирована':'Отменена'}</span>}</div>
+     <div className="panel-heading"><div><h2>{selected.is_participant?selected.title:'Встреча'}</h2>{selected.is_participant&&selected.purpose&&<p className="muted">{selected.purpose}</p>}</div>{selected.is_participant&&<span className="meeting-status">{new Date(selected.starts_at)<=new Date()&&new Date(selected.ends_at)>new Date()?'Идёт':new Date(selected.ends_at)<=new Date()?'Завершена':selected.status==='scheduled'?'Запланирована':'Отменена'}</span>}</div>
      <div className="meeting-time-card"><Clock size={16}/><div><b>{formatMeetingTime(selected.starts_at)} — {formatMeetingTime(selected.ends_at)}</b><small>{Math.round((new Date(selected.ends_at).getTime()-new Date(selected.starts_at).getTime())/60000)} мин.</small></div></div>
      {selected.is_participant&&selected.description&&<p className="meeting-description">{selected.description}</p>}
      {canApprove(selected)&&<div className="meeting-response-actions"><b>Управление временем</b><div><button type="button" className="button secondary" onClick={()=>beginReschedule(selected)}>Изменить время встречи</button></div></div>}
