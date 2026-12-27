@@ -125,6 +125,6 @@ export function DirectorReportPanel(){
     <div className="director-report-editor"><NotesRichEditor value={content} onChange={setContent}/></div>
     <p className={reportCharacterCount>MAX_REPORT_CHARACTERS?'director-report-character-count is-over-limit':'director-report-character-count'}>{reportCharacterCount.toLocaleString('ru-RU')} / {MAX_REPORT_CHARACTERS.toLocaleString('ru-RU')} символов</p>
     <p className={content===savedContent?'director-report-saved':'director-report-dirty'}>{content===savedContent?'Все изменения сохранены':'Есть несохранённые изменения'}</p>
-    <div className="director-report-print" ref={printContentRef}><h1>Месячный отчёт деятельности команды</h1><p>За {new Date(month+'-01T00:00:00').toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</p><NoteBody content={content} onOpen={()=>{}}/></div>
+    <div className="director-report-print director-report-pdf-source" ref={printContentRef}><h1>Месячный отчёт деятельности команды</h1><p>За {new Date(month+'-01T00:00:00').toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</p><NoteBody content={content} onOpen={()=>{}}/></div>
   </section>
 }
