@@ -88,7 +88,7 @@ export function MeetingsPage({user}:{user:User}){
    </section>
    <section className="panel meeting-detail-panel">
     {!selected?<div className="meeting-empty"><CalendarClock size={26}/><b>Выберите встречу</b><span>Или создайте новую, чтобы отправить приглашения.</span></div>:<>
-     <div className="panel-heading"><div><h2>{selected.is_participant?selected.title:'Встреча'}</h2>{selected.is_participant&&selected.purpose&&<p className="muted">{selected.purpose}</p>}</div><span className="meeting-status">{selected.status==='scheduled'?'Запланирована':'Отменена'}</span></div>
+     <div className="panel-heading"><div><h2>{selected.is_participant?selected.title:'Встреча'}</h2>{selected.is_participant&&selected.purpose&&<p className="muted">{selected.purpose}</p>}</div>{selected.is_participant&&<span className="meeting-status">{selected.status==='scheduled'?'Запланирована':'Отменена'}</span>}</div>
      <div className="meeting-time-card"><Clock size={16}/><div><b>{formatMeetingTime(selected.starts_at)} — {formatMeetingTime(selected.ends_at)}</b><small>{Math.round((new Date(selected.ends_at).getTime()-new Date(selected.starts_at).getTime())/60000)} мин.</small></div></div>
      {selected.is_participant&&selected.description&&<p className="meeting-description">{selected.description}</p>}
      {canApprove(selected)&&<div className="meeting-response-actions"><b>Управление временем</b><div><button type="button" className="button secondary" onClick={()=>beginReschedule(selected)}>Изменить время встречи</button></div></div>}

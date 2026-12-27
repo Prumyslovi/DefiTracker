@@ -23,8 +23,8 @@ func TestDirectorReportCanBeSavedAndUpdatedPostgres(t *testing.T) {
 	if adminDSN==""||appDSN=="" { t.Skip("Для интеграционного теста нужны TEST_DATABASE_URL и TEST_APP_DATABASE_URL") }
 	ctx,cancel:=context.WithTimeout(context.Background(),30*time.Second)
 	defer cancel()
-	adminPool,err:=pgxpool.New(ctx,adminDSN);if err!=nil{t.Fatal(err)};defer adminPool.Close()
-	appPool,err:=pgxpool.New(ctx,appDSN);if err!=nil{t.Fatal(err)};defer appPool.Close()
+	adminPool,err:=pgxpool.New(ctx,adminDSN);if err!=nil{t.Fatal(err)};t.Cleanup(adminPool.Close)
+	appPool,err:=pgxpool.New(ctx,appDSN);if err!=nil{t.Fatal(err)};t.Cleanup(appPool.Close)
 	if err:=adminPool.Ping(ctx);err!=nil{t.Fatal(err)}
 	if err:=appPool.Ping(ctx);err!=nil{t.Fatal(err)}
 	var actor string
