@@ -49,10 +49,9 @@ export function MeetingsPage({user}:{user:User}){
  const acceptProposal=useMutation({mutationFn:({type,participantId}:{type:'internal'|'submitter';participantId:string})=>api.acceptMeetingProposal(selectedId,type,participantId),onSuccess:()=>{qc.invalidateQueries({queryKey:['meetings']});qc.invalidateQueries({queryKey:['dashboard-meetings']});qc.invalidateQueries({queryKey:['dashboard']});qc.invalidateQueries({queryKey:['notifications']})}})
  const reschedule=useMutation({mutationFn:({id,input}:{id:string;input:{starts_at:string;ends_at:string}})=>api.rescheduleMeeting(id,input),onSuccess:()=>{qc.invalidateQueries({queryKey:['meetings']});qc.invalidateQueries({queryKey:['dashboard-meetings']});qc.invalidateQueries({queryKey:['dashboard']});qc.invalidateQueries({queryKey:['notifications']});setShowReschedule(false)}})
  const saveOutcome=useMutation({mutationFn:()=>api.saveMeetingOutcome(selectedId,outcomeDraft),onSuccess:()=>{qc.invalidateQueries({queryKey:['meetings']});setShowOutcomeEditor(false)}})
- const meetingStarted=(meeting:Meeting)=>new Date(meeting.starts_at).getTime()<=Date.now()
  const meetingFinished=(meeting:Meeting)=>new Date(meeting.ends_at).getTime()<=Date.now()
- const canRespond=(meeting:Meeting)=>meeting.status==='scheduled'&&!meetingStarted(meeting)&&meeting.internal_participants.some(p=>p.user_id===user.id)
- const canApprove=(meeting:Meeting)=>meeting.status==='scheduled'&&!meetingStarted(meeting)&&meeting.created_by===user.id
+ const canRespond=(meeting:Meeting)=>meeting.status==='scheduled'&&!meetingFinished(meeting)&&meeting.internal_participants.some(p=>p.user_id===user.id)
+ const canApprove=(meeting:Meeting)=>meeting.status==='scheduled'&&!meetingFinished(meeting)&&meeting.created_by===user.id
  const canEditOutcome=(meeting:Meeting)=>meeting.status==='scheduled'&&meetingFinished(meeting)&&meeting.created_by===user.id
  function beginProposal(meeting:Meeting){setShowReschedule(false);setResponseMeeting(meeting.id);setProposedStart(localDateTime(new Date(meeting.starts_at)));setProposedEnd(localDateTime(new Date(meeting.ends_at)));setResponseComment('')}
  function beginReschedule(meeting:Meeting){setResponseMeeting('');setShowReschedule(true);setRescheduleStart(localDateTime(new Date(meeting.starts_at)));setRescheduleEnd(localDateTime(new Date(meeting.ends_at)))}
