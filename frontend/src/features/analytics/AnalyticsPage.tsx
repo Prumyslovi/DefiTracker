@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { AlertTriangle, Ban, CalendarClock, CalendarDays, CheckCircle2, Circle, Clock3, ClipboardList, FlaskConical, ListTodo, Play, RefreshCw } from 'lucide-react'
+import { AlertTriangle, BadgeCheck, CalendarClock, CalendarDays, CirclePlay, CircleX, ClipboardPenLine, Clock3, FlaskConical, ListTodo } from 'lucide-react'
 import { api, fetchAllTasks, getStoredUser } from '../../api'
 import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type Dashboard, type HelpdeskRequest, type Meeting, type Priority, type Task, type TaskStatus } from '../../types'
 import { PageHeading } from '../../shared/ui/PageHeading'
@@ -15,7 +15,7 @@ const PRIORITY_COLORS: Record<Priority, string> = {
   undefined: '#8290A3', low: '#8290A3', normal: '#4C9BE8', high: '#E4A84F', critical: '#E46D78',
 }
 const MEETING_STATUS_LABELS = { scheduled: 'Запланировано', cancelled: 'Отменено' }
-function DashboardTaskStatusIcon({status}:{status:TaskStatus}){const icons={planned:Circle,in_progress:Play,reassessment:RefreshCw,testing:FlaskConical,successful:CheckCircle2,not_relevant:Ban};const Icon=icons[status];return <Icon size={12} className={'calendar-task-status-icon status-'+status} aria-hidden="true"/>}
+function DashboardTaskStatusIcon({status}:{status:TaskStatus}){const icons={planned:CalendarClock,in_progress:CirclePlay,reassessment:ClipboardPenLine,testing:FlaskConical,successful:BadgeCheck,not_relevant:CircleX};const Icon=icons[status];return <Icon size={14} strokeWidth={2.2} className={'calendar-task-status-icon status-'+status} aria-hidden="true"/>}
 const MEETING_STATUS_COLORS = { scheduled: '#4C9BE8', cancelled: '#8290A3' }
 const MEETING_RESPONSE_LABELS = { pending: 'Ожидает ответа', attending: 'Подтверждено', not_attending: 'Отказ', time_proposed: 'Предложен перенос' }
 const MEETING_RESPONSE_COLORS = { pending: '#8290A3', attending: '#35B58A', not_attending: '#E46D78', time_proposed: '#E4A84F' }
