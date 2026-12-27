@@ -148,7 +148,7 @@ Helpdesk request/task relationships are many-to-many. The pair `(request_id, tas
 
 ## Встречи и приглашения
 
-Встречи являются отдельными записями и не используют даты задач. Время начала и окончания передаётся в ISO 8601 с часовым поясом.
+Встречи являются отдельными записями и не используют даты задач. Время начала и окончания передаётся в ISO 8601 с часовым поясом. Начало должно быть в будущем, окончание — позже начала, продолжительность — не более 24 часов. Сотрудник вне состава видит только время и состав участников. После начала встречи нельзя менять расписание или ответы; после окончания организатор может менять только итог.
 
 Внутренние маршруты (требуют авторизации):
 
@@ -157,6 +157,7 @@ Helpdesk request/task relationships are many-to-many. The pair `(request_id, tas
 - `POST /api/v1/meetings` — создание встречи. Тело запроса содержит `title`, `purpose`, `description`, `starts_at`, `ends_at`, массивы `internal_participant_ids`, `submitter_ids` и `external_participants`.
 - `PATCH /api/v1/meetings/:id/response` — ответ внутреннего участника. Значения: `attending`, `not_attending`, `time_proposed`.
 - `PATCH /api/v1/meetings/:id/proposals/:participant_type/:participant_id/accept` — принять предложение нового времени. Тип участника: `internal` или `submitter`. Действие доступно создателю встречи.
+- `PATCH /api/v1/meetings/:id/outcome` — заполнить, исправить или очистить Markdown-итог после окончания встречи. Действие доступно только организатору.
 
 Публичные маршруты кабинета заявителя используют существующий токен Helpdesk:
 
