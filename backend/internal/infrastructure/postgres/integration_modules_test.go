@@ -158,6 +158,15 @@ func TestAnalyticsAndDeadlineNotificationsPostgres(t *testing.T) {
 	foundMonthlyTask := false
 	for _, item := range monthlyTasks { if item.ID == completedTask.ID && item.Status == "successful" { foundMonthlyTask = true } }
 	if !foundMonthlyTask { t.Fatalf("месячный отчёт не вернул завершённую задачу: %+v", monthlyTasks) }
+	testingTask, err := taskRepo.Create(ctx, creator, taskapp.CreateInput{Title:"Задача ожидает проверки", Priority:"normal", AssigneeIDs:[]string{creator}, PlannedStartDate:&today, PlannedDueDate:&today})
+	if err != nil { t.Fatalf("создание задачи на тестировании: %v", err) }
+	if _, err := taskRepo.Transition(ctx, creator, false, testingTask.ID, "in_progress", ""); err != nil { t.Fatal(err) }
+	if _, err := taskRepo.Transition(ctx, creator, false, testingTask.ID, "testing", ""); err != nil { t.Fatal(err) }
+	monthlyTasks, err = NewDirectorReportRepository(appPool).ListMonthlyCompletedTasks(ctx, today)
+	if err != nil { t.Fatalf("получение задач на тестировании за месяц: %v", err) }
+	foundTestingTask := false
+	for _, item := range monthlyTasks { if item.ID == testingTask.ID && item.Status == "testing" { foundTestingTask = true } }
+	if !foundTestingTask { t.Fatalf("задача на тестировании должна считаться фактически выполненной: %+v", monthlyTasks) }
 	// Повторный запуск должен учитываться как отдельный завершённый цикл.
 	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "in_progress", "Повторный цикл"); err != nil { t.Fatal(err) }
 	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "testing", ""); err != nil { t.Fatal(err) }
@@ -595,7 +604,9 @@ func TestDirectorReportUpsertOnePerMonthPostgres(t *testing.T) {
 		t.Fatalf("очистка тестового отчёта: %v", err)
 	}
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `DELETE FROM director_reports WHERE report_month=$1`, month.Format("2006-01-02"))
+		cleanupCtx:=context.Background()
+		_, _ = pool.Exec(cleanupCtx, `DELETE FROM director_reports WHERE report_month=$1`, month.Format("2006-01-02"))
+		_, _ = pool.Exec(cleanupCtx, `DELETE FROM users WHERE id IN ($1,$2)`, firstAuthor, secondAuthor)
 	})
 
 	service := reportsapp.NewService(NewDirectorReportRepository(appPool))
@@ -625,4 +636,7 @@ func TestDirectorReportUpsertOnePerMonthPostgres(t *testing.T) {
 	if count != 1 || createdBy != firstAuthor || updatedBy != secondAuthor {
 		t.Fatalf("должна остаться одна запись с исходным автором и новым редактором: count=%d created_by=%s updated_by=%s", count, createdBy, updatedBy)
 	}
+	if _, err := service.Save(ctx, monthKey, "", secondAuthor); err != nil { t.Fatalf("очистка текста отчёта: %v", err) }
+	emptyResult, err := service.Get(ctx, monthKey)
+	if err != nil || emptyResult.Content != "" { t.Fatalf("пустой текст должен сохраняться и загружаться: result=%+v err=%v", emptyResult, err) }
 }
