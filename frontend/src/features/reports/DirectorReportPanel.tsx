@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useState} from 'react'
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query'
-import {Printer,Save,RefreshCw} from 'lucide-react'
+import {Printer,Save} from 'lucide-react'
 import {api,fetchAllTasks} from '../../api'
 import {type MonthlyReportTask,type Task,type TaskStatus} from '../../types'
 import {NotesRichEditor} from '../notes/NotesRichEditor'
@@ -16,7 +16,6 @@ function buildDirectorReport(month:string,completedTasks:MonthlyReportTask[],tas
   const monthTitle=monthDate.toLocaleDateString('ru-RU',{month:'long',year:'numeric'})
   const nextMonthStart=new Date(monthDate.getFullYear(),monthDate.getMonth()+1,1)
   const nextMonthEnd=new Date(monthDate.getFullYear(),monthDate.getMonth()+2,0)
-  const nextMonthTitle=nextMonthStart.toLocaleDateString('ru-RU',{month:'long',year:'numeric'})
   const nextStart=toLocalDate(nextMonthStart)
   const nextEnd=toLocalDate(nextMonthEnd)
   const completed=completedTasks.filter(task=>selectedStatuses.includes(task.status))
@@ -29,7 +28,7 @@ function buildDirectorReport(month:string,completedTasks:MonthlyReportTask[],tas
   const lines=['Месячный отчёт деятельности команды','За '+monthTitle,'']
   const groups=[
     {title:'Фактически выполнено за месяц',items:completed},
-    {title:'Запланировано на следующий месяц ('+nextMonthTitle+')',items:planned},
+    {title:'В планах',items:planned},
   ]
   for(const user of users){
     lines.push('## '+user.last_name+' '+user.first_name,'')
@@ -83,13 +82,11 @@ export function DirectorReportPanel(){
   function toggleStatus(status:TaskStatus,checked:boolean){
     setSelectedStatuses(current=>checked?[...new Set([...current,status])]:current.filter(item=>item!==status))
   }
-  async function generate(){
-    if(content!==savedContent&&!window.confirm('Сформировать новый черновик и заменить несохранённый текст?'))return
-    const [taskResult,directoryResult,completedResult]=await Promise.all([tasks.refetch(),directory.refetch(),completedTasks.refetch()])
-    if(taskResult.isError||directoryResult.isError||completedResult.isError||!taskResult.data||!directoryResult.data||!completedResult.data)return
-    const users=directoryResult.data.items.filter(user=>selectedUserIds===null||selectedUserIds.includes(user.id))
-    setContent(buildDirectorReport(month,completedResult.data.items,taskResult.data,users,selectedStatuses))
-  }
+  useEffect(()=>{
+    if(!tasks.data||!directory.data||!completedTasks.data||selectedStatuses.length===0)return
+    const users=directory.data.items.filter(user=>selectedUserIds===null||selectedUserIds.includes(user.id))
+    setContent(buildDirectorReport(month,completedTasks.data.items,tasks.data,users,selectedStatuses))
+  },[month,tasks.data,directory.data,completedTasks.data,selectedUserIds,selectedStatuses])
   const loading=tasks.isFetching||completedTasks.isFetching||directory.isFetching||report.isFetching
   const allUsers=directory.data?.items??[]
   const allUsersSelected=selectedUserIds===null||selectedUserIds.length===allUsers.length
@@ -100,7 +97,7 @@ export function DirectorReportPanel(){
       <fieldset><legend>Участники</legend><label><input type="checkbox" checked={allUsersSelected} onChange={event=>setSelectedUserIds(event.target.checked?null:[])}/> Вся команда</label><div className="director-report-filter-list">{allUsers.map(user=><label key={user.id}><input type="checkbox" checked={selectedUserIds===null||selectedUserIds.includes(user.id)} onChange={event=>toggleUser(user.id,event.target.checked)}/>{user.last_name} {user.first_name}</label>)}</div></fieldset>
       <fieldset><legend>Статусы задач</legend><div className="director-report-filter-list">{REPORT_STATUSES.map(status=><label key={status}><input type="checkbox" checked={selectedStatuses.includes(status)} onChange={event=>toggleStatus(status,event.target.checked)}/>{REPORT_STATUS_TITLES[status]}</label>)}</div></fieldset>
     </div>
-    <div className="director-report-actions"><button type="button" className="button secondary" onClick={generate} disabled={loading||tasks.isFetching||completedTasks.isFetching||directory.isFetching||tasks.isError||completedTasks.isError||directory.isError||selectedStatuses.length===0}><RefreshCw size={14}/> Сформировать из задач</button><button type="button" className="button primary" onClick={()=>save.mutate()} disabled={save.isPending||report.isFetching||report.isError||report.data?.month!==month||reportCharacterCount>MAX_REPORT_CHARACTERS}><Save size={14}/> {save.isPending?'Сохраняем…':'Сохранить отчёт'}</button><button type="button" className="button secondary" onClick={()=>window.print()} disabled={!content.trim()}><Printer size={14}/> Печать / PDF</button></div>
+    <div className="director-report-actions"><button type="button" className="button primary" onClick={()=>save.mutate()} disabled={save.isPending||report.isFetching||report.isError||report.data?.month!==month||reportCharacterCount>MAX_REPORT_CHARACTERS}><Save size={14}/> {save.isPending?'Сохраняем…':'Сохранить отчёт'}</button><button type="button" className="button secondary" onClick={()=>window.print()} disabled={!content.trim()}><Printer size={14}/> Печать / PDF</button></div>
     {loading&&<p className="muted">Загружаем задачи и сохранённый отчёт…</p>}
     {(tasks.error||completedTasks.error||directory.error||report.error)&&<p className="form-error">Не удалось загрузить данные отчёта. Обновите страницу и повторите попытку.</p>}
     {save.error&&<p className="form-error">Не удалось сохранить отчёт.</p>}
