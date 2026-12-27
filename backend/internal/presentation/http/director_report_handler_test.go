@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	reportsapp "defitracker/internal/application/reports"
+
 	"defitracker/internal/infrastructure/postgres"
 
 	"github.com/gin-gonic/gin"
