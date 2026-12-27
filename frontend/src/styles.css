@@ -1929,3 +1929,6 @@ button.task-calendar-more:hover{background:color-mix(in srgb,var(--accent) 21%,t
 .task-calendar-agenda-meeting b,.task-calendar-agenda-task b{display:flex;align-items:center;gap:6px;min-width:0}
 
 .dashboard-work-row b{display:flex;align-items:center;gap:7px;min-width:0}.dashboard-work-row b svg{flex:none}.meeting-list-item b{display:flex;align-items:center;gap:7px;min-width:0}.meeting-list-item b svg{flex:none;color:#4C9BE8}
+
+/* Иконки статусов задач — SVG без цветных квадратных маркеров */
+.calendar-task-status-icon{display:inline-block;flex:0 0 14px;width:14px;height:14px;padding:0;margin:0;background:transparent!important;border:0!important;border-radius:0!important;vertical-align:middle}
