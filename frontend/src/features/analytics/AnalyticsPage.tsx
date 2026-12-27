@@ -150,7 +150,7 @@ function MeetingWidget({ title, description, meetings, loading, error, empty, on
   </button>)
   return <section className="panel dashboard-work-widget">
     <header><div><h2>{title}</h2><p className="muted">{description}</p></div><b>{loading || error ? '—' : meetings.length}</b></header>
-    {loading ? <p className="muted">Загружаем встречи…</p> : error ? <p className="form-error">Не удалось загрузить встречи.</p> : meetings.length === 0 ? null : <>{rows(meetings.slice(0, 4))}{meetings.length > 4 && <button type="button" className="dashboard-widget-more" onClick={() => setExpanded(true)}>Ещё ({meetings.length - 4})</button>}</>}
+    {loading ? <p className="muted">Загружаем встречи…</p> : error ? <p className="form-error">Не удалось загрузить встречи.</p> : meetings.length === 0 ? null : <>{rows(meetings.slice(0, 4))}{meetings.length > 4 && <button type="button" className="task-calendar-more" onClick={() => setExpanded(true)}>Ещё ({meetings.length - 4})</button>}</>}
     {expanded && <ExpandedWidgetDialog title={title} onClose={() => setExpanded(false)}>{rows(meetings)}</ExpandedWidgetDialog>}
   </section>
 }
