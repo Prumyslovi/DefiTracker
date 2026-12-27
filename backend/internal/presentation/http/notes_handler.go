@@ -1,5 +1,5 @@
 package http
-import("crypto/sha256";"encoding/hex";"errors";"io";"net/http";"time";notesapp "defitracker/internal/application/notes";"defitracker/internal/domain";"github.com/gin-gonic/gin";"github.com/jackc/pgx/v5";"github.com/jackc/pgx/v5/pgxpool")
+import("errors";"net/http";"time";notesapp "defitracker/internal/application/notes";"defitracker/internal/domain";"github.com/gin-gonic/gin";"github.com/jackc/pgx/v5";"github.com/jackc/pgx/v5/pgxpool")
 type NotesHandler struct{service *notesapp.Service;pool *pgxpool.Pool}
 func NewNotesHandler(s *notesapp.Service,p *pgxpool.Pool)*NotesHandler{return &NotesHandler{service:s,pool:p}}
 func(h *NotesHandler)List(c *gin.Context){items,err:=h.service.List(c.Request.Context(),c.GetString("user_id"));if err!=nil{c.JSON(500,gin.H{"error":"notes operation failed"});return};c.JSON(200,gin.H{"items":items})}
@@ -33,7 +33,31 @@ func(h *NotesHandler)Restore(c *gin.Context){
  if tag.RowsAffected()==0{c.JSON(404,gin.H{"error":"Удалённая заметка не найдена."});return}
  c.Status(204)
 }
-func(h *NotesHandler)Upload(c *gin.Context){id:=c.Param("id");c.Request.Body=http.MaxBytesReader(c.Writer,c.Request.Body,52<<20);if _,err:=h.service.Get(c.Request.Context(),c.GetString("user_id"),id);err!=nil{notesError(c,err);return};file,header,err:=c.Request.FormFile("file");if err!=nil{c.JSON(400,gin.H{"error":"file is required"});return};defer file.Close();if header.Size<1||header.Size>maxAttachmentSize{c.JSON(413,gin.H{"error":"file size must be 1-50 MiB"});return};data,err:=io.ReadAll(io.LimitReader(file,(maxAttachmentSize)+1));if err!=nil||len(data)==0||len(data)>maxAttachmentSize{c.JSON(400,gin.H{"error":"invalid file"});return};media:=http.DetectContentType(data);name:=normalizeAttachmentName(header.Filename);if isUnsafeAttachment(name,media){c.JSON(415,gin.H{"error":"unsupported file type"});return};sum:=sha256.Sum256(data);var aid string;err=h.pool.QueryRow(c.Request.Context(),`INSERT INTO note_attachments(note_id,owner_id,storage_key,original_name,media_type,size_bytes,sha256,data) VALUES($1,$2,gen_random_uuid()::text,$3,$4,$5,$6,$7) RETURNING id::text`,id,c.GetString("user_id"),name,media,int64(len(data)),hex.EncodeToString(sum[:]),data).Scan(&aid);if err!=nil{c.JSON(500,gin.H{"error":"attachment upload failed"});return};c.JSON(201,gin.H{"id":aid,"name":name,"media_type":media,"size_bytes":len(data)})}
+func(h *NotesHandler)Upload(c *gin.Context) {
+	id := c.Param("id")
+	if _, err := h.service.Get(c.Request.Context(), c.GetString("user_id"), id); err != nil {
+		notesError(c, err)
+		return
+	}
+	upload, status, message := readAttachmentUpload(c)
+	if status != 0 {
+		c.JSON(status, gin.H{"error": message})
+		return
+	}
+	var attachmentID string
+	err := h.pool.QueryRow(c.Request.Context(), `
+		INSERT INTO note_attachments(note_id,owner_id,storage_key,original_name,media_type,size_bytes,sha256,data)
+		VALUES($1,$2,gen_random_uuid()::text,$3,$4,$5,$6,$7)
+		RETURNING id::text
+	`, id, c.GetString("user_id"), upload.Name, upload.MediaType, upload.Size, upload.SHA256, upload.Data).Scan(&attachmentID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Не удалось сохранить вложение заметки."})
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{
+		"id": attachmentID, "name": upload.Name, "media_type": upload.MediaType, "size_bytes": upload.Size,
+	})
+}
 func(h *NotesHandler)DeleteAttachment(c *gin.Context){
  tag,err:=h.pool.Exec(c.Request.Context(),`DELETE FROM note_attachments a USING notes n WHERE a.id=$1 AND a.note_id=$2 AND n.id=a.note_id AND n.owner_id=$3 AND n.deleted_at IS NULL`,c.Param("attachment_id"),c.Param("id"),c.GetString("user_id"))
  if err!=nil{c.JSON(500,gin.H{"error":"attachment deletion failed"});return}

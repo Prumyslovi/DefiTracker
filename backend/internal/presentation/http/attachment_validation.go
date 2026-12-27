@@ -1,7 +1,12 @@
 package http
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"io"
 	"mime"
+	"net/http"
 	"path"
 	"strings"
 	"unicode"
@@ -86,4 +91,48 @@ func setAttachmentResponseHeaders(c *gin.Context, name, mediaType string, allowI
 	c.Header("Content-Disposition", value)
 	c.Header("X-Content-Type-Options", "nosniff")
 	c.Header("Cache-Control", "private, no-store")
+}
+
+type attachmentUpload struct {
+	Name      string
+	MediaType string
+	Size      int64
+	SHA256    string
+	Data      []byte
+}
+
+// Считывает файл один раз, проверяет фактический размер и тип, а также готовит контрольную сумму.
+func readAttachmentUpload(c *gin.Context) (*attachmentUpload, int, string) {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 52<<20)
+	file, header, err := c.Request.FormFile("file")
+	if err != nil {
+		var sizeError *http.MaxBytesError
+		if errors.As(err, &sizeError) {
+			return nil, http.StatusRequestEntityTooLarge, "Размер запроса превышает допустимый предел."
+		}
+		return nil, http.StatusBadRequest, "Добавьте файл для загрузки."
+	}
+	defer file.Close()
+
+	if header.Size < 1 || header.Size > maxAttachmentSize {
+		return nil, http.StatusRequestEntityTooLarge, "Размер файла должен быть от 1 байта до 50 МБ."
+	}
+	data, err := io.ReadAll(io.LimitReader(file, maxAttachmentSize+1))
+	if err != nil || len(data) == 0 {
+		return nil, http.StatusBadRequest, "Не удалось прочитать файл."
+	}
+	if len(data) > maxAttachmentSize {
+		return nil, http.StatusRequestEntityTooLarge, "Размер файла превышает 50 МБ."
+	}
+
+	name := normalizeAttachmentName(header.Filename)
+	mediaType := http.DetectContentType(data)
+	if isUnsafeAttachment(name, mediaType) {
+		return nil, http.StatusUnsupportedMediaType, "Этот тип файла нельзя прикрепить."
+	}
+	sum := sha256.Sum256(data)
+	return &attachmentUpload{
+		Name: name, MediaType: mediaType, Size: int64(len(data)),
+		SHA256: hex.EncodeToString(sum[:]), Data: data,
+	}, 0, ""
 }

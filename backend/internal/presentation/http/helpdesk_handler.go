@@ -4,7 +4,7 @@ import(
  "crypto/rand"
  "crypto/aes"
  "crypto/cipher"
- "io"
+
  "log"
 
  "crypto/sha256"
@@ -52,20 +52,41 @@ func(h *HelpdeskHandler)LinkTask(c *gin.Context){var in linkTaskRequest;if err:=
 func(h *HelpdeskHandler)UnlinkTask(c *gin.Context){if err:=h.service.UnlinkTask(c.Request.Context(),c.Param("id"),c.Param("task_id"),c.GetString("user_id"));err!=nil{helpdeskError(c,err);return};c.Status(http.StatusNoContent)}
 func(h *HelpdeskHandler)Events(c *gin.Context){items,err:=h.service.Events(c.Request.Context(),c.Param("id"));if err!=nil{helpdeskError(c,err);return};c.JSON(200,gin.H{"items":items})}
 
-func(h *HelpdeskHandler)UploadAttachment(c *gin.Context){
- c.Request.Body=http.MaxBytesReader(c.Writer,c.Request.Body,52<<20)
- hash:=tokenHash(c.Param("token"))
- var submitterID string
- err:=h.pool.QueryRow(c.Request.Context(),`SELECT id::text FROM helpdesk_submitters s WHERE s.is_active=TRUE AND (s.access_token_hash=$1 OR EXISTS(SELECT 1 FROM helpdesk_submitter_token_history h WHERE h.submitter_id=s.id AND h.token_hash=$1))`,hash).Scan(&submitterID)
- if err!=nil{c.JSON(404,gin.H{"error":"helpdesk item not found"});return}
- file,header,err:=c.Request.FormFile("file");if err!=nil{c.JSON(400,gin.H{"error":"file is required"});return};defer file.Close()
- if header.Size<1||header.Size>maxAttachmentSize{c.JSON(413,gin.H{"error":"file size must be 1-50 MiB"});return}
- data,err:=io.ReadAll(io.LimitReader(file,(maxAttachmentSize)+1));if err!=nil||len(data)==0||len(data)>maxAttachmentSize{c.JSON(400,gin.H{"error":"invalid file"});return}
- media:=http.DetectContentType(data);name:=normalizeAttachmentName(header.Filename);if isUnsafeAttachment(name,media){c.JSON(415,gin.H{"error":"unsupported file type"});return}
- if len(name)>255{name=name[:255]};sum:=sha256.Sum256(data);var aid string
- err=h.pool.QueryRow(c.Request.Context(),`INSERT INTO helpdesk_request_attachments(request_id,storage_key,original_name,media_type,size_bytes,sha256,data) SELECT $1,gen_random_uuid()::text,$2,$3,$4,$5,$6 WHERE EXISTS(SELECT 1 FROM helpdesk_requests WHERE id=$1 AND submitter_id=$7) RETURNING id::text` ,c.Param("id"),name,media,int64(len(data)),hex.EncodeToString(sum[:]),data,submitterID).Scan(&aid)
- if err!=nil{c.JSON(404,gin.H{"error":"request not found"});return}
- c.JSON(201,gin.H{"id":aid,"name":name,"media_type":media,"size_bytes":len(data)})
+func(h *HelpdeskHandler)UploadAttachment(c *gin.Context) {
+	hash := tokenHash(c.Param("token"))
+	var submitterID string
+	err := h.pool.QueryRow(c.Request.Context(), `
+		SELECT id::text
+		FROM helpdesk_submitters s
+		WHERE s.is_active=TRUE
+		  AND (s.access_token_hash=$1 OR EXISTS(
+			SELECT 1 FROM helpdesk_submitter_token_history h
+			WHERE h.submitter_id=s.id AND h.token_hash=$1
+		  ))
+	`, hash).Scan(&submitterID)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Ссылка на форму недействительна."})
+		return
+	}
+	upload, status, message := readAttachmentUpload(c)
+	if status != 0 {
+		c.JSON(status, gin.H{"error": message})
+		return
+	}
+	var attachmentID string
+	err = h.pool.QueryRow(c.Request.Context(), `
+		INSERT INTO helpdesk_request_attachments(request_id,storage_key,original_name,media_type,size_bytes,sha256,data)
+		SELECT $1,gen_random_uuid()::text,$2,$3,$4,$5,$6
+		WHERE EXISTS(SELECT 1 FROM helpdesk_requests WHERE id=$1 AND submitter_id=$7)
+		RETURNING id::text
+	`, c.Param("id"), upload.Name, upload.MediaType, upload.Size, upload.SHA256, upload.Data, submitterID).Scan(&attachmentID)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Заявка не найдена."})
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{
+		"id": attachmentID, "name": upload.Name, "media_type": upload.MediaType, "size_bytes": upload.Size,
+	})
 }
 func(h *HelpdeskHandler)DownloadPublicAttachment(c *gin.Context){
  hash:=tokenHash(c.Param("token"))
@@ -100,16 +121,26 @@ func(h *HelpdeskHandler)DeletePublicAttachment(c *gin.Context){
  c.Status(http.StatusNoContent)
 }
 
-func(h *HelpdeskHandler)UploadAdminAttachment(c *gin.Context){
- c.Request.Body=http.MaxBytesReader(c.Writer,c.Request.Body,52<<20)
- file,header,err:=c.Request.FormFile("file");if err!=nil{c.JSON(400,gin.H{"error":"file is required"});return};defer file.Close()
- if header.Size<1||header.Size>maxAttachmentSize{c.JSON(413,gin.H{"error":"file size must be 1-50 MiB"});return}
- data,err:=io.ReadAll(io.LimitReader(file,(maxAttachmentSize)+1));if err!=nil||len(data)==0||len(data)>maxAttachmentSize{c.JSON(400,gin.H{"error":"invalid file"});return}
- media:=http.DetectContentType(data);name:=filepath.Base(strings.ReplaceAll(header.Filename,"\\","/"));if isUnsafeAttachment(name,media){c.JSON(415,gin.H{"error":"unsupported file type"});return}
- if len(name)>255{name=name[:255]};sum:=sha256.Sum256(data);var aid string
- err=h.pool.QueryRow(c.Request.Context(),`INSERT INTO helpdesk_request_attachments(request_id,storage_key,original_name,media_type,size_bytes,sha256,data) VALUES($1,gen_random_uuid()::text,$2,$3,$4,$5,$6) RETURNING id::text`,c.Param("id"),name,media,int64(len(data)),hex.EncodeToString(sum[:]),data).Scan(&aid)
- if err!=nil{c.JSON(500,gin.H{"error":"could not store attachment"});return}
- c.JSON(201,gin.H{"id":aid,"name":name,"media_type":media,"size_bytes":len(data)})
+func(h *HelpdeskHandler)UploadAdminAttachment(c *gin.Context) {
+	upload, status, message := readAttachmentUpload(c)
+	if status != 0 {
+		c.JSON(status, gin.H{"error": message})
+		return
+	}
+	var attachmentID string
+	err := h.pool.QueryRow(c.Request.Context(), `
+		INSERT INTO helpdesk_request_attachments(request_id,storage_key,original_name,media_type,size_bytes,sha256,data)
+		VALUES($1,gen_random_uuid()::text,$2,$3,$4,$5,$6)
+		RETURNING id::text
+	`, c.Param("id"), upload.Name, upload.MediaType, upload.Size, upload.SHA256, upload.Data).Scan(&attachmentID)
+	if err != nil {
+		log.Printf("Ошибка сохранения вложения заявки: request_id=%s helpdesk_id=%s error=%v", c.GetString(requestIDKey), c.Param("id"), err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Не удалось сохранить вложение заявки."})
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{
+		"id": attachmentID, "name": upload.Name, "media_type": upload.MediaType, "size_bytes": upload.Size,
+	})
 }
 func(h *HelpdeskHandler)DownloadAttachment(c *gin.Context){
  var name,media string;var data []byte

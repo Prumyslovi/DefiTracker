@@ -1,10 +1,7 @@
 package http
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
-	"io"
 	"log"
 	"time"
 	"net/http"
@@ -54,22 +51,29 @@ func (h *TaskHandler) ListAttachments(c *gin.Context) {
 }
 
 func (h *TaskHandler) UploadAttachment(c *gin.Context) {
-	if !h.ensureTaskAccess(c) { return }
-	c.Request.Body = http.MaxBytesReader(c.Writer,c.Request.Body,52<<20)
-	file,header,err := c.Request.FormFile("file")
-	if err != nil { c.JSON(http.StatusBadRequest,gin.H{"error":"file is required"}); return }
-	defer file.Close()
-	if header.Size < 1 || header.Size > maxAttachmentSize { c.JSON(http.StatusRequestEntityTooLarge,gin.H{"error":"file size must be 1-50 MiB"}); return }
-	data,err := io.ReadAll(io.LimitReader(file,(maxAttachmentSize)+1))
-	if err != nil || len(data)==0 || len(data)>maxAttachmentSize { c.JSON(http.StatusBadRequest,gin.H{"error":"invalid file"}); return }
-	media := http.DetectContentType(data)
-	name := normalizeAttachmentName(header.Filename)
-	if isUnsafeAttachment(name,media) { c.JSON(http.StatusUnsupportedMediaType,gin.H{"error":"unsupported file type"}); return }
-		sum := sha256.Sum256(data)
+	if !h.ensureTaskAccess(c) {
+		return
+	}
+	upload, status, message := readAttachmentUpload(c)
+	if status != 0 {
+		c.JSON(status, gin.H{"error": message})
+		return
+	}
+
 	var id string
-	err = h.pool.QueryRow(c.Request.Context(),`INSERT INTO task_attachments(task_id,uploaded_by,storage_key,original_name,media_type,size_bytes,sha256,data) VALUES($1,$2,gen_random_uuid()::text,$3,$4,$5,$6,$7) RETURNING id::text`,c.Param("id"),c.GetString("user_id"),name,media,int64(len(data)),hex.EncodeToString(sum[:]),data).Scan(&id)
-	if err != nil { c.JSON(http.StatusInternalServerError,gin.H{"error":"could not store task attachment"}); return }
-	c.JSON(http.StatusCreated,TaskAttachment{ID:id,Name:name,MediaType:media,Size:int64(len(data)),CreatedAt:time.Now()})
+	err := h.pool.QueryRow(c.Request.Context(), `
+		INSERT INTO task_attachments(task_id,uploaded_by,storage_key,original_name,media_type,size_bytes,sha256,data)
+		VALUES($1,$2,gen_random_uuid()::text,$3,$4,$5,$6,$7)
+		RETURNING id::text
+	`, c.Param("id"), c.GetString("user_id"), upload.Name, upload.MediaType, upload.Size, upload.SHA256, upload.Data).Scan(&id)
+	if err != nil {
+		log.Printf("Ошибка сохранения вложения задачи: request_id=%s task_id=%s error=%v", c.GetString(requestIDKey), c.Param("id"), err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Не удалось сохранить вложение задачи."})
+		return
+	}
+	c.JSON(http.StatusCreated, TaskAttachment{
+		ID: id, Name: upload.Name, MediaType: upload.MediaType, Size: upload.Size, CreatedAt: time.Now(),
+	})
 }
 
 func (h *TaskHandler) DownloadAttachment(c *gin.Context) {
