@@ -24,7 +24,7 @@ func(s *Service)Create(ctx context.Context,actor string,in CreateInput)(*Meeting
 	in.Title=strings.TrimSpace(in.Title)
 	in.Purpose=strings.TrimSpace(in.Purpose)
 	if !domain.ValidUUID(actor)||in.Title==""||len(in.Title)>255||len(in.Purpose)>5000||len(in.Description)>50000{return nil,ErrInvalidInput}
-	if in.StartsAt.IsZero()||in.EndsAt.IsZero()||!in.StartsAt.After(time.Now())||!in.EndsAt.After(in.StartsAt)||in.EndsAt.Sub(in.StartsAt)>24*time.Hour{return nil,ErrInvalidInput}
+	if in.StartsAt.IsZero()||in.EndsAt.IsZero()||!in.EndsAt.After(in.StartsAt)||in.EndsAt.Sub(in.StartsAt)>24*time.Hour{return nil,ErrInvalidInput}
 	internal:=make([]string,0,len(in.InternalParticipantIDs)+1)
 	seen:=map[string]bool{}
 	for _,id:=range append(in.InternalParticipantIDs,actor){
