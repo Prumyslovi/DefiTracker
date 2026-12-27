@@ -90,7 +90,7 @@ function historyDetails(item: HistoryItem) {
 }
 
 export function TasksPage(p: {
-  tasks: Task[]; loading: boolean; error: unknown; onOpen: (task: Task) => void; onCreate: (status?:TaskStatus) => void
+  tasks: Task[]; loading: boolean; error: unknown; onOpen: (task: Task) => void; onCreate: (status?:TaskStatus, assigneeId?:string, startDate?:string) => void
   search: string; setSearch: (value: string) => void; status: string; setStatus: (value: string) => void
   priority: string; setPriority: (value: string) => void
   assignee: string; setAssignee: (value: string) => void; creator: string; setCreator: (value: string) => void
@@ -631,7 +631,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
   </div>
 }
 
-export function CreateTask({ onClose, onCreated, userIdForCreate, initialStatus='planned', initialHelpdeskRequestIds=[] }: { onClose: () => void; onCreated: () => void; userIdForCreate: string; initialStatus?:TaskStatus; initialHelpdeskRequestIds?:string[] }) {
+export function CreateTask({ onClose, onCreated, userIdForCreate, initialStatus='planned', initialHelpdeskRequestIds=[], initialAssigneeId='', initialStartDate='' }: { onClose: () => void; onCreated: () => void; userIdForCreate: string; initialStatus?:TaskStatus; initialHelpdeskRequestIds?:string[]; initialAssigneeId?:string; initialStartDate?:string }) {
   const queryClient = useQueryClient()
   // Escape закрывает окно даже тогда, когда курсор находится в поле ввода.
   useEffect(() => {
@@ -645,9 +645,9 @@ export function CreateTask({ onClose, onCreated, userIdForCreate, initialStatus=
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [priority, setPriority] = useState<Priority>('normal')
-  const [start, setStart] = useState('')
+  const [start, setStart] = useState(initialStartDate)
   const [due, setDue] = useState('')
-  const [assignees, setAssignees] = useState<string[]>([])
+  const [assignees, setAssignees] = useState<string[]>(initialAssigneeId?[initialAssigneeId]:[])
   const [basedOnRequests, setBasedOnRequests] = useState<string[]>(initialHelpdeskRequestIds)
   const [requestSearch, setRequestSearch] = useState('')
   const [formError, setFormError] = useState('')
