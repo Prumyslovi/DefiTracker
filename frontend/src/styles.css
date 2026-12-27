@@ -1759,3 +1759,6 @@ input,textarea,select{font-size:14px}
 @media print{.director-report-print{line-height:1.25!important}.director-report-print p,.director-report-print li{margin-block:0!important}.director-report-print h1,.director-report-print h2,.director-report-print h3{margin-block:5px 2px!important}.director-report-print em{font-style:normal!important}.director-report-saved,.director-report-dirty,.director-report-character-count{display:none!important}.director-report-print{padding-top:0!important;margin-top:0!important}}
 
 .meetings-layout{grid-template-columns:minmax(0,1fr)!important}.meetings-list-panel{width:100%;min-width:0}.meetings-list-panel .meeting-list-item{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;width:100%;text-align:left}.meeting-detail-panel{width:100%;min-width:0}
+
+.notes-toolbar-select{height:30px;max-width:118px;padding:3px 7px;border:1px solid var(--border);border-radius:7px;background:var(--surface-2);color:var(--text);font-size:12px}
+.notes-rich-toolbar{flex-wrap:wrap}
