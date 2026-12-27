@@ -8,6 +8,7 @@ import (
 
 type fakeRepository struct {
 	month time.Time
+	monthlyMonth time.Time
 	content string
 	actorID string
 }
@@ -15,6 +16,11 @@ type fakeRepository struct {
 func (r *fakeRepository) GetDirectorReport(_ context.Context, month time.Time) (*DirectorReport, error) {
 	r.month = month
 	return &DirectorReport{Month: month.Format("2006-01")}, nil
+}
+
+func (r *fakeRepository) ListMonthlyCompletedTasks(_ context.Context, month time.Time) ([]MonthlyTask, error) {
+	r.monthlyMonth = month
+	return []MonthlyTask{}, nil
 }
 
 func (r *fakeRepository) SaveDirectorReport(_ context.Context, month time.Time, content, actorID string) (*DirectorReport, error) {
@@ -32,6 +38,17 @@ func TestGetValidatesExactMonth(t *testing.T) {
 		if _, err := NewService(repo).Get(context.Background(), month); err != ErrInvalidInput {
 			t.Fatalf("month %q must be rejected, got %v", month, err)
 		}
+	}
+}
+
+func TestMonthlyTasksValidatesExactMonth(t *testing.T) {
+	repo := &fakeRepository{}
+	result, err := NewService(repo).MonthlyTasks(context.Background(), "2026-12")
+	if err != nil || result == nil || repo.monthlyMonth.Format("2006-01") != "2026-12" {
+		t.Fatalf("valid month rejected: result=%+v err=%v month=%s", result, err, repo.monthlyMonth.Format("2006-01"))
+	}
+	if _, err := NewService(repo).MonthlyTasks(context.Background(), "2026-13"); err != ErrInvalidInput {
+		t.Fatalf("invalid month must be rejected, got %v", err)
 	}
 }
 
