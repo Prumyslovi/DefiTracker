@@ -8,13 +8,13 @@ import (
 )
 
 type fakeRepository struct {
-	saved storedFile
+	saved StoredFile
 }
 
 func (r *fakeRepository) List(context.Context, Kind, string) ([]Metadata, error) {
 	return []Metadata{}, nil
 }
-func (r *fakeRepository) Save(_ context.Context, _ Kind, _ string, _ string, _ string, file storedFile) (Metadata, error) {
+func (r *fakeRepository) Save(_ context.Context, _ Kind, _ string, _ string, _ string, file StoredFile) (Metadata, error) {
 	r.saved = file
 	return Metadata{Name: file.Name, MediaType: file.MediaType, SizeBytes: file.SizeBytes}, nil
 }

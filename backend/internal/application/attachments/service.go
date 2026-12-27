@@ -48,7 +48,7 @@ type UploadInput struct {
 	Data []byte
 }
 
-type storedFile struct {
+type StoredFile struct {
 	Name      string
 	MediaType string
 	SizeBytes int64
@@ -58,7 +58,7 @@ type storedFile struct {
 
 type Repository interface {
 	List(ctx context.Context, kind Kind, parentID string) ([]Metadata, error)
-	Save(ctx context.Context, kind Kind, parentID, actorID, submitterID string, file storedFile) (Metadata, error)
+	Save(ctx context.Context, kind Kind, parentID, actorID, submitterID string, file StoredFile) (Metadata, error)
 	Get(ctx context.Context, kind Kind, parentID, attachmentID, actorID, submitterID string) (File, error)
 	Delete(ctx context.Context, kind Kind, parentID, attachmentID, actorID, submitterID string) error
 }
@@ -98,7 +98,7 @@ func (s *Service) Upload(ctx context.Context, kind Kind, parentID, actorID, subm
 		return Metadata{}, ErrUnsupportedType
 	}
 	sum := sha256.Sum256(input.Data)
-	return s.repository.Save(ctx, kind, parentID, actorID, submitterID, storedFile{
+	return s.repository.Save(ctx, kind, parentID, actorID, submitterID, StoredFile{
 		Name: name, MediaType: mediaType, SizeBytes: int64(len(input.Data)),
 		SHA256: hex.EncodeToString(sum[:]), Data: input.Data,
 	})

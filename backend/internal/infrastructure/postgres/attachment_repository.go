@@ -43,13 +43,7 @@ func (r *AttachmentRepository) List(ctx context.Context, kind attachmentsapp.Kin
 	return items, rows.Err()
 }
 
-func (r *AttachmentRepository) Save(ctx context.Context, kind attachmentsapp.Kind, parentID, actorID, submitterID string, file struct {
-	Name string
-	MediaType string
-	SizeBytes int64
-	SHA256 string
-	Data []byte
-}) (attachmentsapp.Metadata, error) {
+func (r *AttachmentRepository) Save(ctx context.Context, kind attachmentsapp.Kind, parentID, actorID, submitterID string, file attachmentsapp.StoredFile) (attachmentsapp.Metadata, error) {
 	var query string
 	var args []any
 	switch kind {
