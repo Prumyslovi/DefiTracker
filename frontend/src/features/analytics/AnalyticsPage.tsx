@@ -125,7 +125,7 @@ function ExpandedWidgetDialog({ title, children, onClose }: { title: string; chi
   </div>
 }
 
-function TaskWidget({ title, description, tasks, loading, error, empty, onOpen }: {
+function TaskWidget({ title, description, tasks, loading, error, onOpen }: {
   title: string; description: string; tasks: Task[]; loading: boolean; error: boolean; empty: string; onOpen: (id: string) => void
 }) {
   const [expanded, setExpanded] = useState(false)
@@ -140,7 +140,7 @@ function TaskWidget({ title, description, tasks, loading, error, empty, onOpen }
   </section>
 }
 
-function MeetingWidget({ title, description, meetings, loading, error, empty, onOpen }: {
+function MeetingWidget({ title, description, meetings, loading, error, onOpen }: {
   title: string; description: string; meetings: Meeting[]
   loading: boolean; error: boolean; empty: string; onOpen: (id: string) => void
 }) {
