@@ -126,7 +126,7 @@ func TestMonthlyReportIncludesSuccessfulAndTestingWorkFromSelectedMonth(t *testi
 		`, taskID, completedAt, testingAt).Scan(&cycleID); err != nil {
 			t.Fatal(err)
 		}
-		if err := adminPool.Exec(ctx, `
+		if _, err := adminPool.Exec(ctx, `
 			INSERT INTO task_status_history(task_id,cycle_id,previous_status,new_status,changed_by,created_at)
 			VALUES($1,$2,NULL,$3,$4,$5)
 		`, taskID, cycleID, item.status, actor, item.at); err != nil {

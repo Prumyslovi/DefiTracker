@@ -64,7 +64,9 @@ func TestNormalizeAttachmentName(t *testing.T) {
 }
 
 func TestReadAttachmentUploadValidatesFileBeforeStorage(t *testing.T) {
+	previousMode := gin.Mode()
 	gin.SetMode(gin.TestMode)
+	defer gin.SetMode(previousMode)
 	for _, test := range []struct {
 		name       string
 		data       string
