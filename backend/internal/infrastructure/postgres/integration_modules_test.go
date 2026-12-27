@@ -151,10 +151,12 @@ func TestAnalyticsAndDeadlineNotificationsPostgres(t *testing.T) {
 	if !foundComment { t.Fatalf("глобальный поиск не вернул подходящий комментарий: %+v", searchResults) }
 	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "in_progress", ""); err != nil { t.Fatal(err) }
 	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "testing", ""); err != nil { t.Fatal(err) }
+	if tested, err := taskRepo.Get(ctx, creator, false, completedTask.ID); err != nil || tested.TestingAt == nil { t.Fatalf("дата передачи задачи на тестирование не сохранена: task=%+v err=%v", tested, err) }
 	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "successful", ""); err != nil { t.Fatal(err) }
 	// Повторный запуск должен учитываться как отдельный завершённый цикл.
 	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "in_progress", "Повторный цикл"); err != nil { t.Fatal(err) }
 	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "testing", ""); err != nil { t.Fatal(err) }
+	if tested, err := taskRepo.Get(ctx, creator, false, completedTask.ID); err != nil || tested.TestingAt == nil { t.Fatalf("дата передачи задачи на тестирование не сохранена: task=%+v err=%v", tested, err) }
 	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "successful", ""); err != nil { t.Fatal(err) }
 
 	// Отчёт истории не должен раскрывать события чужих задач.

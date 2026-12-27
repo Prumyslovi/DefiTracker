@@ -17,6 +17,7 @@ type Task struct {
 	StartedAt   *time.Time      `json:"working_started_at"`
 	WorkingStartedDate *string `json:"working_started_date,omitempty"`
 	CompletedAt *time.Time      `json:"completed_at,omitempty"`
+	TestingAt *time.Time `json:"testing_at,omitempty"`
 	PlannedStartDate *time.Time `json:"planned_start_date,omitempty"`
 	PlannedDueDate   *time.Time `json:"planned_due_date,omitempty"`
 	AssigneeIDs []string        `json:"assignee_ids"`

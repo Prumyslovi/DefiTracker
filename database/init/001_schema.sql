@@ -198,6 +198,7 @@ CREATE TABLE task_cycles (
 
     started_at TIMESTAMPTZ,
     completed_at TIMESTAMPTZ,
+    testing_at TIMESTAMPTZ,
 
     rework_reason TEXT,
 

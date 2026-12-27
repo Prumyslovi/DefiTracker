@@ -12,6 +12,7 @@ export interface Task {
   created_at: string; updated_at: string; archived_at?: string | null
   cycle_number: number; working_started_at?: string | null
   working_started_date?: string | null; completed_at?: string | null
+  testing_at?: string | null
   planned_start_date?: string | null; planned_due_date?: string | null
   assignee_ids: string[]
 }

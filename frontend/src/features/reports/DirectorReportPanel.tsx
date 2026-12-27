@@ -21,7 +21,7 @@ function buildDirectorReport(month:string,tasks:Task[],users:Array<{id:string;fi
   const isInMonth=(value?:string|null)=>Boolean(value)&&toLocalDate(new Date(value!)).slice(0,7)===month
   const completed=tasks.filter(task=>{
     if(!selectedStatuses.includes(task.status)||!['successful','testing'].includes(task.status))return false
-    const completionDate=task.status==='successful'?(task.completed_at||task.updated_at):task.updated_at
+    const completionDate=task.status==='successful'?task.completed_at:task.testing_at
     return isInMonth(completionDate)
   })
   const planned=tasks.filter(task=>{
