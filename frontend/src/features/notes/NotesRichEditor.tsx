@@ -36,7 +36,7 @@ export function NotesRichEditor({value,onChange,onOpen,onReferenceTrigger,pendin
  const lastEmittedValue=useRef(value)
  const editor=useEditor({
   immediatelyRender:false,
-  extensions:[StarterKit.configure({link:{openOnClick:false},codeBlock:false}),NotesCodeBlock,TaskList,TaskItem.configure({nested:true}),Markdown],
+  extensions:[StarterKit.configure({link:{openOnClick:false},codeBlock:false}),NotesCodeBlock,TaskList,TaskItem.configure({nested:true,a11y:{checkboxLabel:(_node,checked)=>checked?'Отметить как невыполненное':'Отметить как выполненное'}}),Markdown],
   content:toEditorMarkdown(value),
   contentType:'markdown',
   editorProps:{
