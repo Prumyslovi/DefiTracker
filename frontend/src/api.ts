@@ -1,5 +1,5 @@
 import { writeClientLog } from './logger'
-import type { Comment, Dashboard, HistoryItem, HistoryReportItem, Notification, Page, RecurringOccurrence, RecurringSeries, RecurringSeriesComment, Task, User } from './types'
+import type { Comment, Dashboard, HistoryItem, HistoryReportItem, MonthlyReportTask, Notification, Page, RecurringOccurrence, RecurringSeries, RecurringSeriesComment, Task, User } from './types'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
 import type { GlobalSearchResult, Note, HelpdeskRequest, PublicHelpdeskRequest, HelpdeskSubmitter, HelpdeskEvent, HelpdeskNotification, Meeting, MeetingCreateInput, MeetingResponseInput, MeetingRescheduleInput } from './types'
@@ -165,6 +165,7 @@ export const api = {
   history:(id:string,cursor='')=>request<Page<HistoryItem>>(`/tasks/${encodeURIComponent(id)}/history?limit=50&cursor=${encodeURIComponent(cursor)}`),
   historyReport:(params:URLSearchParams)=>request<Page<HistoryReportItem>>(`/reports/history?${params.toString()}`),
   directorReport:(month:string)=>request<{month:string;content:string;updated_at?:string}>(`/reports/director/${encodeURIComponent(month)}`),
+  monthlyReportTasks:(month:string)=>request<{items:MonthlyReportTask[]}>(`/reports/director/${encodeURIComponent(month)}/tasks`),
   saveDirectorReport:(month:string,content:string)=>request<{month:string;content:string;updated_at?:string}>(`/reports/director/${encodeURIComponent(month)}`,{method:'PUT',body:JSON.stringify({content})}),
   comments:(id:string,cursor='')=>request<Page<Comment>>(`/tasks/${encodeURIComponent(id)}/comments?limit=50&cursor=${encodeURIComponent(cursor)}`),
   addComment:(id:string,content:string)=>request<Comment>(`/tasks/${encodeURIComponent(id)}/comments`,{method:'POST',body:JSON.stringify({content})}),

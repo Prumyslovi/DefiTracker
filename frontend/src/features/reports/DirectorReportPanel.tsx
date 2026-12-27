@@ -2,7 +2,7 @@ import {useEffect,useMemo,useState} from 'react'
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query'
 import {Printer,Save,RefreshCw} from 'lucide-react'
 import {api,fetchAllTasks} from '../../api'
-import {type Task,type TaskStatus} from '../../types'
+import {type MonthlyReportTask,type Task,type TaskStatus} from '../../types'
 import {NotesRichEditor} from '../notes/NotesRichEditor'
 import {NoteBody} from '../notes/NotesWindowHost'
 import {toLocalDate} from '../../shared/lib/date'
@@ -10,7 +10,7 @@ import {toLocalDate} from '../../shared/lib/date'
 const REPORT_STATUSES:TaskStatus[]=['successful','testing','planned','in_progress']
 const REPORT_STATUS_TITLES:Record<TaskStatus,string>={successful:'Выполнено',testing:'Выполнено — ожидает проверки',planned:'Планирование',in_progress:'В работе',reassessment:'Переоценка',not_relevant:'Неактуально'}
 
-function buildDirectorReport(month:string,tasks:Task[],users:Array<{id:string;first_name:string;last_name:string}>,selectedStatuses:TaskStatus[]):string {
+function buildDirectorReport(month:string,completedTasks:MonthlyReportTask[],tasks:Task[],users:Array<{id:string;first_name:string;last_name:string}>,selectedStatuses:TaskStatus[]):string {
   const monthDate=new Date(month+'-01T00:00:00')
   const monthTitle=monthDate.toLocaleDateString('ru-RU',{month:'long',year:'numeric'})
   const nextMonthStart=new Date(monthDate.getFullYear(),monthDate.getMonth()+1,1)
@@ -18,12 +18,7 @@ function buildDirectorReport(month:string,tasks:Task[],users:Array<{id:string;fi
   const nextMonthTitle=nextMonthStart.toLocaleDateString('ru-RU',{month:'long',year:'numeric'})
   const nextStart=toLocalDate(nextMonthStart)
   const nextEnd=toLocalDate(nextMonthEnd)
-  const isInMonth=(value?:string|null)=>Boolean(value)&&toLocalDate(new Date(value!)).slice(0,7)===month
-  const completed=tasks.filter(task=>{
-    if(!selectedStatuses.includes(task.status)||!['successful','testing'].includes(task.status))return false
-    const completionDate=task.status==='successful'?task.completed_at:task.testing_at
-    return isInMonth(completionDate)
-  })
+  const completed=completedTasks.filter(task=>selectedStatuses.includes(task.status))
   const planned=tasks.filter(task=>{
     if(!selectedStatuses.includes(task.status)||!['planned','in_progress'].includes(task.status))return false
     const start=task.planned_start_date||task.planned_due_date
@@ -71,6 +66,7 @@ export function DirectorReportPanel(){
   const [selectedStatuses,setSelectedStatuses]=useState<TaskStatus[]>(REPORT_STATUSES)
   const params=useMemo(()=>new URLSearchParams({type:'standard',include_archived:'true'}),[])
   const tasks=useQuery({queryKey:['director-report-tasks'],queryFn:()=>fetchAllTasks(params)})
+  const completedTasks=useQuery({queryKey:['director-report-completed-tasks',month],queryFn:()=>api.monthlyReportTasks(month)})
   const directory=useQuery({queryKey:['directory'],queryFn:api.directory})
   const report=useQuery({queryKey:['director-report',month],queryFn:()=>api.directorReport(month)})
   useEffect(()=>{if(report.data?.month===month){setContent(report.data.content);setSavedContent(report.data.content)}},[month,report.data?.month,report.data?.content])
@@ -87,12 +83,12 @@ export function DirectorReportPanel(){
     setSelectedStatuses(current=>checked?[...new Set([...current,status])]:current.filter(item=>item!==status))
   }
   async function generate(){
-    const [taskResult,directoryResult]=await Promise.all([tasks.refetch(),directory.refetch()])
-    if(taskResult.isError||directoryResult.isError||!taskResult.data||!directoryResult.data)return
+    const [taskResult,directoryResult,completedResult]=await Promise.all([tasks.refetch(),directory.refetch(),completedTasks.refetch()])
+    if(taskResult.isError||directoryResult.isError||completedResult.isError||!taskResult.data||!directoryResult.data||!completedResult.data)return
     const users=directoryResult.data.items.filter(user=>selectedUserIds===null||selectedUserIds.includes(user.id))
-    setContent(buildDirectorReport(month,taskResult.data,users,selectedStatuses))
+    setContent(buildDirectorReport(month,completedResult.data.items,taskResult.data,users,selectedStatuses))
   }
-  const loading=tasks.isFetching||directory.isFetching||report.isFetching
+  const loading=tasks.isFetching||completedTasks.isFetching||directory.isFetching||report.isFetching
   const allUsers=directory.data?.items??[]
   const allUsersSelected=selectedUserIds===null||selectedUserIds.length===allUsers.length
   return <section className="panel director-report-panel">

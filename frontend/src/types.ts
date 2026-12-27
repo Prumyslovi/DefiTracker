@@ -60,6 +60,11 @@ export interface RecurringOccurrence {
  created_at:string
 }
 
+export interface MonthlyReportTask {
+  id:string; title:string; description:string; status:'successful'|'testing'
+  cycle_number:number; finished_at:string; assignee_ids:string[]
+}
+
 export interface HistoryReportItem {
  id:string; task_id:string; task_title:string; event_type:string
  old_value?:string; new_value?:string; reason?:string; actor_id:string
