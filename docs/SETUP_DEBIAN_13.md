@@ -309,7 +309,7 @@ sudo docker compose up -d backend
 sudo docker compose logs --tail=100 backend
 ```
 
-Храните резервные копии на отдельном носителе или другом сервере. Регулярно проверяйте восстановление на отдельной тестовой базе.
+Храните резервные копии на отдельном носителе или другом сервере. Регулярно проверяйте восстановление на отдельном экземпляре PostgreSQL, не создавая дополнительную базу в текущем окружении приложения.
 
 Для ручного создания пустой базы в PostgreSQL используется команда:
 
@@ -325,49 +325,17 @@ CREATE DATABASE defitracker OWNER defitracker_admin;
 
 В стандартной установке DefiTracker эту команду вручную выполнять не нужно: Docker создаёт базу `defitracker` при первом запуске пустого тома и сразу применяет начальную схему. Пример приведён для отдельной ручной установки PostgreSQL; не выполняйте его, если база уже создана.
 
-## 12. Отдельная тестовая база
+## 12. Проверка текущей базы
 
-Создавайте тестовую базу отдельно от рабочей. Сначала сохраните структуру текущей рабочей базы, затем создайте тестовую:
+В текущем окружении проекта используется одна база PostgreSQL — `defitracker`. Не создавайте `defitracker_test` и не переключайте `DB_NAME`: проверка новых изменений выполняется на существующей базе с тестовыми данными.
 
-```bash
-sudo docker compose exec -T postgres pg_dump -U defitracker_admin -d defitracker --schema-only --no-owner -f /tmp/defitracker-schema.sql
-sudo docker compose exec postgres createdb -U defitracker_admin -O defitracker_admin defitracker_test
-sudo docker compose exec postgres psql -v ON_ERROR_STOP=1 -U defitracker_admin -d defitracker_test -f /tmp/defitracker-schema.sql
-```
-
-Выдайте приложению необходимые права:
+Проверьте, куда подключён backend:
 
 ```bash
-sudo docker compose exec postgres psql -v ON_ERROR_STOP=1 -U defitracker_admin -d defitracker_test -c "GRANT CONNECT ON DATABASE defitracker_test TO defitracker_app; GRANT USAGE ON SCHEMA public TO defitracker_app; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO defitracker_app; GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO defitracker_app; ALTER DEFAULT PRIVILEGES FOR ROLE defitracker_admin IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO defitracker_app; ALTER DEFAULT PRIVILEGES FOR ROLE defitracker_admin IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO defitracker_app;"
+sudo docker compose exec postgres psql -U defitracker_admin -d defitracker -c "SELECT current_database(), current_user;"
 ```
 
-Чтобы backend подключался к тестовой базе, измените в корневом `.env`:
-
-```env
-DB_NAME=defitracker_test
-```
-
-Пересоздайте backend:
-
-```bash
-sudo docker compose up -d --force-recreate backend
-sudo docker compose logs --tail=100 backend
-```
-
-Для возврата к рабочей базе установите `DB_NAME=defitracker` и повторите команду пересоздания backend. Всегда проверяйте текущую базу перед тестированием:
-
-```bash
-sudo docker compose exec postgres psql -U defitracker_admin -d defitracker_test -c "SELECT current_database();"
-```
-
-Удалить только тестовую базу:
-
-```bash
-sudo docker compose stop backend
-sudo docker compose exec postgres dropdb -U defitracker_admin --if-exists defitracker_test
-```
-
-После этого верните `DB_NAME=defitracker` и запустите backend.
+Перед применением миграций остановите backend, сделайте резервную копию и применяйте только отсутствующие миграции по порядку. Подробные команды приведены в [руководстве по администрированию баз данных](DATABASE_ADMINISTRATION.md).
 
 ## 13. Полезные команды PostgreSQL
 
@@ -417,7 +385,7 @@ sudo docker compose exec postgres psql -U defitracker_admin -d defitracker -c "S
 
 ## 14. Тестовые данные и дополнительные руководства
 
-Необязательный файл `database/seeds/sample_data.sql` предназначен только для отдельной тестовой базы. Не запускайте его в рабочей базе.
+Необязательный файл `database/seeds/sample_data.sql` предназначен для локальной базы `defitracker` с тестовыми данными. Не запускайте его на рабочем сервере.
 
 Дополнительные инструкции по применению миграций, очистке тестовой базы и администрированию PostgreSQL: [руководство по администрированию баз данных](DATABASE_ADMINISTRATION.md).
 

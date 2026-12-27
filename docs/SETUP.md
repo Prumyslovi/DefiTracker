@@ -272,7 +272,7 @@ docker compose up -d backend
 docker compose logs --tail=100 backend
 ```
 
-Храните копии отдельно от компьютера с приложением. Периодически проверяйте восстановление на отдельной тестовой базе. Копия, которую ни разу не проверяли восстановлением, не гарантирует возможность восстановления.
+Храните копии отдельно от компьютера с приложением. Периодически проверяйте восстановление на отдельном экземпляре PostgreSQL, не создавая дополнительную базу в текущем окружении приложения. Копия, которую ни разу не проверяли восстановлением, не гарантирует возможность восстановления.
 
 Для ручного создания пустой базы в PostgreSQL используется команда:
 
@@ -288,41 +288,17 @@ CREATE DATABASE defitracker OWNER defitracker_admin;
 
 В стандартной установке DefiTracker эту команду вручную выполнять не нужно: Docker создаёт базу `defitracker` при первом запуске пустого тома и сразу применяет начальную схему. Пример приведён для отдельной ручной установки PostgreSQL; не выполняйте его, если база уже создана.
 
-## 10. Тестовая база данных
+## 10. Текущая локальная база
 
-Тестовая база должна быть отдельной от рабочей. Не используйте рабочую базу для проверки новых функций и тестовых данных.
+Для текущей разработки используется одна база PostgreSQL — `defitracker`, содержащая тестовые данные. Не создавайте `defitracker_test`, не переключайте `DB_NAME` и не переносите данные в отдельную базу. Новые миграции применяются непосредственно к существующей `defitracker`.
 
-Сначала создайте резервную копию схемы рабочей базы и отдельную базу:
-
-```powershell
-docker compose exec -T postgres pg_dump -U defitracker_admin -d defitracker --schema-only --no-owner -f /tmp/defitracker-schema.sql
-docker compose exec postgres createdb -U defitracker_admin -O defitracker_admin defitracker_test
-docker compose exec postgres psql -v ON_ERROR_STOP=1 -U defitracker_admin -d defitracker_test -f /tmp/defitracker-schema.sql
-```
-
-Выдайте роли приложения доступ к тестовой базе:
+Перед проверкой убедитесь, что backend подключён именно к ней:
 
 ```powershell
-docker compose exec postgres psql -v ON_ERROR_STOP=1 -U defitracker_admin -d defitracker_test -c "GRANT CONNECT ON DATABASE defitracker_test TO defitracker_app; GRANT USAGE ON SCHEMA public TO defitracker_app; GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO defitracker_app; GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO defitracker_app; ALTER DEFAULT PRIVILEGES FOR ROLE defitracker_admin IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO defitracker_app; ALTER DEFAULT PRIVILEGES FOR ROLE defitracker_admin IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO defitracker_app;"
+docker compose exec postgres psql -U defitracker_admin -d defitracker -c "SELECT current_database(), current_user;"
 ```
 
-Переключите backend на тестовую базу: измените `DB_NAME=defitracker_test` в `.env`, затем пересоздайте backend:
-
-```powershell
-docker compose up -d --force-recreate backend
-docker compose logs --tail=100 backend
-```
-
-Для возврата на рабочую базу верните `DB_NAME=defitracker` и повторите команду пересоздания backend. Не запускайте seed и тестовые операции, пока не проверили значение `DB_NAME`.
-
-Удаление только тестовой базы:
-
-```powershell
-docker compose stop backend
-docker compose exec postgres dropdb -U defitracker_admin --if-exists defitracker_test
-```
-
-После удаления верните `DB_NAME=defitracker` в `.env` и запустите backend.
+Если результат отличается от `defitracker`, остановитесь и проверьте корневой `.env`. Подробный порядок резервного копирования и миграций приведён в [руководстве по администрированию баз данных](DATABASE_ADMINISTRATION.md).
 
 ## 11. Полезные команды PostgreSQL
 
@@ -372,7 +348,7 @@ docker compose exec postgres psql -U defitracker_admin -d defitracker -c "SELECT
 
 ## 12. Тестовый набор данных
 
-В репозитории есть необязательный файл `database/seeds/sample_data.sql`. Он предназначен только для отдельной тестовой базы и вручную добавляет демонстрационных пользователей, задачи и серии повторяющихся задач. Не запускайте его в рабочей базе.
+В репозитории есть необязательный файл `database/seeds/sample_data.sql`. Он вручную добавляет демонстрационных пользователей, задачи и серии повторяющихся задач в текущую локальную базу `defitracker`. Используйте его только при работе с тестовыми данными; не запускайте в рабочей базе.
 
 Подробные правила миграций, очистки тестовых данных и администрирования PostgreSQL собраны в [руководстве по администрированию баз данных](DATABASE_ADMINISTRATION.md).
 

@@ -2,41 +2,60 @@
 
 Команды рассчитаны на Windows PowerShell из корня репозитория `C:\Projects\DefiTracker`. PostgreSQL работает в Compose-сервисе `postgres`; административная роль — `defitracker_admin`, роль приложения — `defitracker_app`.
 
-> Перед изменениями рабочей базы создавайте резервную копию. Не используйте `docker compose down -v`: эта команда удаляет постоянный том PostgreSQL.
+> В текущем окружении используется одна база `defitracker` с тестовыми данными. Не создавайте отдельную `defitracker_test` и не переключайте `DB_NAME`. Не выполняйте `docker compose down -v`: эта команда удаляет постоянный том PostgreSQL.
 
-## 1. Проверка подключения
+## 1. Подключение и просмотр данных
+
+Проверить текущую базу и роль:
 
 ```powershell
-docker compose exec postgres psql -U defitracker_admin -d defitracker -c "\\l"
 docker compose exec postgres psql -U defitracker_admin -d defitracker -c "SELECT current_database(), current_user;"
 ```
 
-Используйте `defitracker_admin` для административных SQL-команд. Роль `defitracker` не создаётся и для подключения не подходит.
+Просмотр пользователей:
 
-## 2. Обновление текущей базы с демонстрационными данными
+```powershell
+docker compose exec postgres psql -U defitracker_admin -d defitracker -c "SELECT * FROM users;"
+```
 
-В текущей конфигурации используется одна база PostgreSQL — `defitracker`. В ней находятся демонстрационные данные. Отдельная база для выполнения этого обновления не нужна: миграции применяются непосредственно к `defitracker`, а существующие записи и идентификаторы сохраняются.
+Список таблиц, ролей и структура таблицы задач:
 
-Перед обновлением сделайте резервную копию:
+```powershell
+docker compose exec postgres psql -U defitracker_admin -d defitracker -c "\\dt"
+docker compose exec postgres psql -U defitracker_admin -d defitracker -c "\\du"
+docker compose exec postgres psql -U defitracker_admin -d defitracker -c "\\d+ tasks"
+```
+
+Используйте `defitracker_admin` для административных SQL-команд. Роль `defitracker` не создаётся.
+
+## 2. Резервная копия перед обновлением
+
+Создайте каталог и снимите полную резервную копию:
 
 ```powershell
 New-Item -ItemType Directory -Force .\backups | Out-Null
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-$backupName = "defitracker-before-update-$stamp.sql"
-docker compose exec postgres pg_dump -U defitracker_admin -d defitracker -f "/tmp/$backupName"
-if ($LASTEXITCODE -ne 0) { throw "Не удалось создать резервную копию базы в контейнере" }
+$backupName = "defitracker-before-update-$stamp.dump"
+docker compose exec -T postgres pg_dump -U defitracker_admin -d defitracker -Fc -f "/tmp/$backupName"
+if ($LASTEXITCODE -ne 0) { throw "Не удалось создать резервную копию базы" }
 docker compose cp "postgres:/tmp/$backupName" ".\backups\$backupName"
 if ($LASTEXITCODE -ne 0) { throw "Не удалось скопировать резервную копию на компьютер" }
 ```
 
-Проверьте подключение и остановите backend на время изменения структуры:
+Убедитесь, что файл появился в `.\backups`. Не коммитьте резервные копии, `.env` и пароли в Git.
+
+## 3. Обновление существующей базы
+
+Сначала проверьте подключение и остановите backend:
 
 ```powershell
 docker compose exec postgres psql -U defitracker_admin -d defitracker -c "SELECT current_database(), current_user;"
 docker compose stop backend
 ```
 
-Для состояния базы, в котором миграции 010 и 011 уже применены, а 012 завершилась ошибкой подключения и 013 ещё не запускалась, выполните миграции 012–021 по порядку:
+В текущем состоянии проекта миграции 010 и 011 уже применялись; миграцию 012 нужно проверить отдельно, так как предыдущая попытка могла завершиться ошибкой. Не запускайте список вслепую: сначала проверьте фактическую схему и пропустите уже применённые миграции.
+
+Если миграции 012–021 ещё не применены, выполните их строго по порядку, затем 022–024:
 
 ```powershell
 $migrations = @(
@@ -49,7 +68,10 @@ $migrations = @(
     "018_director_reports.sql",
     "019_meetings_and_participants.sql",
     "020_helpdesk_token_history.sql",
-    "021_attachment_content_storage.sql"
+    "021_attachment_content_storage.sql",
+    "022_notes_recycle_bin.sql",
+    "023_meeting_outcome.sql",
+    "024_task_testing_timestamp.sql"
 )
 
 foreach ($file in $migrations) {
@@ -63,150 +85,59 @@ foreach ($file in $migrations) {
         throw "Ошибка миграции $file. Остановитесь и проверьте состояние базы; не запускайте следующие миграции."
     }
 }
-
-docker compose up -d --build backend
 ```
 
-Миграция 021 добавляет содержимое файлов в таблицы вложений заметок и Helpdesk. Она специально останавливается без изменений, если в этих таблицах уже есть старые записи: нельзя подменять содержимое существующих файлов пустыми данными. В таком случае сохраните резервную копию и сначала восстановите содержимое этих вложений.
+Миграция 021 может остановиться, если в таблицах вложений уже есть старые записи без сохранённого содержимого. Не обходите такую проверку и не удаляйте существующие вложения: сначала разберите состояние данных и резервную копию.
 
-Не запускайте миграции повторно вслепую. Если часть миграций уже применялась, сначала проверьте структуру базы и пропустите уже выполненные изменения. Миграции 011 и некоторые более ранние изменения не предназначены для повторного выполнения.
+Миграция 023 добавляет текстовое поле итога встречи с пустым значением по умолчанию. Миграция 024 добавляет дату передачи задачи на тестирование и заполняет её по истории переходов. Для задач, которые никогда не передавались на тестирование, пустая дата является нормальным состоянием.
 
-Проверить, что составной первичный ключ пары заявка-задача сохранён, а старого уникального ограничения только на `task_id` больше нет:
+После успешного применения всех отсутствующих миграций:
+
+```powershell
+docker compose up -d --build backend frontend
+docker compose ps
+docker compose logs --since=5m --tail=200 backend
+```
+
+Не запускайте миграции повторно вслепую. Если часть уже применена, пропустите её. При ошибке остановитесь и проверьте базу, не запускайте следующие файлы.
+
+## 4. Проверка связей Helpdesk
+
+Проверить ограничения связи заявок и задач:
 
 ```powershell
 docker compose exec postgres psql -U defitracker_admin -d defitracker -c "SELECT conname, contype FROM pg_constraint WHERE conrelid = 'helpdesk_request_tasks'::regclass ORDER BY conname;"
 ```
 
-## 3. Создание отдельной тестовой базы
+Составной ключ пары заявка-задача должен сохраняться; отдельного ограничения уникальности только по `task_id` быть не должно.
 
-Тестовая база создаётся внутри того же контейнера PostgreSQL. Рабочая база `defitracker` и её данные при этом не удаляются и не изменяются.
+## 5. Тестовые данные в текущей базе
 
-Сначала проверьте, существует ли тестовая база:
-
-```powershell
-docker exec defitracker-postgres psql -U defitracker_admin -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='defitracker_test'"
-```
-
-Если команда вернула `1`, база уже существует — не создавайте её повторно и не перезаписывайте. Если вывода нет, создайте пустую базу и перенесите в неё только структуру рабочей базы, без пользовательских данных:
-
-```powershell
-docker exec defitracker-postgres pg_dump -U defitracker_admin -d defitracker --schema-only --no-owner -f /tmp/defitracker-schema.sql
-if ($LASTEXITCODE -ne 0) { throw "Не удалось выгрузить структуру рабочей базы" }
-
-docker exec defitracker-postgres createdb -U defitracker_admin -O defitracker_admin defitracker_test
-if ($LASTEXITCODE -ne 0) { throw "Не удалось создать тестовую базу" }
-
-docker exec defitracker-postgres psql -U defitracker_admin -d defitracker_test -v ON_ERROR_STOP=1 -f /tmp/defitracker-schema.sql
-if ($LASTEXITCODE -ne 0) { throw "Не удалось перенести структуру в тестовую базу" }
-
-docker exec defitracker-postgres psql -U defitracker_admin -d postgres -c "GRANT CONNECT, TEMPORARY ON DATABASE defitracker_test TO defitracker_app"
-docker exec defitracker-postgres psql -U defitracker_admin -d defitracker_test -c "GRANT USAGE ON SCHEMA public TO defitracker_app"
-```
-
-Выгрузка выполняется внутри контейнера, поэтому PowerShell не меняет кодировку SQL-файла. Права приложения сохраняются из структуры базы; дополнительные права выдаются соответствующими миграциями.
-
-После создания базы примените отсутствующие миграции по порядку. Миграция 013 допускает повторный запуск:
-
-```powershell
-$files = @(
-    "013_helpdesk_multiple_requests_per_task.sql",
-    "014_helpdesk_unlink_task.sql",
-    "015_helpdesk_schema_normalization.sql",
-    "016_helpdesk_attachment_delete.sql",
-    "017_task_attachments.sql",
-    "018_director_reports.sql",
-    "019_meetings_and_participants.sql",
-    "020_helpdesk_token_history.sql"
-)
-
-foreach ($file in $files) {
-    docker cp ".\database\migrations\$file" "defitracker-postgres:/tmp/$file"
-    if ($LASTEXITCODE -ne 0) { throw "Не удалось скопировать $file" }
-
-    docker exec defitracker-postgres psql -U defitracker_admin -d defitracker_test -v ON_ERROR_STOP=1 -f "/tmp/$file"
-    if ($LASTEXITCODE -ne 0) { throw "Ошибка миграции $file" }
-}
-```
-
-Чтобы backend подключался к тестовой базе только в текущем окне PowerShell:
-
-```powershell
-$env:DB_NAME = "defitracker_test"
-docker compose up -d --build backend frontend
-docker compose run --rm --no-deps backend bootstrap-admin
-```
-
-После создания администратора войдите в тестовую базу под учётной записью из корневого `.env`. В тестовой базе нет пользователей и рабочих записей, поскольку копировалась только структура.
-
-Для возврата backend к рабочей базе в этом же окне выполните:
-
-```powershell
-$env:DB_NAME = "defitracker"
-docker compose up -d --build backend frontend
-```
-
-Переключение `DB_NAME` не копирует и не удаляет данные. Не используйте `docker compose down -v`: эта команда удаляет постоянный том PostgreSQL.
-
-## 4. Полная очистка тестовой базы с сохранением статусов и приоритетов
-
-Статусы и приоритеты — PostgreSQL ENUM-типы `task_status` и `task_priority`, а не записи в таблицах-справочниках. Очистка таблиц ниже не удаляет стандартные значения ENUM и не меняет структуру схемы.
-
-Сначала убедитесь, что подключение действительно идёт к тестовой базе:
-
-```powershell
-docker compose exec postgres psql -U defitracker_admin -d defitracker_test -c "SELECT current_database();"
-```
-
-Если результат — `defitracker_test`, очистите пользовательские данные:
-
-```powershell
-docker compose exec postgres psql -v ON_ERROR_STOP=1 -U defitracker_admin -d defitracker_test -c "TRUNCATE TABLE auth_events, user_sessions, user_preferences, task_assignees, task_cycles, task_versions, task_events, task_status_history, task_comments, task_comment_versions, regular_series_assignees, regular_series_comments, regular_series_versions, regular_series_events, regular_occurrences, task_tags, tags, notifications, note_attachments, notes, helpdesk_request_attachments, helpdesk_request_events, helpdesk_request_tasks, helpdesk_submitter_notifications, helpdesk_requests, helpdesk_submitters, tasks, regular_series, users RESTART IDENTITY CASCADE;"
-```
-
-Операция удаляет учётные записи, задачи, историю, комментарии, серии, заметки, заявки, уведомления и остальные пользовательские записи. Она не удаляет ENUM-типы и их значения, таблицы, индексы, ограничения или роли PostgreSQL. Выполняйте её только для тестовой базы.
-
-После очистки пользователей нет. Создайте первого администратора:
-
-```powershell
-docker compose run --rm --no-deps backend bootstrap-admin
-```
-
-Убедитесь, что в `.env` установлено `DB_NAME=defitracker_test`, иначе команда обратится к другой базе.
-
-## 5. Загрузка стандартного тестового набора
-
-После создания первого администратора можно загрузить небольшой тестовый набор:
+Файл `database/seeds/sample_data.sql` запускается вручную и предназначен только для локальной базы `defitracker` с тестовыми данными. Перед запуском проверьте `SELECT current_database();`. Не запускайте seed на рабочем сервере.
 
 ```powershell
 docker compose cp .\database\seeds\sample_data.sql postgres:/tmp/sample_data.sql
-docker compose exec postgres psql -v ON_ERROR_STOP=1 -U defitracker_admin -d defitracker_test -f /tmp/sample_data.sql
+docker compose exec postgres psql -v ON_ERROR_STOP=1 -U defitracker_admin -d defitracker -f /tmp/sample_data.sql
 ```
 
-Seed создаёт двух демонстрационных пользователей, девять обычных задач, две серии счетов и шесть периодов этих серий (всего 15 демонстрационных задач с учётом экземпляров повторяющихся задач). Учётные записи: `demo.anna@defitracker.local` и `demo.maxim@defitracker.local`; пароль указан в README. Seed идемпотентен для собственных записей, запускается вручную и предназначен только для локальной/тестовой базы. Не запускайте его в рабочей базе.
+Seed создаёт двух демонстрационных пользователей, девять обычных задач, две серии счетов и шесть периодов этих серий. Учётные записи: `demo.anna@defitracker.local` и `demo.maxim@defitracker.local`; пароль указан в README. Seed идемпотентен для собственных записей и не перезаписывает существующие учётные записи.
 
-## 6. Удаление тестовой базы
+## 6. Восстановление из резервной копии
+
+Восстановление заменяет содержимое базы. Выполняйте его только после проверки имени файла и целевой базы. Остановите backend и скопируйте дамп в контейнер:
 
 ```powershell
-docker compose exec postgres dropdb -U defitracker_admin --if-exists defitracker_test
+docker compose stop backend
+docker compose cp .\backups\ИМЯ-КОПИИ.dump postgres:/tmp/defitracker-restore.dump
+docker compose exec postgres pg_restore -U defitracker_admin -d defitracker --clean --if-exists --no-owner /tmp/defitracker-restore.dump
+docker compose exec postgres rm -f /tmp/defitracker-restore.dump
+docker compose up -d backend
+docker compose logs --tail=100 backend
 ```
 
-Удаляется только база `defitracker_test`; рабочая база и Docker volume остаются.
+Перед восстановлением убедитесь, что роли проекта существуют. Не удаляйте Docker volume и не используйте `docker compose down -v`.
 
-## 7. Резервная копия
-
-```powershell
-New-Item -ItemType Directory -Force .\backups | Out-Null
-$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-$backupName = "defitracker-$stamp.sql"
-docker compose exec postgres pg_dump -U defitracker_admin -d defitracker -f "/tmp/$backupName"
-if ($LASTEXITCODE -ne 0) { throw "Не удалось создать резервную копию базы" }
-docker compose cp "postgres:/tmp/$backupName" ".\backups\$backupName"
-if ($LASTEXITCODE -ne 0) { throw "Не удалось скопировать резервную копию на компьютер" }
-```
-
-Не коммитьте `.env`, дампы и пароли в Git.
-
-## 8. Справочные значения статусов и приоритетов
+## 7. Справочные значения статусов и приоритетов
 
 ```powershell
 docker compose exec postgres psql -U defitracker_admin -d defitracker -c "SELECT t.typname AS enum_type, e.enumlabel AS value FROM pg_type t JOIN pg_enum e ON e.enumtypid = t.oid WHERE t.typname IN ('task_status', 'task_priority') ORDER BY t.typname, e.enumsortorder;"
