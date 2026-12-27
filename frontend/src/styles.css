@@ -1765,3 +1765,30 @@ input,textarea,select{font-size:14px}
 
 .director-report-pdf-source{display:block;position:fixed;left:-10000px;top:0;width:794px;min-height:1123px;padding:48px;background:#fff;color:#16181b;font:14px/1.55 Arial,sans-serif;z-index:-1;overflow:visible}
 .director-report-pdf-source h1{margin:0 0 12px;font-size:26px;color:#16181b}.director-report-pdf-source p{color:#333}.director-report-pdf-source h2,.director-report-pdf-source h3{color:#16181b}.director-report-pdf-source a{color:#176b62}
+
+/* Единый выбор даты и времени */
+.app-datetime-picker{display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:8px;align-items:end;min-width:0}
+.app-datetime-picker .app-date-picker,.app-datetime-picker .app-date-trigger{width:100%;min-width:0}
+.app-time-picker{display:grid;gap:4px;color:var(--text-muted);font-size:10px;font-weight:650}
+.app-time-picker input{width:100%;min-width:0;min-height:38px;padding:8px 9px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);color:var(--text)}
+.meeting-create-panel{width:min(920px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:22px}
+.meeting-create-panel .panel-heading{position:sticky;top:-22px;z-index:3;padding:10px 0;background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(16px);border-bottom:1px solid var(--border)}
+.meeting-create-panel .dialog-footer{position:sticky;bottom:-22px;z-index:3;padding:12px 0 0;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(16px);border-top:1px solid var(--border)}
+.meeting-create-panel .meeting-participant-picker,.meeting-create-panel .meeting-external-editor{padding:14px;border:1px solid var(--border);border-radius:11px;background:var(--surface-2)}
+.meeting-create-panel .meeting-participant-picker{max-height:230px;overflow:auto}
+.meeting-create-panel .meeting-participant-picker label{display:flex;align-items:center;gap:9px;padding:7px 4px;border-bottom:1px solid color-mix(in srgb,var(--border) 65%,transparent)}
+.meeting-create-panel .meeting-participant-picker label:last-of-type{border-bottom:0}
+.meeting-create-panel .meeting-participant-picker input{accent-color:var(--accent)}
+.meeting-create-panel .meeting-external-fields button{grid-column:auto}
+.meeting-list-item.is-started{border-color:color-mix(in srgb,var(--accent) 55%,var(--border));background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.meeting-list-item.is-started:before{content:'СЕЙЧАС';justify-self:start;padding:2px 6px;border-radius:4px;background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent);font-size:9px;font-weight:750;letter-spacing:.04em}
+.meeting-status{white-space:nowrap}
+.modal-backdrop{z-index:1000}
+.calendar-overflow-dialog{position:relative;z-index:1001;width:min(620px,calc(100vw - 32px));max-height:min(78dvh,760px);overflow:auto;padding:18px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--border));background:color-mix(in srgb,var(--surface) 86%,transparent);backdrop-filter:blur(22px) saturate(145%);box-shadow:0 28px 90px #0009}
+.calendar-overflow-dialog .dialog-header{position:sticky;top:-18px;z-index:4;display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin:-2px -2px 12px;padding:4px 2px 12px;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(18px);border-bottom:1px solid var(--border)}
+.calendar-overflow-dialog .icon-btn{flex:0 0 34px;width:34px;height:34px;border:1px solid var(--border);border-radius:10px;background:color-mix(in srgb,var(--surface-2) 76%,transparent)}
+.task-calendar-more{display:inline-flex;align-items:center;justify-content:center;min-height:25px;padding:4px 9px;border:1px solid color-mix(in srgb,var(--accent) 38%,var(--border));border-radius:8px;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent);font-size:10px;font-weight:700;letter-spacing:.01em;cursor:pointer;transition:background .16s,border-color .16s,transform .16s;backdrop-filter:blur(10px)}
+button.task-calendar-more:hover{background:color-mix(in srgb,var(--accent) 21%,transparent);border-color:var(--accent);transform:translateY(-1px)}
+.director-report-pdf-source{display:block;position:fixed;left:-10000px;top:0;width:794px;min-height:1123px;padding:48px;background:#fff;color:#16181b;font:14px/1.55 Arial,sans-serif;z-index:-1;overflow:visible}
+.director-report-pdf-source h1{margin:0 0 12px;font-size:26px;color:#16181b}.director-report-pdf-source p{color:#333}.director-report-pdf-source h2,.director-report-pdf-source h3{color:#16181b}.director-report-pdf-source a{color:#176b62}
+@media(max-width:680px){.meeting-create-panel{padding:14px}.app-datetime-picker{grid-template-columns:minmax(0,1fr) 100px}}
