@@ -136,6 +136,7 @@ export const api = {
   createMeeting:(input:MeetingCreateInput)=>request<Meeting>('/meetings',{method:'POST',body:JSON.stringify(input)}),
   respondMeeting:(id:string,input:MeetingResponseInput)=>request<void>('/meetings/'+encodeURIComponent(id)+'/response',{method:'PATCH',body:JSON.stringify(input)}),
   rescheduleMeeting:(id:string,input:MeetingRescheduleInput)=>request<void>('/meetings/'+encodeURIComponent(id)+'/reschedule',{method:'PATCH',body:JSON.stringify(input)}),
+  saveMeetingOutcome:(id:string,outcome:string)=>request<void>('/meetings/'+encodeURIComponent(id)+'/outcome',{method:'PATCH',body:JSON.stringify({outcome})}),
   acceptMeetingProposal:(id:string,type:'internal'|'submitter',participantId:string)=>request<void>('/meetings/'+encodeURIComponent(id)+'/proposals/'+type+'/'+encodeURIComponent(participantId)+'/accept',{method:'PATCH'}),
   uploadHelpdeskAttachment:(token:string,id:string,file:File)=>{const body=new FormData();body.append('file',file);return request<{id:string;name:string;media_type:string;size_bytes:number}>('/helpdesk/form/'+encodeURIComponent(token)+'/requests/'+encodeURIComponent(id)+'/attachments',{method:'POST',body},false)},
   deletePublicHelpdeskAttachment:(token:string,id:string,attachmentId:string)=>request<void>('/helpdesk/form/'+encodeURIComponent(token)+'/requests/'+encodeURIComponent(id)+'/attachments/'+encodeURIComponent(attachmentId),{method:'DELETE'},false),
