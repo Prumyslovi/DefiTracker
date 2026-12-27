@@ -1792,3 +1792,79 @@ button.task-calendar-more:hover{background:color-mix(in srgb,var(--accent) 21%,t
 .director-report-pdf-source{display:block;position:fixed;left:-10000px;top:0;width:794px;min-height:1123px;padding:48px;background:#fff;color:#16181b;font:14px/1.55 Arial,sans-serif;z-index:-1;overflow:visible}
 .director-report-pdf-source h1{margin:0 0 12px;font-size:26px;color:#16181b}.director-report-pdf-source p{color:#333}.director-report-pdf-source h2,.director-report-pdf-source h3{color:#16181b}.director-report-pdf-source a{color:#176b62}
 @media(max-width:680px){.meeting-create-panel{padding:14px}.app-datetime-picker{grid-template-columns:minmax(0,1fr) 100px}}
+
+
+/* Переработанные календарные представления */
+.task-calendar-resource-timeline{overflow:auto;max-width:100%;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.calendar-resource-header,.calendar-resource-row{display:grid;grid-template-columns:220px minmax(0,1fr);min-width:760px}
+.calendar-resource-header{position:sticky;top:0;z-index:5;background:var(--surface-2);border-bottom:1px solid var(--border)}
+.calendar-resource-person-heading{position:sticky;left:0;z-index:7;padding:12px 14px;color:var(--text-muted);font-size:11px;font-weight:700;background:var(--surface-2);border-right:1px solid var(--border)}
+.calendar-resource-days{display:grid;min-width:0}
+.calendar-resource-days>div{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;border-right:1px solid var(--border);font-size:11px;color:var(--text-muted)}
+.calendar-resource-days>div span{font-weight:750;color:var(--text)}
+.calendar-resource-days .is-weekend{background:color-mix(in srgb,var(--surface-3) 65%,transparent)}
+.calendar-resource-days .is-today{color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.calendar-resource-row{border-bottom:1px solid var(--border);align-items:stretch}
+.calendar-resource-person{position:sticky;left:0;z-index:3;grid-column:1;grid-row:1 / span 2;display:flex;align-items:center;gap:10px;min-height:72px;padding:10px 12px;background:var(--surface);border-right:1px solid var(--border)}
+.calendar-resource-person>span:last-child{display:flex;flex-direction:column;gap:4px;min-width:0}
+.calendar-resource-person b{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.calendar-resource-person small{font-size:10px;color:var(--text-muted)}
+.calendar-resource-lanes{grid-column:2;grid-row:1;display:grid;position:relative;align-content:start;gap:4px;min-height:38px;padding:6px 0;background:repeating-linear-gradient(to right,transparent 0,transparent calc(100% / 7 - 1px),var(--border) calc(100% / 7 - 1px),var(--border) calc(100% / 7)) }
+.period-two_weeks .calendar-resource-header,.period-two_weeks .calendar-resource-row{min-width:1180px}
+.period-two_weeks .calendar-resource-lanes{background:repeating-linear-gradient(to right,transparent 0,transparent calc(100% / 14 - 1px),var(--border) calc(100% / 14 - 1px),var(--border) calc(100% / 14))}
+.calendar-resource-cell{grid-row:1 / -1;z-index:0;min-width:0;border:0;border-radius:0;background:transparent;cursor:pointer}
+.calendar-resource-cell:hover{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.calendar-resource-task{z-index:2;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0 2px;padding:5px 8px;border:1px solid color-mix(in srgb,var(--accent) 24%,var(--border));border-radius:6px;text-align:left;font-size:10px;font-weight:650;color:var(--text);background:color-mix(in srgb,var(--accent) 15%,var(--surface-2));cursor:pointer}
+.calendar-resource-task.status-label-planned{background:color-mix(in srgb,var(--text-muted) 13%,var(--surface));border-color:color-mix(in srgb,var(--text-muted) 28%,var(--border))}
+.calendar-resource-task.status-label-in_progress{background:color-mix(in srgb,var(--info,var(--accent)) 16%,var(--surface));border-color:color-mix(in srgb,var(--info,var(--accent)) 38%,var(--border))}
+.calendar-resource-task.status-label-reassessment{background:color-mix(in srgb,var(--warning,var(--accent)) 15%,var(--surface));border-color:color-mix(in srgb,var(--warning,var(--accent)) 34%,var(--border))}
+.calendar-resource-task.status-label-testing{background:color-mix(in srgb,var(--accent) 16%,var(--surface));}
+.calendar-resource-task.status-label-successful{background:color-mix(in srgb,var(--success,var(--accent)) 15%,var(--surface));border-color:color-mix(in srgb,var(--success,var(--accent)) 34%,var(--border))}
+.calendar-resource-meetings{grid-column:2;grid-row:2;display:grid;gap:4px;padding:3px 0 7px;min-height:0}
+.calendar-resource-meetings:empty{display:none}
+.calendar-resource-meetings button{display:flex;align-items:center;gap:5px;min-width:0;margin:0 2px;padding:4px 6px;border:1px solid color-mix(in srgb,var(--accent) 24%,var(--border));border-radius:6px;background:color-mix(in srgb,var(--accent) 7%,var(--surface));color:var(--text);font-size:9px;text-align:left;overflow:hidden}
+.calendar-resource-meetings time{flex:none;color:var(--accent);font-weight:750}
+.calendar-resource-meetings span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.task-calendar-month-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,340px);gap:14px;align-items:start}
+.task-calendar-month-main{min-width:0}
+.task-calendar-month-weekdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--border);border-bottom:0;border-radius:10px 10px 0 0;background:var(--surface-2)}
+.task-calendar-month-weekdays span{text-align:center;padding:9px 4px;color:var(--text-muted);font-size:10px;font-weight:750}
+.task-calendar-month-weekdays .is-weekend{color:var(--danger)}
+.task-calendar-month-weeks{border:1px solid var(--border);border-radius:0 0 10px 10px;overflow:hidden}
+.task-calendar-month-week{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));min-height:150px;border-bottom:1px solid var(--border);isolation:isolate}
+.task-calendar-month-week:last-child{border-bottom:0}
+.task-calendar-month-day-grid,.task-calendar-month-bars{grid-column:1/-1;grid-row:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.task-calendar-month-day-grid{z-index:0;min-height:150px}
+.task-calendar-month-day{display:flex;align-items:flex-start;justify-content:space-between;min-width:0;padding:7px 6px;border:0;border-right:1px solid var(--border);background:transparent;color:var(--text);text-align:left;cursor:pointer}
+.task-calendar-month-day:last-child{border-right:0}
+.task-calendar-month-day.is-weekend{background:color-mix(in srgb,var(--danger) 4%,transparent)}
+.task-calendar-month-day.is-outside{color:var(--text-muted);opacity:.58}
+.task-calendar-month-day.is-today>span{display:grid;place-items:center;width:24px;height:24px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--accent);color:white;font-weight:800}
+.task-calendar-month-day.is-selected{background:color-mix(in srgb,var(--accent) 8%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent)}
+.task-calendar-month-day small{color:var(--text-muted);font-size:9px}
+.task-calendar-month-bars{z-index:2;align-content:start;gap:3px;min-height:0;padding:34px 0 5px;pointer-events:none}
+.task-calendar-month-bar{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0 1px;padding:4px 7px;border:0;border-radius:5px;background:color-mix(in srgb,var(--accent) 17%,var(--surface-2));color:var(--text);font-size:10px;font-weight:650;text-align:left;pointer-events:auto;cursor:pointer}
+.task-calendar-month-bar.continues-before{border-top-left-radius:0;border-bottom-left-radius:0}
+.task-calendar-month-bar.continues-after{border-top-right-radius:0;border-bottom-right-radius:0}
+.task-calendar-month-bar.status-label-planned{background:color-mix(in srgb,var(--text-muted) 17%,var(--surface-2))}
+.task-calendar-month-bar.status-label-in_progress{background:color-mix(in srgb,var(--accent) 21%,var(--surface-2))}
+.task-calendar-month-bar.status-label-reassessment{background:color-mix(in srgb,var(--warning,var(--accent)) 22%,var(--surface-2))}
+.task-calendar-month-bar.status-label-testing{background:color-mix(in srgb,var(--accent) 17%,var(--surface-2))}
+.task-calendar-month-bar.status-label-successful{background:color-mix(in srgb,var(--success,var(--accent)) 18%,var(--surface-2))}
+.task-calendar-month-overflow{grid-row:1;z-index:3;align-self:end;justify-self:start;margin:0 0 5px 4px;padding:2px 5px;border:1px solid var(--border);border-radius:5px;background:color-mix(in srgb,var(--surface) 88%,transparent);color:var(--accent);font-size:9px;cursor:pointer}
+.task-calendar-agenda{position:sticky;top:16px;max-height:min(76vh,820px);overflow:auto;padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.task-calendar-agenda>header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--border)}
+.task-calendar-agenda>header h3{margin:5px 0 0;font-size:15px;text-transform:capitalize}
+.task-calendar-agenda-section{padding:12px 0;border-bottom:1px solid var(--border)}
+.task-calendar-agenda-section:last-child{border-bottom:0}
+.task-calendar-agenda-section h4{display:flex;align-items:center;gap:7px;margin:0 0 8px;font-size:12px}
+.task-calendar-agenda-section h4 span{display:grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--surface-3);color:var(--text-muted);font-size:10px}
+.task-calendar-agenda-meeting,.task-calendar-agenda-task{display:flex;width:100%;gap:9px;padding:9px 0;border:0;border-bottom:1px solid var(--border);background:transparent;color:var(--text);text-align:left}
+.task-calendar-agenda-meeting time{flex:none;color:var(--accent);font-size:11px;font-weight:750}
+.task-calendar-agenda-meeting span,.task-calendar-agenda-task{min-width:0}
+.task-calendar-agenda-meeting span,.task-calendar-agenda-task{display:flex;flex-direction:column;gap:4px}
+.task-calendar-agenda-meeting b,.task-calendar-agenda-task b{font-size:11px;white-space:normal;overflow-wrap:anywhere}
+.task-calendar-agenda-meeting small,.task-calendar-agenda-task small{font-size:10px;color:var(--text-muted);line-height:1.4}
+.task-calendar-agenda-empty{margin:14px 0 2px;color:var(--text-muted);font-size:11px}
+@media(max-width:980px){.task-calendar-month-split{grid-template-columns:minmax(0,1fr)}.task-calendar-agenda{position:static;max-height:none}}
+@media(max-width:600px){.task-calendar-month-week{min-height:128px}.task-calendar-month-day-grid{min-height:128px}.task-calendar-month-bars{padding-top:30px}.task-calendar-month-bar{font-size:8px;padding:3px 4px}.task-calendar-agenda{padding:11px}}
