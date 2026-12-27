@@ -14,4 +14,5 @@ type Repository interface {
 	RespondSubmitter(context.Context,string,string,ResponseInput)error
 	AcceptProposal(context.Context,string,string,string,string)error
 	Reschedule(context.Context,string,string,time.Time,time.Time)error
+	SaveOutcome(context.Context,string,string,string)error
 }

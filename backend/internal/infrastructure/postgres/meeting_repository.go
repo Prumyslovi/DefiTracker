@@ -17,8 +17,8 @@ func NewMeetingRepository(pool *pgxpool.Pool)*MeetingRepository{return &MeetingR
 
 func(r *MeetingRepository)get(ctx context.Context,id string)(*meetingapp.Meeting,error){
 	var item meetingapp.Meeting
-	err:=r.pool.QueryRow(ctx,`SELECT id::text,title,purpose,description,starts_at,ends_at,status,created_by::text,created_at,updated_at FROM meetings WHERE id=$1`,id).
-		Scan(&item.ID,&item.Title,&item.Purpose,&item.Description,&item.StartsAt,&item.EndsAt,&item.Status,&item.CreatedBy,&item.CreatedAt,&item.UpdatedAt)
+	err:=r.pool.QueryRow(ctx,`SELECT id::text,title,purpose,description,starts_at,ends_at,status,created_by::text,created_at,updated_at,outcome FROM meetings WHERE id=$1`,id).
+		Scan(&item.ID,&item.Title,&item.Purpose,&item.Description,&item.StartsAt,&item.EndsAt,&item.Status,&item.CreatedBy,&item.CreatedAt,&item.UpdatedAt,&item.Outcome)
 	if errors.Is(err,pgx.ErrNoRows){return nil,meetingapp.ErrNotFound}
 	if err!=nil{return nil,fmt.Errorf("получение встречи: %w",err)}
 	item.InternalParticipants=make([]meetingapp.InternalParticipant,0)
@@ -70,13 +70,25 @@ func(r *MeetingRepository)Create(ctx context.Context,actor string,in meetingapp.
 }
 
 func(r *MeetingRepository)List(ctx context.Context,userID string)([]meetingapp.Meeting,error){
-	rows,err:=r.pool.Query(ctx,`SELECT m.id::text FROM meetings m ORDER BY m.starts_at DESC,m.id`)
+	rows,err:=r.pool.Query(ctx,`SELECT m.id::text FROM meetings m ORDER BY m.starts_at ASC,m.id`)
 	if err!=nil{return nil,err}
 	ids:=make([]string,0)
 	for rows.Next(){var id string;if err:=rows.Scan(&id);err!=nil{rows.Close();return nil,err};ids=append(ids,id)}
 	if err:=rows.Err();err!=nil{rows.Close();return nil,err};rows.Close()
 	items:=make([]meetingapp.Meeting,0,len(ids))
-	for _,id:=range ids{item,err:=r.get(ctx,id);if err!=nil{return nil,err};items=append(items,*item)}
+	for _,id:=range ids{
+		item,err:=r.get(ctx,id);if err!=nil{return nil,err}
+		// Сотрудники вне встречи видят только расписание и состав участников.
+		err=r.pool.QueryRow(ctx,"SELECT (m.created_by=$2 OR EXISTS(SELECT 1 FROM meeting_internal_participants p WHERE p.meeting_id=m.id AND p.user_id=$2)) FROM meetings m WHERE m.id=$1",id,userID).Scan(&item.IsParticipant)
+		if err!=nil{return nil,fmt.Errorf("проверка доступа к подробностям встречи: %w",err)}
+		if !item.IsParticipant{
+			item.Title="";item.Purpose="";item.Description="";item.Outcome=""
+			for i:=range item.InternalParticipants{item.InternalParticipants[i].Response="";item.InternalParticipants[i].ProposedStartAt=nil;item.InternalParticipants[i].ProposedEndAt=nil;item.InternalParticipants[i].ResponseComment="";item.InternalParticipants[i].RespondedAt=nil}
+			for i:=range item.SubmitterParticipants{item.SubmitterParticipants[i].Response="";item.SubmitterParticipants[i].ProposedStartAt=nil;item.SubmitterParticipants[i].ProposedEndAt=nil;item.SubmitterParticipants[i].ResponseComment="";item.SubmitterParticipants[i].RespondedAt=nil}
+			for i:=range item.ExternalParticipants{item.ExternalParticipants[i].Contact=""}
+		}
+		items=append(items,*item)
+	}
 	return items,nil
 }
 
@@ -90,18 +102,18 @@ func(r *MeetingRepository)ListSubmitters(ctx context.Context)([]meetingapp.Submi
 }
 
 func(r *MeetingRepository)PublicList(ctx context.Context,tokenHash string)([]meetingapp.PublicMeeting,error){
- rows,err:=r.pool.Query(ctx,`SELECT m.id::text,m.title,m.purpose,m.description,m.starts_at,m.ends_at,m.status,p.response,p.proposed_start_at,p.proposed_end_at,p.response_comment,p.responded_at FROM meetings m JOIN meeting_submitter_participants p ON p.meeting_id=m.id JOIN helpdesk_submitters s ON s.id=p.submitter_id WHERE s.is_active=TRUE AND (s.access_token_hash=$1 OR EXISTS(SELECT 1 FROM helpdesk_submitter_token_history h WHERE h.submitter_id=s.id AND h.token_hash=$1)) ORDER BY m.starts_at DESC`,tokenHash)
+ rows,err:=r.pool.Query(ctx,`SELECT m.id::text,m.title,m.purpose,m.description,m.starts_at,m.ends_at,m.status,p.response,p.proposed_start_at,p.proposed_end_at,p.response_comment,p.responded_at,m.outcome FROM meetings m JOIN meeting_submitter_participants p ON p.meeting_id=m.id JOIN helpdesk_submitters s ON s.id=p.submitter_id WHERE s.is_active=TRUE AND (s.access_token_hash=$1 OR EXISTS(SELECT 1 FROM helpdesk_submitter_token_history h WHERE h.submitter_id=s.id AND h.token_hash=$1)) ORDER BY m.starts_at DESC`,tokenHash)
  if err!=nil{return nil,err}
  defer rows.Close()
  items:=make([]meetingapp.PublicMeeting,0)
- for rows.Next(){var item meetingapp.PublicMeeting;if err:=rows.Scan(&item.ID,&item.Title,&item.Purpose,&item.Description,&item.StartsAt,&item.EndsAt,&item.Status,&item.MyResponse,&item.ProposedStartAt,&item.ProposedEndAt,&item.ResponseComment,&item.RespondedAt);err!=nil{return nil,err};items=append(items,item)}
+ for rows.Next(){var item meetingapp.PublicMeeting;if err:=rows.Scan(&item.ID,&item.Title,&item.Purpose,&item.Description,&item.StartsAt,&item.EndsAt,&item.Status,&item.MyResponse,&item.ProposedStartAt,&item.ProposedEndAt,&item.ResponseComment,&item.RespondedAt,&item.Outcome);err!=nil{return nil,err};items=append(items,item)}
  return items,rows.Err()
 }
 
 func(r *MeetingRepository)RespondInternal(ctx context.Context,userID,meetingID string,in meetingapp.ResponseInput)error{
 	tx,err:=r.pool.Begin(ctx);if err!=nil{return err};defer tx.Rollback(ctx)
 	var creator,title string
-	err=tx.QueryRow(ctx,`SELECT m.created_by::text,m.title FROM meetings m JOIN meeting_internal_participants p ON p.meeting_id=m.id WHERE m.id=$1 AND p.user_id=$2 AND m.status='scheduled'`,meetingID,userID).Scan(&creator,&title)
+	err=tx.QueryRow(ctx,`SELECT m.created_by::text,m.title FROM meetings m JOIN meeting_internal_participants p ON p.meeting_id=m.id WHERE m.id=$1 AND p.user_id=$2 AND m.status='scheduled' AND m.ends_at>NOW()`,meetingID,userID).Scan(&creator,&title)
 	if errors.Is(err,pgx.ErrNoRows){return meetingapp.ErrNotFound};if err!=nil{return err}
 	tag,err:=tx.Exec(ctx,`UPDATE meeting_internal_participants SET response=$3,proposed_start_at=$4,proposed_end_at=$5,response_comment=$6,responded_at=NOW() WHERE meeting_id=$1 AND user_id=$2`,meetingID,userID,in.Response,in.ProposedStartAt,in.ProposedEndAt,in.Comment)
 	if err!=nil{return err};if tag.RowsAffected()==0{return meetingapp.ErrNotFound}
@@ -118,7 +130,7 @@ func(r *MeetingRepository)RespondInternal(ctx context.Context,userID,meetingID s
 func(r *MeetingRepository)RespondSubmitter(ctx context.Context,tokenHash,meetingID string,in meetingapp.ResponseInput)error{
 	tx,err:=r.pool.Begin(ctx);if err!=nil{return err};defer tx.Rollback(ctx)
 	var creator,title,submitterID string
-	err=tx.QueryRow(ctx,`SELECT m.created_by::text,m.title,s.id::text FROM meetings m JOIN meeting_submitter_participants p ON p.meeting_id=m.id JOIN helpdesk_submitters s ON s.id=p.submitter_id WHERE m.id=$1 AND s.is_active=TRUE AND (s.access_token_hash=$2 OR EXISTS(SELECT 1 FROM helpdesk_submitter_token_history h WHERE h.submitter_id=s.id AND h.token_hash=$2)) AND m.status='scheduled'`,meetingID,tokenHash).Scan(&creator,&title,&submitterID)
+	err=tx.QueryRow(ctx,`SELECT m.created_by::text,m.title,s.id::text FROM meetings m JOIN meeting_submitter_participants p ON p.meeting_id=m.id JOIN helpdesk_submitters s ON s.id=p.submitter_id WHERE m.id=$1 AND s.is_active=TRUE AND (s.access_token_hash=$2 OR EXISTS(SELECT 1 FROM helpdesk_submitter_token_history h WHERE h.submitter_id=s.id AND h.token_hash=$2)) AND m.status='scheduled' AND m.ends_at>NOW()`,meetingID,tokenHash).Scan(&creator,&title,&submitterID)
 	if errors.Is(err,pgx.ErrNoRows){return meetingapp.ErrNotFound};if err!=nil{return err}
 	tag,err:=tx.Exec(ctx,`UPDATE meeting_submitter_participants SET response=$3,proposed_start_at=$4,proposed_end_at=$5,response_comment=$6,responded_at=NOW() WHERE meeting_id=$1 AND submitter_id=$2`,meetingID,submitterID,in.Response,in.ProposedStartAt,in.ProposedEndAt,in.Comment)
 	if err!=nil{return err};if tag.RowsAffected()==0{return meetingapp.ErrNotFound}
@@ -134,7 +146,7 @@ func(r *MeetingRepository)AcceptProposal(ctx context.Context,actorID,meetingID,p
  tx,err:=r.pool.Begin(ctx);if err!=nil{return err};defer tx.Rollback(ctx)
  var title string
  var organizerID string
- err=tx.QueryRow(ctx,`SELECT m.created_by::text,m.title FROM meetings m WHERE m.id=$1 AND m.status='scheduled' FOR UPDATE`,meetingID).Scan(&organizerID,&title)
+ err=tx.QueryRow(ctx,`SELECT m.created_by::text,m.title FROM meetings m WHERE m.id=$1 AND m.status='scheduled' AND m.ends_at>NOW() FOR UPDATE`,meetingID).Scan(&organizerID,&title)
  if errors.Is(err,pgx.ErrNoRows){return meetingapp.ErrNotFound};if err!=nil{return err}
  if organizerID!=actorID{return meetingapp.ErrForbidden}
  var starts,ends interface{}
@@ -157,12 +169,25 @@ func(r *MeetingRepository)AcceptProposal(ctx context.Context,actorID,meetingID,p
  return tx.Commit(ctx)
 }
 
+
+func(r *MeetingRepository)SaveOutcome(ctx context.Context,actorID,meetingID,outcome string)error{
+	tx,err:=r.pool.Begin(ctx);if err!=nil{return err};defer tx.Rollback(ctx)
+	var organizerID,status string
+	var finished bool
+	err=tx.QueryRow(ctx,"SELECT created_by::text,status,ends_at<=NOW() FROM meetings WHERE id=$1 FOR UPDATE",meetingID).Scan(&organizerID,&status,&finished)
+	if errors.Is(err,pgx.ErrNoRows){return meetingapp.ErrNotFound};if err!=nil{return err}
+	if organizerID!=actorID{return meetingapp.ErrForbidden}
+	if status!="scheduled"||!finished{return meetingapp.ErrConflict}
+	if _,err=tx.Exec(ctx,"UPDATE meetings SET outcome=$2,updated_at=NOW() WHERE id=$1",meetingID,outcome);err!=nil{return fmt.Errorf("сохранение итога встречи: %w",err)}
+	return tx.Commit(ctx)
+}
+
 var _ meetingapp.Repository=(*MeetingRepository)(nil)
 
 func(r *MeetingRepository)Reschedule(ctx context.Context,actorID,meetingID string,startsAt,endsAt time.Time)error{
 	tx,err:=r.pool.Begin(ctx);if err!=nil{return err};defer tx.Rollback(ctx)
 	var organizerID,title string
-	err=tx.QueryRow(ctx,`SELECT created_by::text,title FROM meetings WHERE id=$1 AND status='scheduled' FOR UPDATE`,meetingID).Scan(&organizerID,&title)
+	err=tx.QueryRow(ctx,`SELECT created_by::text,title FROM meetings WHERE id=$1 AND status='scheduled' AND ends_at>NOW() FOR UPDATE`,meetingID).Scan(&organizerID,&title)
 	if errors.Is(err,pgx.ErrNoRows){return meetingapp.ErrNotFound};if err!=nil{return err}
 	if organizerID!=actorID{return meetingapp.ErrForbidden}
 	if _,err=tx.Exec(ctx,`UPDATE meetings SET starts_at=$2,ends_at=$3,updated_at=NOW() WHERE id=$1`,meetingID,startsAt,endsAt);err!=nil{return fmt.Errorf("перенос встречи: %w",err)}

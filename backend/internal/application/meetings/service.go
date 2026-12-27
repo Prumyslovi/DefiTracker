@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"defitracker/internal/domain"
 )
@@ -85,4 +86,10 @@ func(s *Service)AcceptProposal(ctx context.Context,actorID,meetingID,participant
 func(s *Service)Reschedule(ctx context.Context,actorID,meetingID string,startsAt,endsAt time.Time)error{
 	if !domain.ValidUUID(actorID)||!domain.ValidUUID(meetingID)||startsAt.IsZero()||endsAt.IsZero()||!endsAt.After(startsAt)||endsAt.Sub(startsAt)>24*time.Hour{return ErrInvalidInput}
 	return s.repo.Reschedule(ctx,actorID,meetingID,startsAt,endsAt)
+}
+
+// SaveOutcome позволяет организатору заполнить или исправить итог только после окончания встречи.
+func(s *Service)SaveOutcome(ctx context.Context,actorID,meetingID,outcome string)error{
+	if !domain.ValidUUID(actorID)||!domain.ValidUUID(meetingID)||!utf8.ValidString(outcome)||strings.ContainsRune(outcome,'\x00')||utf8.RuneCountInString(outcome)>50000{return ErrInvalidInput}
+	return s.repo.SaveOutcome(ctx,actorID,meetingID,strings.TrimSpace(outcome))
 }

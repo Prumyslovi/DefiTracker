@@ -45,6 +45,12 @@ func(h *MeetingHandler)AcceptProposal(c *gin.Context){
  if err:=h.service.AcceptProposal(c.Request.Context(),c.GetString("user_id"),c.Param("id"),c.Param("participant_type"),c.Param("participant_id"));err!=nil{meetingError(c,err);return}
  c.Status(http.StatusNoContent)
 }
+func(h *MeetingHandler)SaveOutcome(c *gin.Context){
+	var input struct{Outcome string `json:"outcome"`}
+	if err:=c.ShouldBindJSON(&input);err!=nil{c.JSON(http.StatusBadRequest,gin.H{"error":"Проверьте текст итога встречи."});return}
+	if err:=h.service.SaveOutcome(c.Request.Context(),c.GetString("user_id"),c.Param("id"),input.Outcome);err!=nil{meetingError(c,err);return}
+	c.Status(http.StatusNoContent)
+}
 func(h *MeetingHandler)PublicList(c *gin.Context){
 	items,err:=h.service.PublicList(c.Request.Context(),tokenHash(c.Param("token")))
 	if err!=nil{meetingError(c,err);return}
