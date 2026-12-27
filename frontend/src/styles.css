@@ -1706,3 +1706,16 @@ input,textarea,select{font-size:14px}
 @media(prefers-reduced-motion:reduce){.dashboard-primary-grid>.dashboard-work-widget{animation:none}.dashboard-work-row,.dashboard-employee-button,.helpdesk-state-item{transition:none}}
 
 .analytics-kpi-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+
+
+/* Диаграмма ближайших сроков на панели команды */
+.deadline-chart{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));align-items:end;gap:5px;min-height:155px;padding:12px 4px 0}
+.deadline-chart-column{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;min-width:0;height:145px}
+.deadline-chart-column>b{font-size:10px;font-variant-numeric:tabular-nums;color:var(--text-muted)}
+.deadline-chart-stack{display:flex;flex-direction:column;justify-content:flex-end;width:min(100%,24px);min-height:2px;max-height:112px;overflow:hidden;border-radius:4px 4px 0 0;transition:height .2s ease}
+.deadline-chart-stack>i{display:block;width:100%;min-height:2px}
+.deadline-chart-column>small{font-size:9px;color:var(--text-muted);white-space:nowrap}
+.deadline-chart-legend{display:flex;flex-wrap:wrap;gap:8px 14px;padding-top:10px;border-top:1px solid var(--border)}
+.deadline-chart-legend>span{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--text-muted)}
+.deadline-chart-legend i{width:8px;height:8px;border-radius:2px}
+@media(max-width:680px){.deadline-chart{gap:2px}.deadline-chart-column>small{font-size:8px}}
