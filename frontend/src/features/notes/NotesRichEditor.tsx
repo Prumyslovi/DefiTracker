@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {EditorContent,useEditor,NodeViewContent,NodeViewWrapper,ReactNodeViewRenderer,type NodeViewProps} from '@tiptap/react'
 import CodeBlock from '@tiptap/extension-code-block'
 import TaskList from '@tiptap/extension-task-list'
@@ -33,6 +33,7 @@ function detectReference(editor:any,onTrigger?:Props['onReferenceTrigger']){
  onTrigger({kind,query:match[2]??'',from:$from.pos-match[0].length,to:$from.pos})
 }
 export function NotesRichEditor({value,onChange,onOpen,onReferenceTrigger,pendingReference,onReferenceInserted}:Props){
+ const lastEmittedValue=useRef(value)
  const editor=useEditor({
   immediatelyRender:false,
   extensions:[StarterKit.configure({link:{openOnClick:false},codeBlock:false}),NotesCodeBlock,TaskList,TaskItem.configure({nested:true}),Markdown],
@@ -42,13 +43,15 @@ export function NotesRichEditor({value,onChange,onOpen,onReferenceTrigger,pendin
    attributes:{class:'notes-rich-editor-content',role:'textbox','aria-label':'Текст заметки','data-placeholder':'Запишите мысль…'},
    handleClick:(_view,_pos,event)=>{const anchor=(event.target as HTMLElement).closest('a');const match=anchor?.getAttribute('href')?.match(/^#(task|person|request|note):([0-9a-f-]{36})$/i);if(match){event.preventDefault();onOpen?.(match[1].toLowerCase(),match[2]);return true}return false},
   },
-  onUpdate:({editor})=>{onChange(toStoredMarkdown(editor.getMarkdown()));detectReference(editor,onReferenceTrigger)},
+  onUpdate:({editor})=>{const next=toStoredMarkdown(editor.getMarkdown());lastEmittedValue.current=next;onChange(next);detectReference(editor,onReferenceTrigger)},
   onSelectionUpdate:({editor})=>detectReference(editor,onReferenceTrigger),
  })
  useEffect(()=>{
   if(!editor)return
+  if(value===lastEmittedValue.current)return
   const normalized=toEditorMarkdown(value)
-  if(editor.getMarkdown()!==normalized)editor.commands.setContent(normalized,{contentType:'markdown',emitUpdate:false})
+  editor.commands.setContent(normalized,{contentType:'markdown',emitUpdate:false})
+  lastEmittedValue.current=value
  },[editor,value])
  useEffect(()=>{
   if(!editor||!pendingReference)return
