@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, CircleAlert, Circle, Play, RefreshCw, FlaskConical, CheckCircle2, Ban, LayoutGrid, Link2, List, MoreHorizontal, Pencil, Plus, SlidersHorizontal, Users, X, Save } from 'lucide-react'
+import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, CircleAlert, CirclePlay, ClipboardPenLine, FlaskConical, BadgeCheck, CircleX, LayoutGrid, Link2, List, MoreHorizontal, Pencil, Plus, SlidersHorizontal, Users, X, Save } from 'lucide-react'
 import { api, getStoredUser } from '../../api'
 import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type HistoryItem, type Priority, type Task, type TaskStatus, type User, type Note } from '../../types'
 import { PageHeading } from '../../shared/ui/PageHeading'
@@ -34,7 +34,7 @@ function historyEventLabel(value: string) {
   return labels[value] ?? 'Изменение задачи'
 }
 function localDateKey(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
-function TaskStatusIcon({status}:{status:TaskStatus}){const icons={planned:Circle,in_progress:Play,reassessment:RefreshCw,testing:FlaskConical,successful:CheckCircle2,not_relevant:Ban};const Icon=icons[status];return <Icon size={12} className={'calendar-task-status-icon status-'+status} aria-hidden="true"/>}
+function TaskStatusIcon({status}:{status:TaskStatus}){const icons={planned:CalendarClock,in_progress:CirclePlay,reassessment:ClipboardPenLine,testing:FlaskConical,successful:BadgeCheck,not_relevant:CircleX};const Icon=icons[status];return <Icon size={14} strokeWidth={2.2} className={'calendar-task-status-icon status-'+status} aria-hidden="true"/>}
 function TaskDescription({value}:{value:string}) {
   return <div className="task-description-rich"><NoteBody content={value} onOpen={(kind,id)=>{
     if(kind==='note')window.dispatchEvent(new CustomEvent('defitracker:open-note',{detail:{id}}))
