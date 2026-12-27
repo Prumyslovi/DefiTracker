@@ -6,6 +6,7 @@ import {api,getStoredUser} from '../../api'
 import type {Note} from '../../types'
 import {NotesRichEditor} from './NotesRichEditor'
 import {FileAttachmentList} from '../../shared/ui/FileAttachmentList'
+import {isPreviewableAttachment,openAttachmentBlob} from '../../shared/lib/attachments'
 type Draft={title:string;content:string;color:string;is_pinned:boolean}
 type Win={key:string;noteId:string;draft:Draft;attachments:Note['attachments'];x:number;y:number;minimized:boolean;editingTitle:boolean;z:number;dirty:boolean}
 type PendingRef={key:string;kind:'task'|'person'|'request';id:string;label:string;from:number;to:number;token:number}
@@ -52,7 +53,11 @@ export function NotesWindowHost(){
  async function ensureSaved(w:Win){if(w.noteId)return w.noteId;const n=await api.saveNote('',w.draft);patch(w.key,{noteId:n.id,attachments:n.attachments,dirty:false});qc.invalidateQueries({queryKey:['notes']});return n.id}
  async function upload(w:Win,file:File){try{const id=await ensureSaved(w);const a=await api.uploadNoteAttachment(id,file);patch(w.key,{attachments:[...w.attachments,a]});qc.invalidateQueries({queryKey:['notes']})}catch(e){setError(e instanceof Error?e.message:'Не удалось прикрепить файл.')}}
  async function deleteAttachment(w:Win,a:Note['attachments'][number]){try{await api.deleteNoteAttachment(w.noteId,a.id);patch(w.key,{attachments:w.attachments.filter(item=>item.id!==a.id)});qc.invalidateQueries({queryKey:['notes']})}catch{setError('Не удалось удалить вложение.')}}
- async function openAttachment(w:Win,a:Note['attachments'][number]){const viewable=['image/png','image/jpeg','image/gif','image/webp','image/bmp','application/pdf','text/plain','text/csv'].includes(a.media_type);const popup=viewable?window.open('about:blank','_blank'):null;try{const blob=await api.downloadNoteAttachment(w.noteId,a.id);const url=URL.createObjectURL(blob);if(viewable&&popup){popup.opener=null;popup.location.href=url;window.setTimeout(()=>URL.revokeObjectURL(url),60000)}else{popup?.close();const link=document.createElement('a');link.href=url;link.download=a.name;link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000)}}catch{popup?.close();setError('Не удалось открыть вложение.')}}
+ async function openAttachment(w:Win,a:Note['attachments'][number]){
+  const popup=isPreviewableAttachment(a.media_type)?window.open('about:blank','_blank'):null
+  try{const blob=await api.downloadNoteAttachment(w.noteId,a.id);openAttachmentBlob(blob,a.name,a.media_type,popup)}
+  catch{popup?.close();setError('Не удалось открыть вложение.')}
+ }
  function insertLink(w:Win,kind:string,id:string,label:string){const safe=label.replaceAll('\\',' ').replaceAll(']',' ').replaceAll('|',' ');if(picker?.key===w.key&&picker.from!==undefined&&picker.to!==undefined){setPendingReference({key:w.key,kind:kind as PendingRef['kind'],id,label:safe,from:picker.from,to:picker.to,token:Date.now()})}else{const token='[['+kind+':'+id+'|'+safe+']]';patch(w.key,{draft:{...w.draft,content:w.draft.content+(w.draft.content?'\n':'')+token},dirty:true})}setPicker(null)}
 
 

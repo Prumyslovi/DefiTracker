@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { isPreviewableAttachment, openAttachmentBlob } from '../lib/attachments'
 import { FileText, Paperclip, X, ChevronDown, ChevronUp } from 'lucide-react'
 
 export interface FileAttachment {
@@ -26,22 +27,8 @@ function formatSize(bytes: number): string {
 }
 
 function previewSelectedFile(file: File) {
-  const url = URL.createObjectURL(file)
-  const previewable = file.type.startsWith('image/') && file.type !== 'image/svg+xml'
-    || file.type === 'application/pdf'
-  const opened = previewable ? window.open(url, '_blank') : null
-  if (opened) {
-    opened.opener = null
-  } else {
-    const link = document.createElement('a')
-    link.href = url
-    link.download = file.name
-    link.rel = 'noopener'
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-  }
-  window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  const popup = isPreviewableAttachment(file.type) ? window.open('about:blank', '_blank') : null
+  openAttachmentBlob(file, file.name, file.type, popup)
 }
 
 export function FileAttachmentList({

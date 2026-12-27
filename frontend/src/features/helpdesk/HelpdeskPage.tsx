@@ -6,6 +6,7 @@ import {api,fetchAllTasks} from '../../api'
 import type {HelpdeskRequest,HelpdeskStatus} from '../../types'
 import {DatePicker} from '../../shared/ui/DatePicker'
 import {FileAttachmentList} from '../../shared/ui/FileAttachmentList'
+import {isPreviewableAttachment,openAttachmentBlob} from '../../shared/lib/attachments'
 import {NotesRichEditor} from '../notes/NotesRichEditor'
 import {NoteBody} from '../notes/NotesWindowHost'
 
@@ -69,7 +70,7 @@ export function HelpdeskPage(){
    <div className="helpdesk-detail-body">
     <div className="helpdesk-detail-field helpdesk-full helpdesk-description-field"><b>Суть задачи или проблемы</b><NotesRichEditor value={editDescription} onChange={setEditDescription} onOpen={(kind,id)=>window.dispatchEvent(new CustomEvent('defitracker:open-'+kind,{detail:{id}}))}/></div>
     <div className="helpdesk-detail-field helpdesk-impact-field"><label>Влияние<select value={editImpact} onChange={e=>setEditImpact(e.target.value)}><option value="financial_risk">Риск финансовых потерь</option><option value="work_blocked">Невозможно работать</option><option value="regulatory">Нормативные требования</option><option value="time_optimization">Оптимизация времени</option><option value="work_convenience">Удобство работы</option></select></label></div>
-    <div className="helpdesk-detail-field helpdesk-full"><b>Вложения</b>{requestUploadError&&<p className="form-error">{requestUploadError}</p>}<FileAttachmentList items={selected.attachments??[]} onOpen={async item=>{const viewable=['image/png','image/jpeg','image/gif','image/webp','application/pdf','text/plain','text/csv'].includes(item.media_type);const popup=viewable?window.open('about:blank','_blank'):null;try{const blob=await api.downloadHelpdeskAttachment(selected.id,item.id);const url=URL.createObjectURL(blob);if(viewable&&popup){popup.opener=null;popup.location.href=url;window.setTimeout(()=>URL.revokeObjectURL(url),60000)}else{popup?.close();const link=document.createElement('a');link.href=url;link.download=item.name;link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000)}}catch{popup?.close();setRequestUploadError('Не удалось открыть вложение.')}}} onRemove={async item=>{try{await api.deleteHelpdeskAttachment(selected.id,item.id);const updated=await api.helpdeskRequest(selected.id);setSelected(updated);qc.invalidateQueries({queryKey:['helpdesk','requests']});qc.invalidateQueries({queryKey:['dashboard-helpdesk']})}catch{setRequestUploadError('Не удалось удалить вложение.')}}} onAdd={async files=>{let failed=0;for(const file of files){try{await api.uploadHelpdeskRequestAttachment(selected.id,file)}catch{failed++}}const updated=await api.helpdeskRequest(selected.id);setSelected(updated);setRequestUploadError(failed?'Не удалось загрузить часть файлов. Проверьте размер и повторите добавление.':'');qc.invalidateQueries({queryKey:['helpdesk','requests']});qc.invalidateQueries({queryKey:['dashboard-helpdesk']})}}/></div>
+    <div className="helpdesk-detail-field helpdesk-full"><b>Вложения</b>{requestUploadError&&<p className="form-error">{requestUploadError}</p>}<FileAttachmentList items={selected.attachments??[]} onOpen={async item=>{const popup=isPreviewableAttachment(item.media_type)?window.open('about:blank','_blank'):null;try{const blob=await api.downloadHelpdeskAttachment(selected.id,item.id);openAttachmentBlob(blob,item.name,item.media_type,popup)}catch{popup?.close();setRequestUploadError('Не удалось открыть вложение.')}}} onRemove={async item=>{try{await api.deleteHelpdeskAttachment(selected.id,item.id);const updated=await api.helpdeskRequest(selected.id);setSelected(updated);qc.invalidateQueries({queryKey:['helpdesk','requests']});qc.invalidateQueries({queryKey:['dashboard-helpdesk']})}catch{setRequestUploadError('Не удалось удалить вложение.')}}} onAdd={async files=>{let failed=0;for(const file of files){try{await api.uploadHelpdeskRequestAttachment(selected.id,file)}catch{failed++}}const updated=await api.helpdeskRequest(selected.id);setSelected(updated);setRequestUploadError(failed?'Не удалось загрузить часть файлов. Проверьте размер и повторите добавление.':'');qc.invalidateQueries({queryKey:['helpdesk','requests']});qc.invalidateQueries({queryKey:['dashboard-helpdesk']})}}/></div>
     <div className="helpdesk-detail-field helpdesk-full helpdesk-created-at"><b>Дата создания</b><span>{date(selected.submitted_at)}</span></div>
     <div className="helpdesk-detail-field helpdesk-full"><label>Комментарий для разработчика (внутренний)<textarea rows={4} maxLength={50000} value={editDeveloperNote} onChange={e=>setEditDeveloperNote(e.target.value)} placeholder="Технические детали, ожидаемое поведение, ограничения и критерии проверки. Видно только ИТ-отделу."/></label></div>
     {(['new','under_review','accepted','deferred'].includes(selected.status))&&<div className="helpdesk-detail-field helpdesk-save-details"><button className="button primary" disabled={!editTitle.trim()||!editDescription.trim()||updateDetails.isPending} onClick={()=>updateDetails.mutate()}>{updateDetails.isPending?'Сохраняем…':'Сохранить уточнённые детали'}</button></div>}
@@ -94,17 +95,9 @@ export function PublicHelpdeskForm(){
  const publicRequests=myRequests.data?.items??[]
  const requestHistory=[...publicRequests,...sentRequests.filter(item=>!publicRequests.some(current=>current.id===item.id))]
  async function openPublicAttachment(requestId:string,item:{id:string;name:string;media_type:string}){
-  try{
-   const blob=await api.downloadPublicHelpdeskAttachment(token,requestId,item.id)
-   const url=URL.createObjectURL(blob)
-   const previewable=(item.media_type.startsWith('image/')&&item.media_type!=='image/svg+xml')||item.media_type==='application/pdf'
-   if(previewable){
-    const opened=window.open(url,'_blank')
-    if(opened)opened.opener=null
-    else{const link=document.createElement('a');link.href=url;link.download=item.name;link.rel='noopener';document.body.appendChild(link);link.click();link.remove()}
-   }else{const link=document.createElement('a');link.href=url;link.download=item.name;link.rel='noopener';document.body.appendChild(link);link.click();link.remove()}
-   window.setTimeout(()=>URL.revokeObjectURL(url),60_000)
-  }catch{setAttachmentError('Не удалось открыть вложение. Попробуйте ещё раз.')}
+  const popup=isPreviewableAttachment(item.media_type)?window.open('about:blank','_blank'):null
+  try{const blob=await api.downloadPublicHelpdeskAttachment(token,requestId,item.id);openAttachmentBlob(blob,item.name,item.media_type,popup)}
+  catch{popup?.close();setAttachmentError('Не удалось открыть вложение. Попробуйте ещё раз.')}
  }
  async function addPublicAttachments(requestId:string,newFiles:File[]){
   const failed:File[]=[]

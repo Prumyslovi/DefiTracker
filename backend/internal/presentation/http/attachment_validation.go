@@ -130,7 +130,7 @@ func readAttachmentUpload(c *gin.Context) (*attachmentUpload, int, string) {
 		return nil, http.StatusRequestEntityTooLarge, "Размер файла превышает 50 МБ."
 	}
 
-	mediaType := http.DetectContentType(data)
+	mediaType := strings.Split(http.DetectContentType(data), ";")[0]
 	name := normalizeAttachmentName(header.Filename)
 	if isUnsafeAttachment(header.Filename, mediaType) || isUnsafeAttachment(name, mediaType) {
 		return nil, http.StatusUnsupportedMediaType, "Этот тип файла нельзя прикрепить."

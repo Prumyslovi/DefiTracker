@@ -7,6 +7,7 @@ import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type HistoryItem, type Priori
 import { PageHeading } from '../../shared/ui/PageHeading'
 import { DatePicker } from '../../shared/ui/DatePicker'
 import { FileAttachmentList } from '../../shared/ui/FileAttachmentList'
+import { isPreviewableAttachment, openAttachmentBlob } from '../../shared/lib/attachments'
 import { priorityClass } from './taskStyles'
 import { NotesRichEditor } from '../notes/NotesRichEditor'
 import { NoteBody } from '../notes/NotesWindowHost'
@@ -513,13 +514,10 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
     setAttachmentError(failed?'Не удалось загрузить часть файлов. Проверьте размер и повторите добавление.':'')
   }
   async function openTaskAttachment(item:{id:string;name:string;media_type:string}) {
-    const viewable=['image/png','image/jpeg','image/gif','image/webp','application/pdf','text/plain','text/csv'].includes(item.media_type)
-    const popup=viewable?window.open('about:blank','_blank'):null
+    const popup=isPreviewableAttachment(item.media_type)?window.open('about:blank','_blank'):null
     try {
       const blob=await api.downloadTaskAttachment(currentTask.id,item.id)
-      const url=URL.createObjectURL(blob)
-      if(viewable&&popup){popup.opener=null;popup.location.href=url;window.setTimeout(()=>URL.revokeObjectURL(url),60000)}
-      else{popup?.close();const link=document.createElement('a');link.href=url;link.download=item.name;link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000)}
+      openAttachmentBlob(blob,item.name,item.media_type,popup)
     }catch{popup?.close();setAttachmentError('Не удалось открыть вложение.')}
   }
   async function removeTaskAttachment(item:{id:string}) {
