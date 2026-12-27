@@ -8,7 +8,7 @@ import {NoteBody} from '../notes/NotesWindowHost'
 import {toLocalDate} from '../../shared/lib/date'
 
 const REPORT_STATUSES:TaskStatus[]=['successful','testing','planned','in_progress']
-const REPORT_STATUS_TITLES:Record<TaskStatus,string>={successful:'Выполнено',testing:'Выполнено — ожидает проверки',planned:'Планирование',in_progress:'В работе',reassessment:'Переоценка',not_relevant:'Неактуально'}
+const REPORT_STATUS_TITLES:Record<TaskStatus,string>={successful:'Выполнено',testing:'Выполнено — ожидает результатов и обратной связи',planned:'Планирование',in_progress:'В работе',reassessment:'Переоценка',not_relevant:'Неактуально'}
 
 function buildDirectorReport(month:string,completedTasks:MonthlyReportTask[],tasks:Task[],users:Array<{id:string;first_name:string;last_name:string}>,selectedStatuses:TaskStatus[]):string {
   const monthDate=new Date(month+'-01T00:00:00')
