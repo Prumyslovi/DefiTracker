@@ -59,12 +59,23 @@ func (r *DirectorReportRepository) ListMonthlyCompletedTasks(ctx context.Context
 	end := start.AddDate(0, 1, 0)
 	rows, err := r.pool.Query(ctx, `
 		WITH completed_cycles AS (
-			SELECT c.task_id, c.cycle_number,
-				CASE WHEN c.completed_at >= $1 AND c.completed_at < $2 THEN 'successful' ELSE 'testing' END AS status,
-				CASE WHEN c.completed_at >= $1 AND c.completed_at < $2 THEN c.completed_at ELSE c.testing_at END AS finished_at
+			SELECT c.task_id, c.cycle_number, 'successful'::text AS status, c.completed_at AS finished_at
 			FROM task_cycles c
-			WHERE (c.completed_at >= $1 AND c.completed_at < $2)
-			   OR (c.testing_at >= $1 AND c.testing_at < $2)
+			WHERE c.completed_at >= $1 AND c.completed_at < $2
+			  AND EXISTS (
+				SELECT 1 FROM task_status_history h
+				WHERE h.cycle_id=c.id AND h.new_status='successful'
+				  AND h.created_at >= $1 AND h.created_at < $2
+			  )
+			UNION ALL
+			SELECT c.task_id, c.cycle_number, 'testing'::text AS status, c.testing_at AS finished_at
+			FROM task_cycles c
+			WHERE c.testing_at >= $1 AND c.testing_at < $2
+			  AND NOT EXISTS (
+				SELECT 1 FROM task_status_history h
+				WHERE h.cycle_id=c.id AND h.created_at>c.testing_at AND h.created_at<$2
+				  AND h.new_status NOT IN ('testing','successful')
+			  )
 		), latest_cycle AS (
 			SELECT DISTINCT ON (task_id) task_id, cycle_number, status, finished_at
 			FROM completed_cycles
