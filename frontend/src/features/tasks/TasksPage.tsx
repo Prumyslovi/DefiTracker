@@ -182,8 +182,6 @@ export function TasksPage(p: {
   const calendarTaskEnd=(task:Task)=>dateValue(task.planned_due_date)||dateValue(task.planned_start_date)
   const calendarRangeStart=calendarDateKey(calendarRange.start)
   const calendarRangeEnd=calendarDateKey(calendarRange.end)
-  const calendarGridRangeStart=calendarDateKey(calendarRange.gridStart)
-  const calendarGridRangeEnd=calendarDateKey(calendarRange.gridEnd)
   const calendarHeading=calendarPeriod==='month'?calendarMonth.toLocaleDateString('ru-RU',{month:'long',year:'numeric'}):calendarPeriod==='year'?String(calendarMonth.getFullYear()):calendarPeriod==='day'?calendarMonth.toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long',year:'numeric'}):calendarDateKey(calendarRange.start).split('-').reverse().join('.')+' — '+calendarDateKey(calendarRange.end).split('-').reverse().join('.')
   function shiftCalendar(direction:number){
     if(calendarPeriod==='custom'){
