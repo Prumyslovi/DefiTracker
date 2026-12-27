@@ -1473,6 +1473,7 @@ input,textarea,select{font-size:14px}
 @media(max-width:680px){.director-report-filters{grid-template-columns:1fr}}
 
 .director-report-saved{margin:0;color:var(--text-muted);font-size:10px}
+.director-report-dirty{margin:0;color:var(--warning);font-size:10px;font-weight:650}
 .director-report-editor{min-height:320px;border:1px solid var(--border);border-radius:9px;overflow:hidden;background:var(--surface-2)}
 .director-report-editor .notes-rich-editor{min-height:320px}
 .director-report-editor .notes-rich-editor-content{min-height:270px;padding:14px;outline:none}
@@ -1518,6 +1519,11 @@ input,textarea,select{font-size:14px}
 .meeting-time-card b{font-size:12px}
 .meeting-time-card small{font-size:10px;color:var(--text-muted)}
 .meeting-description{margin:0;white-space:pre-wrap;font-size:12px;line-height:1.55}
+.meeting-outcome-section,.meeting-outcome-editor{display:grid;gap:10px;padding:12px;border:1px solid var(--border);border-radius:9px;background:var(--surface-2)}
+.meeting-outcome-section h3,.meeting-outcome-editor .meeting-response-actions>b{margin:0;font-size:12px}
+.meeting-outcome-section .note-body{min-width:0}
+.meeting-outcome-editor .notes-rich-editor{min-height:180px}
+.meeting-outcome-editor .notes-rich-editor-content{min-height:130px}
 .meeting-participant-section{display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--border)}
 .meeting-participant-section h3{display:flex;align-items:center;gap:6px;margin:0;font-size:12px}
 .meeting-participant-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:11px}

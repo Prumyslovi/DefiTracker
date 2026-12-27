@@ -102,7 +102,7 @@ func(r *MeetingRepository)ListSubmitters(ctx context.Context)([]meetingapp.Submi
 }
 
 func(r *MeetingRepository)PublicList(ctx context.Context,tokenHash string)([]meetingapp.PublicMeeting,error){
- rows,err:=r.pool.Query(ctx,`SELECT m.id::text,m.title,m.purpose,m.description,m.starts_at,m.ends_at,m.status,p.response,p.proposed_start_at,p.proposed_end_at,p.response_comment,p.responded_at,m.outcome FROM meetings m JOIN meeting_submitter_participants p ON p.meeting_id=m.id JOIN helpdesk_submitters s ON s.id=p.submitter_id WHERE s.is_active=TRUE AND (s.access_token_hash=$1 OR EXISTS(SELECT 1 FROM helpdesk_submitter_token_history h WHERE h.submitter_id=s.id AND h.token_hash=$1)) ORDER BY m.starts_at DESC`,tokenHash)
+ rows,err:=r.pool.Query(ctx,`SELECT m.id::text,m.title,m.purpose,m.description,m.starts_at,m.ends_at,m.status,p.response,p.proposed_start_at,p.proposed_end_at,p.response_comment,p.responded_at,m.outcome FROM meetings m JOIN meeting_submitter_participants p ON p.meeting_id=m.id JOIN helpdesk_submitters s ON s.id=p.submitter_id WHERE s.is_active=TRUE AND (s.access_token_hash=$1 OR EXISTS(SELECT 1 FROM helpdesk_submitter_token_history h WHERE h.submitter_id=s.id AND h.token_hash=$1)) ORDER BY m.starts_at ASC`,tokenHash)
  if err!=nil{return nil,err}
  defer rows.Close()
  items:=make([]meetingapp.PublicMeeting,0)
