@@ -84,6 +84,7 @@ export function DirectorReportPanel(){
     setSelectedStatuses(current=>checked?[...new Set([...current,status])]:current.filter(item=>item!==status))
   }
   async function generate(){
+    if(content!==savedContent&&!window.confirm('Сформировать новый черновик и заменить несохранённый текст?'))return
     const [taskResult,directoryResult,completedResult]=await Promise.all([tasks.refetch(),directory.refetch(),completedTasks.refetch()])
     if(taskResult.isError||directoryResult.isError||completedResult.isError||!taskResult.data||!directoryResult.data||!completedResult.data)return
     const users=directoryResult.data.items.filter(user=>selectedUserIds===null||selectedUserIds.includes(user.id))
