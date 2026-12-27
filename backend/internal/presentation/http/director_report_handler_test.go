@@ -85,11 +85,11 @@ func TestMonthlyReportIncludesSuccessfulAndTestingWorkFromSelectedMonth(t *testi
 	}
 	var taskIDs []string
 	t.Cleanup(func() {
-		if len(taskIDs) > 0 {
-			_, _ = adminPool.Exec(context.Background(), `DELETE FROM task_status_history WHERE task_id=ANY($1::uuid[])`, taskIDs)
-			_, _ = adminPool.Exec(context.Background(), `DELETE FROM task_assignees WHERE task_id=ANY($1::uuid[])`, taskIDs)
-			_, _ = adminPool.Exec(context.Background(), `DELETE FROM task_cycles WHERE task_id=ANY($1::uuid[])`, taskIDs)
-			_, _ = adminPool.Exec(context.Background(), `DELETE FROM tasks WHERE id=ANY($1::uuid[])`, taskIDs)
+		for _, taskID := range taskIDs {
+			_, _ = adminPool.Exec(context.Background(), `DELETE FROM task_status_history WHERE task_id=$1`, taskID)
+			_, _ = adminPool.Exec(context.Background(), `DELETE FROM task_assignees WHERE task_id=$1`, taskID)
+			_, _ = adminPool.Exec(context.Background(), `DELETE FROM task_cycles WHERE task_id=$1`, taskID)
+			_, _ = adminPool.Exec(context.Background(), `DELETE FROM tasks WHERE id=$1`, taskID)
 		}
 		_, _ = adminPool.Exec(context.Background(), `DELETE FROM users WHERE id=$1`, actor)
 	})
