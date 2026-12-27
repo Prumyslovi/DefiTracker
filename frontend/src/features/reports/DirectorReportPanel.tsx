@@ -39,7 +39,7 @@ function buildDirectorReport(month:string,completedTasks:MonthlyReportTask[],tas
       lines.push('### '+group.title)
       if(selected.length===0)lines.push('- Нет задач')
       for(const task of selected){
-        lines.push('- **'+task.title+'**'+(task.status==='testing'?' *(работа выполнена, ожидается проверка и обратная связь)*':''))
+        lines.push('- '+task.title+(task.status==='testing'?' (работа выполнена, ожидается проверка и обратная связь)':''))
         if(task.description.trim())lines.push('  '+task.description.trim().replace(/\n/g,'\n  '))
       }
       lines.push('')
@@ -51,7 +51,7 @@ function buildDirectorReport(month:string,completedTasks:MonthlyReportTask[],tas
     for(let index=0;index<groups.length;index++){
       lines.push('### '+groups[index].title)
       if(unassigned[index].length===0)lines.push('- Нет задач')
-      for(const task of unassigned[index]){lines.push('- **'+task.title+'**'+(task.status==='testing'?' *(работа выполнена, ожидается проверка и обратная связь)*':''));if(task.description.trim())lines.push('  '+task.description.trim().replace(/\n/g,'\n  '))}
+      for(const task of unassigned[index]){lines.push('- '+task.title+(task.status==='testing'?' (работа выполнена, ожидается проверка и обратная связь)':''));if(task.description.trim())lines.push('  '+task.description.trim().replace(/\n/g,'\n  '))}
       lines.push('')
     }
   }
