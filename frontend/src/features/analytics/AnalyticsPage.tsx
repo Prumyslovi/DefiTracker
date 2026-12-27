@@ -164,7 +164,7 @@ function HelpdeskWidget({ requests, loading, error, onOpen }: {
   </button>)
   return <section className="panel dashboard-work-widget">
     <header><div><h2>Заявки, требующие внимания</h2><p className="muted">Новые, рассматриваемые и отложенные с наступившим напоминанием</p></div><b>{loading || error ? '—' : requests.length}</b></header>
-    {loading ? <p className="muted">Загружаем заявки…</p> : error ? <p className="form-error">Не удалось загрузить заявки.</p> : requests.length === 0 ? null : <>{rows(requests.slice(0, 4))}{requests.length > 4 && <button type="button" className="dashboard-widget-more" onClick={() => setExpanded(true)}>Ещё ({requests.length - 4})</button>}</>}
+    {loading ? <p className="muted">Загружаем заявки…</p> : error ? <p className="form-error">Не удалось загрузить заявки.</p> : requests.length === 0 ? null : <>{rows(requests.slice(0, 4))}{requests.length > 4 && <button type="button" className="task-calendar-more" onClick={() => setExpanded(true)}>Ещё ({requests.length - 4})</button>}</>}
     {expanded && <ExpandedWidgetDialog title="Заявки, требующие внимания" onClose={() => setExpanded(false)}>{rows(requests)}</ExpandedWidgetDialog>}
   </section>
 }
