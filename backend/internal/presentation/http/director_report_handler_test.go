@@ -29,6 +29,7 @@ func TestDirectorReportCanBeSavedAndUpdatedPostgres(t *testing.T) {
 	if err:=appPool.Ping(ctx);err!=nil{t.Fatal(err)}
 	var actor string
 	if err:=adminPool.QueryRow(ctx,`INSERT INTO users(email,password_hash,first_name,last_name,role,is_active) VALUES('report-'||gen_random_uuid()::text||'@example.test','test-hash','Тест','Отчётов','admin',TRUE) RETURNING id::text`).Scan(&actor);err!=nil{t.Fatal(err)}
+	t.Cleanup(func(){_,_=adminPool.Exec(context.Background(),`DELETE FROM users WHERE id=$1`,actor)})
 	previousMode:=gin.Mode();gin.SetMode(gin.TestMode);t.Cleanup(func(){gin.SetMode(previousMode)})
 	handler:=NewDirectorReportHandler(reportsapp.NewService(postgres.NewDirectorReportRepository(appPool)))
 	router:=gin.New()

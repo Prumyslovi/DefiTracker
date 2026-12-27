@@ -736,6 +736,7 @@ CREATE TABLE IF NOT EXISTS meetings (
     title VARCHAR(255) NOT NULL,
     purpose TEXT NOT NULL DEFAULT '',
     description TEXT NOT NULL DEFAULT '',
+    outcome TEXT NOT NULL DEFAULT '',
     starts_at TIMESTAMPTZ NOT NULL,
     ends_at TIMESTAMPTZ NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'scheduled'

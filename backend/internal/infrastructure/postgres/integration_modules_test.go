@@ -390,6 +390,14 @@ func TestMeetingInvitationsResponsesAndReschedulePostgres(t *testing.T) {
 		VALUES('Анна','Заявитель','ИТ',encode(gen_random_bytes(32),'hex'),$1)
 		RETURNING id::text,access_token_hash
 	`,creator).Scan(&submitterID,&tokenHash);err!=nil{t.Fatalf("создание заявителя: %v",err)}
+	t.Cleanup(func(){
+		cleanupCtx:=context.Background()
+		_,_=pool.Exec(cleanupCtx,`DELETE FROM notifications WHERE user_id IN ($1,$2,$3) OR meeting_id IN (SELECT id FROM meetings WHERE created_by=$1)`,creator,invitee,outsider)
+		_,_=pool.Exec(cleanupCtx,`DELETE FROM helpdesk_submitter_notifications WHERE submitter_id=$1 OR meeting_id IN (SELECT id FROM meetings WHERE created_by=$2)`,submitterID,creator)
+		_,_=pool.Exec(cleanupCtx,`DELETE FROM meetings WHERE created_by=$1`,creator)
+		_,_=pool.Exec(cleanupCtx,`DELETE FROM helpdesk_submitters WHERE id=$1`,submitterID)
+		_,_=pool.Exec(cleanupCtx,`DELETE FROM users WHERE id IN ($1,$2,$3)`,creator,invitee,outsider)
+	})
 
 	repository:=NewMeetingRepository(appPool)
 	service:=meetingapp.NewService(repository)
@@ -419,6 +427,8 @@ func TestMeetingInvitationsResponsesAndReschedulePostgres(t *testing.T) {
 	if len(items)!=1{t.Fatalf("ожидалась одна встреча у организатора, получено %d",len(items))}
 	outsiderItems,err:=repository.List(ctx,outsider);if err!=nil{t.Fatal(err)}
 	if len(outsiderItems)!=1{t.Fatalf("встречи должны быть видны всей команде для тайм-менеджмента: %+v",outsiderItems)}
+	if outsiderItems[0].IsParticipant||outsiderItems[0].Title!=""||outsiderItems[0].Purpose!=""||outsiderItems[0].Description!=""||outsiderItems[0].Outcome!=""{t.Fatalf("посторонний сотрудник не должен видеть подробности встречи: %+v",outsiderItems[0])}
+	if len(outsiderItems[0].InternalParticipants)!=2||len(outsiderItems[0].ExternalParticipants)!=1||outsiderItems[0].ExternalParticipants[0].Contact!=""{t.Fatalf("постороннему сотруднику доступен только состав участников без контактных данных: %+v",outsiderItems[0])}
 	if !items[0].StartsAt.Equal(start){t.Fatalf("время изменилось до одобрения организатором: %s",items[0].StartsAt)}
 	if err:=service.AcceptProposal(ctx,creator,created.ID,"internal",invitee);err!=nil{t.Fatalf("одобрение переноса организатором: %v",err)}
 	items,err=repository.List(ctx,creator);if err!=nil{t.Fatal(err)}
@@ -474,6 +484,18 @@ func TestMeetingInvitationsResponsesAndReschedulePostgres(t *testing.T) {
 		t.Fatalf("участник встречи отсутствует в нагрузке команды: %+v", dashboard.EmployeeLoad)
 	}
 	if err:=service.RespondInternal(ctx,invitee,created.ID,meetingapp.ResponseInput{Response:"not_attending"});err!=nil{t.Fatalf("отказ от встречи: %v",err)}
+	if err:=service.SaveOutcome(ctx,creator,created.ID,"Слишком рано");err!=meetingapp.ErrConflict{t.Fatalf("итог нельзя сохранять до окончания встречи: %v",err)}
+	if _,err:=pool.Exec(ctx,`UPDATE meetings SET starts_at=NOW()-INTERVAL '2 hours',ends_at=NOW()-INTERVAL '1 hour' WHERE id=$1`,created.ID);err!=nil{t.Fatal(err)}
+	if err:=service.SaveOutcome(ctx,invitee,created.ID,"Итог встречи");err!=meetingapp.ErrForbidden{t.Fatalf("заполнять итог может только организатор, получено: %v",err)}
+	if err:=service.SaveOutcome(ctx,creator,created.ID,"## Принятые решения\\n\\n- Согласован план");err!=nil{t.Fatalf("сохранение итога завершённой встречи: %v",err)}
+	items,err=repository.List(ctx,creator);if err!=nil{t.Fatal(err)}
+	if items[0].Outcome!="## Принятые решения\\n\\n- Согласован план"{t.Fatalf("итог не сохранён: %q",items[0].Outcome)}
+	publicItems,err=service.PublicList(ctx,tokenHash);if err!=nil{t.Fatal(err)}
+	if publicItems[0].Outcome!=items[0].Outcome{t.Fatalf("участник не получил сохранённый итог: %+v",publicItems[0])}
+	if err:=service.RespondInternal(ctx,invitee,created.ID,meetingapp.ResponseInput{Response:"attending"});err!=meetingapp.ErrNotFound{t.Fatalf("после завершения нельзя менять ответы: %v",err)}
+	if err:=service.Reschedule(ctx,creator,created.ID,directStart,directEnd);err!=meetingapp.ErrNotFound{t.Fatalf("после завершения нельзя переносить встречу: %v",err)}
+	if err:=service.RespondSubmitter(ctx,tokenHash,created.ID,meetingapp.ResponseInput{Response:"attending"});err!=meetingapp.ErrNotFound{t.Fatalf("заявитель не может отвечать после встречи: %v",err)}
+
 	dashboard,err=NewAnalyticsRepository(appPool).Dashboard(ctx,invitee,meetingDate,meetingDate)
 	if err!=nil{t.Fatalf("повторная загрузка аналитики после отказа: %v",err)}
 	for _,employee:=range dashboard.EmployeeLoad{if employee.UserID==invitee&&(employee.MeetingsCount!=0||employee.MeetingsMinutes!=0||employee.MeetingsByResponse["not_attending"]!=1){t.Fatalf("отказавшаяся встреча не должна занимать время сотрудника: %+v",employee)}}
