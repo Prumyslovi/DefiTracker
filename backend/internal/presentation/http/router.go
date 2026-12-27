@@ -21,9 +21,15 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
 	router := gin.New()
 	meetingHandler := NewMeetingHandler(meetingapp.NewService(postgres.NewMeetingRepository(pool)))
 	attachmentService := attachmentsapp.NewService(postgres.NewAttachmentRepository(pool))
-	taskHandler.attachments = attachmentService
-	notesHandler.attachments = attachmentService
-	helpdeskHandler.attachments = attachmentService
+	if taskHandler != nil {
+		taskHandler.attachments = attachmentService
+	}
+	if notesHandler != nil {
+		notesHandler.attachments = attachmentService
+	}
+	if helpdeskHandler != nil {
+		helpdeskHandler.attachments = attachmentService
+	}
 
 	if err := router.SetTrustedProxies(nil); err != nil {
 		panic(err)
