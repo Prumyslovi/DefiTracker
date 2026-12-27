@@ -64,8 +64,15 @@ export function MeetingsPage({user}:{user:User}){
   setExternalParticipants(items=>[...items,{...externalDraft,first_name,last_name}])
   setExternalDraft({company:'',first_name:'',last_name:'',contact:''})
  }
+ const allMeetings=meetings.data?.items??[]
+ const now=new Date()
+ const weekStart=new Date(now);weekStart.setDate(now.getDate()-(now.getDay()+6)%7);weekStart.setHours(0,0,0,0)
+ const weekEnd=new Date(weekStart);weekEnd.setDate(weekStart.getDate()+5)
+ const todayCount=allMeetings.filter(item=>new Date(item.starts_at).toDateString()===now.toDateString()).length
+ const weekCount=allMeetings.filter(item=>new Date(item.starts_at)>=weekStart&&new Date(item.starts_at)<weekEnd).length
  return <div className="page-stack">
   <PageHeading title="Встречи" subtitle="Приглашения, ответы участников и предложения переноса"/>
+  <div className="meeting-summary-grid"><article><span>Всего встреч</span><b>{allMeetings.length}</b></article><article><span>Сегодня</span><b>{todayCount}</b></article><article><span>На этой рабочей неделе</span><b>{weekCount}</b></article></div>
   <div className="meetings-toolbar"><button className="button primary" onClick={()=>setShowCreate(value=>!value)}><Plus size={15}/> Создать встречу</button></div>
   {showCreate&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setShowCreate(false)}}><section className="filter-modal meeting-create-panel" role="dialog" aria-modal="true" aria-label="Новая встреча">
    <div className="panel-heading"><div><h2>Новая встреча</h2><p className="muted">Укажите время и добавьте внутренние, Helpdesk и внешние контакты.</p></div><button className="icon-btn" onClick={()=>setShowCreate(false)} aria-label="Закрыть"><X size={17}/></button></div>
@@ -81,7 +88,7 @@ export function MeetingsPage({user}:{user:User}){
    </div>
    {create.error&&<p className="form-error">Не удалось создать встречу. Проверьте даты и список участников.</p>}
    <div className="dialog-footer"><button className="button secondary" onClick={()=>setShowCreate(false)}>Отмена</button><button className="button primary" disabled={!title.trim()||!startsAt||!endsAt||new Date(startsAt).getTime()<=Date.now()||new Date(endsAt)<=new Date(startsAt)||create.isPending} onClick={()=>create.mutate()}>{create.isPending?'Создаём…':'Создать встречу'}</button></div>
-  </section>}
+  </section></div>}
   <div className="meetings-layout">
    <section className="panel meetings-list-panel"><div className="panel-heading"><h2>Все встречи</h2><span>{meetings.data?.items.length??0}</span></div>
     {meetings.isLoading?<p className="muted">Загружаем встречи…</p>:meetings.error?<p className="form-error">Не удалось загрузить встречи.</p>:(meetings.data?.items??[]).length===0?<p className="muted">Пока нет встреч.</p>:(meetings.data?.items??[]).map(meeting=><button type="button" className={'meeting-list-item'+(selectedId===meeting.id?' active':'')+(new Date(meeting.starts_at)<=new Date()&&new Date(meeting.ends_at)>new Date()?' is-started':new Date(meeting.starts_at)>new Date()&&new Date(meeting.starts_at).getTime()-Date.now()<=2*60*60*1000?' is-soon':'')} key={meeting.id} onClick={()=>setSearchParams({meeting:meeting.id})}><b>{meeting.is_participant?meeting.title:'Встреча'}</b><span><CalendarClock size={13}/>{formatMeetingTime(meeting.starts_at)}</span><small>{meeting.internal_participants.length+meeting.submitter_participants.length+meeting.external_participants.length} участников</small></button>)}
