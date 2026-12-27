@@ -44,7 +44,15 @@ func TestNormalizeAttachmentName(t *testing.T) {
 		}
 	}
 	longName := strings.Repeat("я", 260) + ".pdf"
-	if got := normalizeAttachmentName(longName); len([]rune(got)) != 255 {
-		t.Errorf("длина нормализованного имени = %d, ожидалось 255 символов", len([]rune(got)))
+	normalized := normalizeAttachmentName(longName)
+	if len([]rune(normalized)) != 255 {
+		t.Errorf("длина нормализованного имени = %d, ожидалось 255 символов", len([]rune(normalized)))
+	}
+	if !strings.HasSuffix(normalized, ".pdf") {
+		t.Errorf("расширение файла потеряно при нормализации: %q", normalized)
+	}
+	dangerousLongName := strings.Repeat("a", 260) + ".exe"
+	if !isUnsafeAttachment(dangerousLongName, "application/octet-stream") {
+		t.Fatal("опасное расширение в длинном имени должно блокироваться")
 	}
 }

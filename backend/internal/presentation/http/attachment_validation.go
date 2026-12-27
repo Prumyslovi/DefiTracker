@@ -63,7 +63,12 @@ func normalizeAttachmentName(name string) string {
 	}
 	runes := []rune(name)
 	if len(runes) > 255 {
-		name = string(runes[:255])
+		extension := []rune(path.Ext(name))
+		if len(extension) < 255 {
+			name = string(runes[:255-len(extension)]) + string(extension)
+		} else {
+			name = string(runes[:255])
+		}
 	}
 	return name
 }
@@ -125,9 +130,9 @@ func readAttachmentUpload(c *gin.Context) (*attachmentUpload, int, string) {
 		return nil, http.StatusRequestEntityTooLarge, "Размер файла превышает 50 МБ."
 	}
 
-	name := normalizeAttachmentName(header.Filename)
 	mediaType := http.DetectContentType(data)
-	if isUnsafeAttachment(name, mediaType) {
+	name := normalizeAttachmentName(header.Filename)
+	if isUnsafeAttachment(header.Filename, mediaType) || isUnsafeAttachment(name, mediaType) {
 		return nil, http.StatusUnsupportedMediaType, "Этот тип файла нельзя прикрепить."
 	}
 	sum := sha256.Sum256(data)
