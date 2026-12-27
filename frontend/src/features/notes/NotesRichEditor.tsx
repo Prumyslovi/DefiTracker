@@ -5,7 +5,7 @@ import TaskList from '@tiptap/extension-task-list'
 import TaskItem from '@tiptap/extension-task-item'
 import StarterKit from '@tiptap/starter-kit'
 import {Markdown} from '@tiptap/markdown'
-import {Bold,Underline as UnderlineIcon,List,ListOrdered,ListTodo,Code} from 'lucide-react'
+import {Bold,Underline as UnderlineIcon,List,ListOrdered,ListTodo,Code,IndentIncrease,IndentDecrease} from 'lucide-react'
 
 type ReferenceKind='task'|'person'|'request'
 type ReferenceTrigger={kind:ReferenceKind;query:string;from:number;to:number}
@@ -65,6 +65,9 @@ export function NotesRichEditor({value,onChange,onOpen,onReferenceTrigger,pendin
    <button type="button" title="Нумерованный список" aria-label="Нумерованный список" className={editor.isActive('orderedList')?'active':''} onClick={()=>editor.chain().focus().toggleOrderedList().run()}><ListOrdered size={15}/></button>
    <button type="button" title="Чек-лист" aria-label="Чек-лист" className={editor.isActive('taskList')?'active':''} onClick={()=>editor.chain().focus().toggleTaskList().run()}><ListTodo size={15}/></button>
    <button type="button" title="Блок кода" aria-label="Блок кода" className={editor.isActive('codeBlock')?'active':''} onClick={()=>editor.chain().focus().toggleCodeBlock().run()}><Code size={15}/></button>
+   <select aria-label="Размер текста" title="Размер текста" className="notes-toolbar-select" value={editor.isActive('heading',{level:1})?'large':editor.isActive('heading',{level:2})?'medium':editor.isActive('heading',{level:3})?'small':'normal'} onChange={event=>{const value=event.target.value;if(value==='normal')editor.chain().focus().setParagraph().run();else editor.chain().focus().toggleHeading({level:value==='large'?1:value==='medium'?2:3}).run()}}><option value="normal">Обычный</option><option value="large">Крупный</option><option value="medium">Средний</option><option value="small">Небольшой</option></select>
+   <button type="button" title="Увеличить отступ списка" aria-label="Увеличить отступ" onClick={()=>editor.chain().focus().sinkListItem('listItem').run()}><IndentIncrease size={15}/></button>
+   <button type="button" title="Уменьшить отступ списка" aria-label="Уменьшить отступ" onClick={()=>editor.chain().focus().liftListItem('listItem').run()}><IndentDecrease size={15}/></button>
   </div>
   <EditorContent editor={editor}/>
  </div>
