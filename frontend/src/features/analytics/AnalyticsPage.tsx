@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { AlertTriangle, CalendarDays, Clock3, ClipboardList, ListTodo } from 'lucide-react'
+import { AlertTriangle, Ban, CalendarClock, CalendarDays, CheckCircle2, Circle, Clock3, ClipboardList, FlaskConical, ListTodo, Play, RefreshCw } from 'lucide-react'
 import { api, fetchAllTasks, getStoredUser } from '../../api'
 import { PRIORITY_LABELS, STATUSES, STATUS_LABELS, type Dashboard, type HelpdeskRequest, type Meeting, type Priority, type Task, type TaskStatus } from '../../types'
 import { PageHeading } from '../../shared/ui/PageHeading'
@@ -15,6 +15,7 @@ const PRIORITY_COLORS: Record<Priority, string> = {
   undefined: '#8290A3', low: '#8290A3', normal: '#4C9BE8', high: '#E4A84F', critical: '#E46D78',
 }
 const MEETING_STATUS_LABELS = { scheduled: 'Запланировано', cancelled: 'Отменено' }
+function DashboardTaskStatusIcon({status}:{status:TaskStatus}){const icons={planned:Circle,in_progress:Play,reassessment:RefreshCw,testing:FlaskConical,successful:CheckCircle2,not_relevant:Ban};const Icon=icons[status];return <Icon size={12} className={'calendar-task-status-icon status-'+status} aria-hidden="true"/>}
 const MEETING_STATUS_COLORS = { scheduled: '#4C9BE8', cancelled: '#8290A3' }
 const MEETING_RESPONSE_LABELS = { pending: 'Ожидает ответа', attending: 'Подтверждено', not_attending: 'Отказ', time_proposed: 'Предложен перенос' }
 const MEETING_RESPONSE_COLORS = { pending: '#8290A3', attending: '#35B58A', not_attending: '#E46D78', time_proposed: '#E4A84F' }
@@ -130,7 +131,7 @@ function TaskWidget({ title, description, tasks, loading, error, onOpen }: {
 }) {
   const [expanded, setExpanded] = useState(false)
   const rows = (items: Task[]) => items.map(task => <button type="button" className="dashboard-work-row" key={task.id} onClick={() => { setExpanded(false); onOpen(task.id) }}>
-    <span><b>{task.title}</b><small>{STATUS_LABELS[task.status]} · {PRIORITY_LABELS[task.priority]}{task.planned_due_date ? ' · срок ' + String(task.planned_due_date).slice(0, 10) : ' · без срока'}</small></span>
+    <span><b><DashboardTaskStatusIcon status={task.status}/>{task.title}</b><small>{STATUS_LABELS[task.status]} · {PRIORITY_LABELS[task.priority]}{task.planned_due_date ? ' · срок ' + String(task.planned_due_date).slice(0, 10) : ' · без срока'}</small></span>
     <i className={`priority-dot priority-${task.priority}`}/>
   </button>)
   return <section className="panel dashboard-work-widget">
@@ -146,7 +147,7 @@ function MeetingWidget({ title, description, meetings, loading, error, onOpen }:
 }) {
   const [expanded, setExpanded] = useState(false)
   const rows = (items: Meeting[]) => items.map(meeting => <button type="button" className="dashboard-work-row" key={meeting.id} onClick={() => { setExpanded(false); onOpen(meeting.id) }}>
-    <span><b>{meeting.title}</b><small>{new Date(meeting.starts_at).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })} · {Math.round((new Date(meeting.ends_at).getTime() - new Date(meeting.starts_at).getTime()) / 60000)} мин.</small></span>
+    <span><b><CalendarClock size={13}/>{meeting.title}</b><small>{new Date(meeting.starts_at).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })} · {Math.round((new Date(meeting.ends_at).getTime() - new Date(meeting.starts_at).getTime()) / 60000)} мин.</small></span>
   </button>)
   return <section className="panel dashboard-work-widget">
     <header><div><h2>{title}</h2><p className="muted">{description}</p></div><b>{loading || error ? '—' : meetings.length}</b></header>
