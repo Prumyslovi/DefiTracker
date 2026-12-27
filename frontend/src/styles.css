@@ -1927,3 +1927,5 @@ button.task-calendar-more:hover{background:color-mix(in srgb,var(--accent) 21%,t
 .task-calendar-agenda-actions>.button{min-width:0;white-space:normal;line-height:1.2;padding:8px 9px}
 .calendar-task-status-icon.status-planned{color:#8290A3}.calendar-task-status-icon.status-in_progress{color:#4C9BE8}.calendar-task-status-icon.status-reassessment{color:#E4A84F}.calendar-task-status-icon.status-testing{color:#A78BFA}.calendar-task-status-icon.status-successful{color:#35B58A}.calendar-task-status-icon.status-not_relevant{color:#697386}
 .task-calendar-agenda-meeting b,.task-calendar-agenda-task b{display:flex;align-items:center;gap:6px;min-width:0}
+
+.dashboard-work-row b{display:flex;align-items:center;gap:7px;min-width:0}.dashboard-work-row b svg{flex:none}.meeting-list-item b{display:flex;align-items:center;gap:7px;min-width:0}.meeting-list-item b svg{flex:none;color:#4C9BE8}
