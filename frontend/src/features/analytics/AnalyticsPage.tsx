@@ -210,8 +210,7 @@ export function AnalyticsPage() {
     const rank: Record<string, number> = { critical: 0, high: 1, normal: 2, low: 3, undefined: 4 }
     return (rank[a.priority] ?? 4) - (rank[b.priority] ?? 4) || dueOrder(a, b)
   }
-  const focusUserId = employee || currentUser?.id || ''
-  const focusTasks = allTasks.filter(task => focusUserId && task.assignee_ids.includes(focusUserId) && isOpenTask(task)).sort(dueOrder)
+  const focusTasks = teamTasks.filter(task => isOpenTask(task)).sort(dueOrder)
   const hotTasks = teamTasks.filter(task => isOpenTask(task) && (
     ['critical', 'high'].includes(task.priority) || Boolean(task.planned_due_date && String(task.planned_due_date).slice(0, 10) < today)
   )).sort(urgencyOrder)
@@ -221,10 +220,6 @@ export function AnalyticsPage() {
   const teamMeetings = (meetingsQuery.data?.items ?? []).filter(meeting => !employee || meeting.internal_participants.some(person => person.user_id === employee && person.response !== 'not_attending'))
   const upcomingMeetings = teamMeetings.filter(meeting => meeting.status === 'scheduled' && new Date(meeting.starts_at).getTime() >= Date.now() && new Date(meeting.starts_at).getTime() <= deadlineLimit.getTime()).sort((a, b) => a.starts_at.localeCompare(b.starts_at))
   const todayMeetings = teamMeetings.filter(meeting => meeting.status === 'scheduled' && toLocalDate(new Date(meeting.starts_at)) === today)
-  const rescheduledMeetings = teamMeetings.filter(meeting => meeting.status === 'scheduled' && (
-    meeting.internal_participants.some(person => person.response === 'time_proposed') ||
-    meeting.submitter_participants.some(person => person.response === 'time_proposed')
-  )).sort((a, b) => a.starts_at.localeCompare(b.starts_at))
   const allRequests = helpdeskQuery.data?.items ?? []
   const now = Date.now()
   const requestsNeedingAttention = allRequests.filter(request =>
