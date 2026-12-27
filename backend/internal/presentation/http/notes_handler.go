@@ -1,6 +1,6 @@
 package http
-import("errors";"net/http";"time";notesapp "defitracker/internal/application/notes";"defitracker/internal/domain";"github.com/gin-gonic/gin";"github.com/jackc/pgx/v5";"github.com/jackc/pgx/v5/pgxpool")
-type NotesHandler struct{service *notesapp.Service;pool *pgxpool.Pool}
+import("errors";"net/http";"time";notesapp "defitracker/internal/application/notes";attachmentsapp "defitracker/internal/application/attachments";"defitracker/internal/domain";"github.com/gin-gonic/gin";"github.com/jackc/pgx/v5/pgxpool")
+type NotesHandler struct{service *notesapp.Service;pool *pgxpool.Pool;attachments *attachmentsapp.Service}
 func NewNotesHandler(s *notesapp.Service,p *pgxpool.Pool)*NotesHandler{return &NotesHandler{service:s,pool:p}}
 func(h *NotesHandler)List(c *gin.Context){items,err:=h.service.List(c.Request.Context(),c.GetString("user_id"));if err!=nil{c.JSON(500,gin.H{"error":"notes operation failed"});return};c.JSON(200,gin.H{"items":items})}
 func(h *NotesHandler)Get(c *gin.Context){n,err:=h.service.Get(c.Request.Context(),c.GetString("user_id"),c.Param("id"));if err!=nil{notesError(c,err);return};c.JSON(200,n)}
@@ -44,25 +44,30 @@ func(h *NotesHandler)Upload(c *gin.Context) {
 		c.JSON(status, gin.H{"error": message})
 		return
 	}
-	var attachmentID string
-	err := h.pool.QueryRow(c.Request.Context(), `
-		INSERT INTO note_attachments(note_id,owner_id,storage_key,original_name,media_type,size_bytes,sha256,data)
-		VALUES($1,$2,gen_random_uuid()::text,$3,$4,$5,$6,$7)
-		RETURNING id::text
-	`, id, c.GetString("user_id"), upload.Name, upload.MediaType, upload.Size, upload.SHA256, upload.Data).Scan(&attachmentID)
+	result, err := h.attachments.Upload(c.Request.Context(), attachmentsapp.NoteKind, id, c.GetString("user_id"), "", *upload)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Не удалось сохранить вложение заметки."})
+		attachmentError(c, err)
 		return
 	}
-	c.JSON(http.StatusCreated, gin.H{
-		"id": attachmentID, "name": upload.Name, "media_type": upload.MediaType, "size_bytes": upload.Size,
-	})
+	c.JSON(http.StatusCreated, result)
 }
-func(h *NotesHandler)DeleteAttachment(c *gin.Context){
- tag,err:=h.pool.Exec(c.Request.Context(),`DELETE FROM note_attachments a USING notes n WHERE a.id=$1 AND a.note_id=$2 AND n.id=a.note_id AND n.owner_id=$3 AND n.deleted_at IS NULL`,c.Param("attachment_id"),c.Param("id"),c.GetString("user_id"))
- if err!=nil{c.JSON(500,gin.H{"error":"attachment deletion failed"});return}
- if tag.RowsAffected()==0{c.JSON(404,gin.H{"error":"attachment not found"});return}
- c.Status(204)
+
+func(h *NotesHandler)DeleteAttachment(c *gin.Context) {
+	if err := h.attachments.Delete(c.Request.Context(), attachmentsapp.NoteKind, c.Param("id"), c.Param("attachment_id"), c.GetString("user_id"), ""); err != nil {
+		attachmentError(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
 }
-func(h *NotesHandler)Download(c *gin.Context){var name,media string;var data []byte;err:=h.pool.QueryRow(c.Request.Context(),`SELECT a.original_name,a.media_type,a.data FROM note_attachments a JOIN notes n ON n.id=a.note_id WHERE a.id=$1 AND a.note_id=$2 AND n.owner_id=$3 AND n.deleted_at IS NULL`,c.Param("attachment_id"),c.Param("id"),c.GetString("user_id")).Scan(&name,&media,&data);if err==pgx.ErrNoRows{c.Status(404);return};if err!=nil{c.JSON(500,gin.H{"error":"attachment download failed"});return};setAttachmentResponseHeaders(c,name,media,true);c.Data(200,media,data)}
+
+func(h *NotesHandler)Download(c *gin.Context) {
+	file, err := h.attachments.Get(c.Request.Context(), attachmentsapp.NoteKind, c.Param("id"), c.Param("attachment_id"), c.GetString("user_id"), "")
+	if err != nil {
+		attachmentError(c, err)
+		return
+	}
+	setAttachmentResponseHeaders(c, file.Name, file.MediaType, true)
+	c.Data(http.StatusOK, file.MediaType, file.Data)
+}
+
 func notesError(c *gin.Context,err error){switch{case errors.Is(err,notesapp.ErrNotFound):c.JSON(404,gin.H{"error":"note not found"});case errors.Is(err,notesapp.ErrInvalidInput):c.JSON(400,gin.H{"error":"invalid note input"});default:c.JSON(500,gin.H{"error":"notes operation failed"})}}

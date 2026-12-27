@@ -8,12 +8,13 @@ import (
 	"strconv"
 
 	taskapp "defitracker/internal/application/tasks"
+	attachmentsapp "defitracker/internal/application/attachments"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type TaskHandler struct{ service *taskapp.Service; pool *pgxpool.Pool }
+type TaskHandler struct{ service *taskapp.Service; pool *pgxpool.Pool; attachments *attachmentsapp.Service }
 
 func NewTaskHandler(service *taskapp.Service, pool *pgxpool.Pool) *TaskHandler {
 	return &TaskHandler{service: service, pool: pool}
@@ -36,18 +37,15 @@ func (h *TaskHandler) ensureTaskAccess(c *gin.Context) bool {
 }
 
 func (h *TaskHandler) ListAttachments(c *gin.Context) {
-	if !h.ensureTaskAccess(c) { return }
-	rows, err := h.pool.Query(c.Request.Context(), `SELECT id::text,original_name,media_type,size_bytes,created_at FROM task_attachments WHERE task_id=$1 ORDER BY created_at,id`, c.Param("id"))
-	if err != nil { c.JSON(http.StatusInternalServerError, gin.H{"error":"task attachments unavailable"}); return }
-	defer rows.Close()
-	items := make([]TaskAttachment, 0)
-	for rows.Next() {
-		var item TaskAttachment
-		if err := rows.Scan(&item.ID,&item.Name,&item.MediaType,&item.Size,&item.CreatedAt); err != nil { c.JSON(http.StatusInternalServerError, gin.H{"error":"task attachments unavailable"}); return }
-		items = append(items,item)
+	if !h.ensureTaskAccess(c) {
+		return
 	}
-	if err := rows.Err(); err != nil { c.JSON(http.StatusInternalServerError, gin.H{"error":"task attachments unavailable"}); return }
-	c.JSON(http.StatusOK, gin.H{"items":items})
+	items, err := h.attachments.List(c.Request.Context(), attachmentsapp.TaskKind, c.Param("id"))
+	if err != nil {
+		attachmentError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": items})
 }
 
 func (h *TaskHandler) UploadAttachment(c *gin.Context) {
@@ -59,42 +57,38 @@ func (h *TaskHandler) UploadAttachment(c *gin.Context) {
 		c.JSON(status, gin.H{"error": message})
 		return
 	}
-
-	var id string
-	err := h.pool.QueryRow(c.Request.Context(), `
-		INSERT INTO task_attachments(task_id,uploaded_by,storage_key,original_name,media_type,size_bytes,sha256,data)
-		VALUES($1,$2,gen_random_uuid()::text,$3,$4,$5,$6,$7)
-		RETURNING id::text
-	`, c.Param("id"), c.GetString("user_id"), upload.Name, upload.MediaType, upload.Size, upload.SHA256, upload.Data).Scan(&id)
+	result, err := h.attachments.Upload(c.Request.Context(), attachmentsapp.TaskKind, c.Param("id"), c.GetString("user_id"), "", *upload)
 	if err != nil {
-		log.Printf("Ошибка сохранения вложения задачи: request_id=%s task_id=%s error=%v", c.GetString(requestIDKey), c.Param("id"), err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Не удалось сохранить вложение задачи."})
+		attachmentError(c, err)
 		return
 	}
-	c.JSON(http.StatusCreated, TaskAttachment{
-		ID: id, Name: upload.Name, MediaType: upload.MediaType, Size: upload.Size, CreatedAt: time.Now(),
-	})
+	c.JSON(http.StatusCreated, result)
 }
 
 func (h *TaskHandler) DownloadAttachment(c *gin.Context) {
-	if !h.ensureTaskAccess(c) { return }
-	var name,media string
-	var data []byte
-	err := h.pool.QueryRow(c.Request.Context(),`SELECT original_name,media_type,data FROM task_attachments WHERE id=$1 AND task_id=$2`,c.Param("attachment_id"),c.Param("id")).Scan(&name,&media,&data)
-	if err != nil { c.JSON(http.StatusNotFound,gin.H{"error":"attachment not found"}); return }
-	setAttachmentResponseHeaders(c,name,media,false)
-	c.Data(http.StatusOK,media,data)
+	if !h.ensureTaskAccess(c) {
+		return
+	}
+	file, err := h.attachments.Get(c.Request.Context(), attachmentsapp.TaskKind, c.Param("id"), c.Param("attachment_id"), c.GetString("user_id"), "")
+	if err != nil {
+		attachmentError(c, err)
+		return
+	}
+	setAttachmentResponseHeaders(c, file.Name, file.MediaType, false)
+	c.Data(http.StatusOK, file.MediaType, file.Data)
 }
 
 func (h *TaskHandler) DeleteAttachment(c *gin.Context) {
-	if !h.ensureTaskAccess(c) { return }
-	tag,err := h.pool.Exec(c.Request.Context(),`DELETE FROM task_attachments WHERE id=$1 AND task_id=$2`,c.Param("attachment_id"),c.Param("id"))
-	if err != nil { c.JSON(http.StatusInternalServerError,gin.H{"error":"could not delete task attachment"}); return }
-	if tag.RowsAffected()==0 { c.JSON(http.StatusNotFound,gin.H{"error":"attachment not found"}); return }
+	if !h.ensureTaskAccess(c) {
+		return
+	}
+	if err := h.attachments.Delete(c.Request.Context(), attachmentsapp.TaskKind, c.Param("id"), c.Param("attachment_id"), c.GetString("user_id"), ""); err != nil {
+		attachmentError(c, err)
+		return
+	}
 	c.Status(http.StatusNoContent)
 }
 
-type HelpdeskRequestLink struct { ID string `json:"id"`; Title string `json:"title"`; Status string `json:"status"`; SubmittedAt time.Time `json:"submitted_at"` }
 func (h *TaskHandler) HelpdeskRequests(c *gin.Context) {
  if c.GetString("user_role")!="admin" { c.JSON(200,gin.H{"items":[]HelpdeskRequestLink{}});return }
  if _,err:=h.service.Get(c.Request.Context(),c.GetString("user_id"),c.GetString("user_role"),c.Param("id"));err!=nil{taskError(c,err);return}

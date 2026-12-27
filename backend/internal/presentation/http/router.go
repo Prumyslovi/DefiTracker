@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"defitracker/internal/infrastructure/security"
+	attachmentsapp "defitracker/internal/application/attachments"
 	reportsapp "defitracker/internal/application/reports"
 	meetingapp "defitracker/internal/application/meetings"
 	"defitracker/internal/infrastructure/postgres"
@@ -19,6 +20,10 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
 	notificationHandler *NotificationHandler, analyticsHandler *AnalyticsHandler, searchHandler *SearchHandler, notesHandler *NotesHandler, helpdeskHandler *HelpdeskHandler) *gin.Engine {
 	router := gin.New()
 	meetingHandler := NewMeetingHandler(meetingapp.NewService(postgres.NewMeetingRepository(pool)))
+	attachmentService := attachmentsapp.NewService(postgres.NewAttachmentRepository(pool))
+	taskHandler.attachments = attachmentService
+	notesHandler.attachments = attachmentService
+	helpdeskHandler.attachments = attachmentService
 
 	if err := router.SetTrustedProxies(nil); err != nil {
 		panic(err)

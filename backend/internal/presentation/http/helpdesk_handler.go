@@ -14,10 +14,11 @@ import(
  "net/http"
 
  hd "defitracker/internal/application/helpdesk"
+ attachmentsapp "defitracker/internal/application/attachments"
  "github.com/gin-gonic/gin"
  "github.com/jackc/pgx/v5/pgxpool"
 )
-type HelpdeskHandler struct{service *hd.Service;pool *pgxpool.Pool;tokenEncryptionKey []byte}
+type HelpdeskHandler struct{service *hd.Service;pool *pgxpool.Pool;tokenEncryptionKey []byte;attachments *attachmentsapp.Service}
 func NewHelpdeskHandler(s *hd.Service,p *pgxpool.Pool,secret []byte)*HelpdeskHandler{return &HelpdeskHandler{service:s,pool:p,tokenEncryptionKey:append([]byte(nil),secret...)}}
 
 // Ключ шифрования выводится из JWT-секрета, который уже хранится в защищённой конфигурации сервера.
@@ -53,19 +54,9 @@ func(h *HelpdeskHandler)UnlinkTask(c *gin.Context){if err:=h.service.UnlinkTask(
 func(h *HelpdeskHandler)Events(c *gin.Context){items,err:=h.service.Events(c.Request.Context(),c.Param("id"));if err!=nil{helpdeskError(c,err);return};c.JSON(200,gin.H{"items":items})}
 
 func(h *HelpdeskHandler)UploadAttachment(c *gin.Context) {
-	hash := tokenHash(c.Param("token"))
-	var submitterID string
-	err := h.pool.QueryRow(c.Request.Context(), `
-		SELECT id::text
-		FROM helpdesk_submitters s
-		WHERE s.is_active=TRUE
-		  AND (s.access_token_hash=$1 OR EXISTS(
-			SELECT 1 FROM helpdesk_submitter_token_history h
-			WHERE h.submitter_id=s.id AND h.token_hash=$1
-		  ))
-	`, hash).Scan(&submitterID)
+	submitter, err := h.service.PublicSubmitter(c.Request.Context(), tokenHash(c.Param("token")))
 	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Ссылка на форму недействительна."})
+		helpdeskError(c, err)
 		return
 	}
 	upload, status, message := readAttachmentUpload(c)
@@ -73,52 +64,40 @@ func(h *HelpdeskHandler)UploadAttachment(c *gin.Context) {
 		c.JSON(status, gin.H{"error": message})
 		return
 	}
-	var attachmentID string
-	err = h.pool.QueryRow(c.Request.Context(), `
-		INSERT INTO helpdesk_request_attachments(request_id,storage_key,original_name,media_type,size_bytes,sha256,data)
-		SELECT $1,gen_random_uuid()::text,$2,$3,$4,$5,$6
-		WHERE EXISTS(SELECT 1 FROM helpdesk_requests WHERE id=$1 AND submitter_id=$7)
-		RETURNING id::text
-	`, c.Param("id"), upload.Name, upload.MediaType, upload.Size, upload.SHA256, upload.Data, submitterID).Scan(&attachmentID)
+	result, err := h.attachments.Upload(c.Request.Context(), attachmentsapp.HelpdeskKind, c.Param("id"), "", submitter.ID, *upload)
 	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Заявка не найдена."})
+		attachmentError(c, err)
 		return
 	}
-	c.JSON(http.StatusCreated, gin.H{
-		"id": attachmentID, "name": upload.Name, "media_type": upload.MediaType, "size_bytes": upload.Size,
-	})
-}
-func(h *HelpdeskHandler)DownloadPublicAttachment(c *gin.Context){
- hash:=tokenHash(c.Param("token"))
- var name,media string
- var data []byte
- err:=h.pool.QueryRow(c.Request.Context(),`SELECT a.original_name,a.media_type,a.data
- FROM helpdesk_request_attachments a
- JOIN helpdesk_requests q ON q.id=a.request_id
- JOIN helpdesk_submitters s ON s.id=q.submitter_id
- WHERE a.id=$1 AND q.id=$2 AND s.is_active=TRUE
- AND (s.access_token_hash=$3 OR EXISTS(
-  SELECT 1 FROM helpdesk_submitter_token_history h
-  WHERE h.submitter_id=s.id AND h.token_hash=$3
- ))`,c.Param("attachment_id"),c.Param("id"),hash).Scan(&name,&media,&data)
- if err!=nil{c.Status(http.StatusNotFound);return}
- setAttachmentResponseHeaders(c,name,media,true)
- c.Data(http.StatusOK,media,data)
+	c.JSON(http.StatusCreated, result)
 }
 
-func(h *HelpdeskHandler)DeletePublicAttachment(c *gin.Context){
- hash:=tokenHash(c.Param("token"))
- tag,err:=h.pool.Exec(c.Request.Context(),`DELETE FROM helpdesk_request_attachments a
- USING helpdesk_requests q,helpdesk_submitters s
- WHERE a.id=$1 AND a.request_id=$2 AND q.id=a.request_id
- AND s.id=q.submitter_id AND s.is_active=TRUE
- AND (s.access_token_hash=$3 OR EXISTS(
-  SELECT 1 FROM helpdesk_submitter_token_history h
-  WHERE h.submitter_id=s.id AND h.token_hash=$3
- ))`,c.Param("attachment_id"),c.Param("id"),hash)
- if err!=nil{c.JSON(http.StatusInternalServerError,gin.H{"error":"could not delete attachment"});return}
- if tag.RowsAffected()==0{c.JSON(http.StatusNotFound,gin.H{"error":"attachment not found"});return}
- c.Status(http.StatusNoContent)
+func(h *HelpdeskHandler)DownloadPublicAttachment(c *gin.Context) {
+	submitter, err := h.service.PublicSubmitter(c.Request.Context(), tokenHash(c.Param("token")))
+	if err != nil {
+		helpdeskError(c, err)
+		return
+	}
+	file, err := h.attachments.Get(c.Request.Context(), attachmentsapp.HelpdeskKind, c.Param("id"), c.Param("attachment_id"), "", submitter.ID)
+	if err != nil {
+		attachmentError(c, err)
+		return
+	}
+	setAttachmentResponseHeaders(c, file.Name, file.MediaType, true)
+	c.Data(http.StatusOK, file.MediaType, file.Data)
+}
+
+func(h *HelpdeskHandler)DeletePublicAttachment(c *gin.Context) {
+	submitter, err := h.service.PublicSubmitter(c.Request.Context(), tokenHash(c.Param("token")))
+	if err != nil {
+		helpdeskError(c, err)
+		return
+	}
+	if err := h.attachments.Delete(c.Request.Context(), attachmentsapp.HelpdeskKind, c.Param("id"), c.Param("attachment_id"), "", submitter.ID); err != nil {
+		attachmentError(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
 }
 
 func(h *HelpdeskHandler)UploadAdminAttachment(c *gin.Context) {
@@ -127,32 +106,30 @@ func(h *HelpdeskHandler)UploadAdminAttachment(c *gin.Context) {
 		c.JSON(status, gin.H{"error": message})
 		return
 	}
-	var attachmentID string
-	err := h.pool.QueryRow(c.Request.Context(), `
-		INSERT INTO helpdesk_request_attachments(request_id,storage_key,original_name,media_type,size_bytes,sha256,data)
-		VALUES($1,gen_random_uuid()::text,$2,$3,$4,$5,$6)
-		RETURNING id::text
-	`, c.Param("id"), upload.Name, upload.MediaType, upload.Size, upload.SHA256, upload.Data).Scan(&attachmentID)
+	result, err := h.attachments.Upload(c.Request.Context(), attachmentsapp.HelpdeskKind, c.Param("id"), c.GetString("user_id"), "", *upload)
 	if err != nil {
-		log.Printf("Ошибка сохранения вложения заявки: request_id=%s helpdesk_id=%s error=%v", c.GetString(requestIDKey), c.Param("id"), err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Не удалось сохранить вложение заявки."})
+		attachmentError(c, err)
 		return
 	}
-	c.JSON(http.StatusCreated, gin.H{
-		"id": attachmentID, "name": upload.Name, "media_type": upload.MediaType, "size_bytes": upload.Size,
-	})
-}
-func(h *HelpdeskHandler)DownloadAttachment(c *gin.Context){
- var name,media string;var data []byte
- err:=h.pool.QueryRow(c.Request.Context(),`SELECT original_name,media_type,data FROM helpdesk_request_attachments WHERE id=$1 AND request_id=$2`,c.Param("attachment_id"),c.Param("id")).Scan(&name,&media,&data)
- if err!=nil{c.Status(404);return};setAttachmentResponseHeaders(c,name,media,false);c.Data(200,media,data)
+	c.JSON(http.StatusCreated, result)
 }
 
-func(h *HelpdeskHandler)DeleteAttachment(c *gin.Context){
- tag,err:=h.pool.Exec(c.Request.Context(),`DELETE FROM helpdesk_request_attachments WHERE id=$1 AND request_id=$2`,c.Param("attachment_id"),c.Param("id"))
- if err!=nil{c.JSON(http.StatusInternalServerError,gin.H{"error":"could not delete attachment"});return}
- if tag.RowsAffected()==0{c.JSON(http.StatusNotFound,gin.H{"error":"attachment not found"});return}
- c.Status(http.StatusNoContent)
+func(h *HelpdeskHandler)DownloadAttachment(c *gin.Context) {
+	file, err := h.attachments.Get(c.Request.Context(), attachmentsapp.HelpdeskKind, c.Param("id"), c.Param("attachment_id"), c.GetString("user_id"), "")
+	if err != nil {
+		attachmentError(c, err)
+		return
+	}
+	setAttachmentResponseHeaders(c, file.Name, file.MediaType, false)
+	c.Data(http.StatusOK, file.MediaType, file.Data)
+}
+
+func(h *HelpdeskHandler)DeleteAttachment(c *gin.Context) {
+	if err := h.attachments.Delete(c.Request.Context(), attachmentsapp.HelpdeskKind, c.Param("id"), c.Param("attachment_id"), c.GetString("user_id"), ""); err != nil {
+		attachmentError(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
 }
 
 func helpdeskError(c *gin.Context,err error){switch{case errors.Is(err,hd.ErrNotFound):c.JSON(404,gin.H{"error":"helpdesk item not found"});case errors.Is(err,hd.ErrInvalidInput):c.JSON(400,gin.H{"error":"invalid helpdesk input"});case errors.Is(err,hd.ErrConflict):c.JSON(409,gin.H{"error":"helpdesk transition conflict"});default:c.JSON(500,gin.H{"error":"helpdesk operation failed"})}}
