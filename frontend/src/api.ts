@@ -49,7 +49,7 @@ const ERROR_TRANSLATIONS: Record<string, string> = {
   'forbidden': 'Недостаточно прав для выполнения операции.',
   'invalid director report input': 'Проверьте месяц, автора и содержимое отчёта.',
   'director report content is too large': 'Отчёт превышает допустимый размер 100 000 символов.',
-  'director report operation failed': 'Не удалось выполнить операцию с отчётом директора.',
+  'director report operation failed': 'Не удалось выполнить операцию с месячным отчётом команды.',
   'invalid status transition': 'Такой переход между статусами недопустим.',
   'reason is required': 'Укажите причину изменения статуса.',
   'task operation failed': 'Не удалось выполнить операцию с задачей.',

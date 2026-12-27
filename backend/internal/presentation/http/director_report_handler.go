@@ -43,7 +43,7 @@ func (h *DirectorReportHandler) Save(c *gin.Context) {
 		Content string `json:"content"`
 	}
 	if err := c.ShouldBindJSON(&input); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid director report input"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Проверьте месяц и текст отчёта."})
 		return
 	}
 	result, err := h.service.Save(c.Request.Context(), c.Param("month"), input.Content, c.GetString("user_id"))
@@ -57,11 +57,11 @@ func (h *DirectorReportHandler) Save(c *gin.Context) {
 func directorReportError(c *gin.Context, err error, operation, month string) {
 	switch {
 	case errors.Is(err, reportsapp.ErrInvalidInput):
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid director report input"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Проверьте месяц и текст отчёта."})
 	case errors.Is(err, reportsapp.ErrContentTooLarge):
-		c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": "director report content is too large"})
+		c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": "Отчёт превышает допустимый размер 100 000 символов."})
 	default:
-		log.Printf("Ошибка отчёта директора: request_id=%s operation=%s month=%q error=%+v", c.GetString(requestIDKey), operation, month, err)
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "director report operation failed", "request_id": c.GetString(requestIDKey)})
+		log.Printf("Ошибка месячного отчёта команды: request_id=%s operation=%s month=%q error=%+v", c.GetString(requestIDKey), operation, month, err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Не удалось выполнить операцию с месячным отчётом команды.", "request_id": c.GetString(requestIDKey)})
 	}
 }
