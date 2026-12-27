@@ -1,8 +1,14 @@
 package http
 
 import (
+	"bytes"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/gin-gonic/gin"
 )
 
 func TestUnsafeAttachmentTypesAreRejected(t *testing.T) {
@@ -54,5 +60,49 @@ func TestNormalizeAttachmentName(t *testing.T) {
 	dangerousLongName := strings.Repeat("a", 260) + ".exe"
 	if !isUnsafeAttachment(dangerousLongName, "application/octet-stream") {
 		t.Fatal("опасное расширение в длинном имени должно блокироваться")
+	}
+}
+
+func TestReadAttachmentUploadValidatesFileBeforeStorage(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, test := range []struct {
+		name       string
+		data       string
+		wantStatus int
+	}{
+		{name: "report.txt", data: "Обычный текст", wantStatus: 0},
+		{name: "script.js", data: "console.log('опасный сценарий')", wantStatus: 415},
+		{name: "query.sql", data: "SELECT 1;", wantStatus: 415},
+	} {
+		var body bytes.Buffer
+		writer := multipart.NewWriter(&body)
+		part, err := writer.CreateFormFile("file", test.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := part.Write([]byte(test.data)); err != nil {
+			t.Fatal(err)
+		}
+		if err := writer.Close(); err != nil {
+			t.Fatal(err)
+		}
+
+		request := httptest.NewRequest(http.MethodPost, "/upload", &body)
+		request.Header.Set("Content-Type", writer.FormDataContentType())
+		recorder := httptest.NewRecorder()
+		context, _ := gin.CreateTestContext(recorder)
+		context.Request = request
+
+		upload, status, _ := readAttachmentUpload(context)
+		if status != test.wantStatus {
+			t.Fatalf("файл %q: статус %d, ожидался %d", test.name, status, test.wantStatus)
+		}
+		if test.wantStatus == 0 {
+			if upload == nil || upload.Name != test.name || string(upload.Data) != test.data || len(upload.SHA256) != 64 {
+				t.Fatalf("безопасный файл обработан неверно: %+v", upload)
+			}
+		} else if upload != nil {
+			t.Fatalf("опасный файл %q не должен передаваться на сохранение", test.name)
+		}
 	}
 }
