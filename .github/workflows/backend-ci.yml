@@ -55,8 +55,20 @@ jobs:
       - name: Initialize database
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/init/001_schema.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/init/002_notification_request_reference.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/001_performance_indexes.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/002_task_assignee_permissions.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/014_helpdesk_unlink_task.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/015_helpdesk_schema_normalization.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/016_helpdesk_attachment_delete.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/017_task_attachments.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/018_director_reports.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/019_meetings_and_participants.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/020_helpdesk_token_history.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/021_attachment_content_storage.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/022_notes_recycle_bin.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/023_meeting_outcome.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/024_task_testing_timestamp.sql
 
       - name: Verify dependencies
         working-directory: backend

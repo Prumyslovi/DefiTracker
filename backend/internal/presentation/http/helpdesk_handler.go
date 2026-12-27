@@ -4,20 +4,21 @@ import(
  "crypto/rand"
  "crypto/aes"
  "crypto/cipher"
- "io"
+
  "log"
- "path/filepath"
+
  "crypto/sha256"
  "encoding/hex"
  "encoding/base64"
  "errors"
  "net/http"
- "strings"
+
  hd "defitracker/internal/application/helpdesk"
+ attachmentsapp "defitracker/internal/application/attachments"
  "github.com/gin-gonic/gin"
  "github.com/jackc/pgx/v5/pgxpool"
 )
-type HelpdeskHandler struct{service *hd.Service;pool *pgxpool.Pool;tokenEncryptionKey []byte}
+type HelpdeskHandler struct{service *hd.Service;pool *pgxpool.Pool;tokenEncryptionKey []byte;attachments *attachmentsapp.Service}
 func NewHelpdeskHandler(s *hd.Service,p *pgxpool.Pool,secret []byte)*HelpdeskHandler{return &HelpdeskHandler{service:s,pool:p,tokenEncryptionKey:append([]byte(nil),secret...)}}
 
 // Ключ шифрования выводится из JWT-секрета, который уже хранится в защищённой конфигурации сервера.
@@ -49,40 +50,87 @@ func(h *HelpdeskHandler)UpdateDetails(c *gin.Context){var in hd.DetailsInput;if 
 func(h *HelpdeskHandler)UpdateStatus(c *gin.Context){var in hd.StatusInput;if err:=c.ShouldBindJSON(&in);err!=nil{c.JSON(400,gin.H{"error":"invalid request"});return};q,err:=h.service.UpdateStatus(c.Request.Context(),c.Param("id"),c.GetString("user_id"),in);if err!=nil{log.Printf("Ошибка изменения статуса заявки: request_id=%s actor_id=%s status=%s error=%+v",c.Param("id"),c.GetString("user_id"),in.Status,err);helpdeskError(c,err);return};c.JSON(200,q)}
 type linkTaskRequest struct{TaskID string `json:"task_id" binding:"required"`}
 func(h *HelpdeskHandler)LinkTask(c *gin.Context){var in linkTaskRequest;if err:=c.ShouldBindJSON(&in);err!=nil{c.JSON(400,gin.H{"error":"invalid request"});return};q,err:=h.service.LinkTask(c.Request.Context(),c.Param("id"),in.TaskID,c.GetString("user_id"));if err!=nil{helpdeskError(c,err);return};c.JSON(200,q)}
+func(h *HelpdeskHandler)UnlinkTask(c *gin.Context){if err:=h.service.UnlinkTask(c.Request.Context(),c.Param("id"),c.Param("task_id"),c.GetString("user_id"));err!=nil{helpdeskError(c,err);return};c.Status(http.StatusNoContent)}
 func(h *HelpdeskHandler)Events(c *gin.Context){items,err:=h.service.Events(c.Request.Context(),c.Param("id"));if err!=nil{helpdeskError(c,err);return};c.JSON(200,gin.H{"items":items})}
 
-func(h *HelpdeskHandler)UploadAttachment(c *gin.Context){
- c.Request.Body=http.MaxBytesReader(c.Writer,c.Request.Body,52<<20)
- hash:=tokenHash(c.Param("token"))
- var submitterID string
- err:=h.pool.QueryRow(c.Request.Context(),`SELECT id::text FROM helpdesk_submitters WHERE access_token_hash=$1 AND is_active=TRUE`,hash).Scan(&submitterID)
- if err!=nil{c.JSON(404,gin.H{"error":"helpdesk item not found"});return}
- file,header,err:=c.Request.FormFile("file");if err!=nil{c.JSON(400,gin.H{"error":"file is required"});return};defer file.Close()
- if header.Size<1||header.Size>50<<20{c.JSON(413,gin.H{"error":"file size must be 1-50 MiB"});return}
- data,err:=io.ReadAll(io.LimitReader(file,(50<<20)+1));if err!=nil||len(data)==0||len(data)>50<<20{c.JSON(400,gin.H{"error":"invalid file"});return}
- media:=http.DetectContentType(data);if strings.Contains(media,"x-dosexec")||strings.Contains(media,"x-executable"){c.JSON(415,gin.H{"error":"unsupported file type"});return}
- name:=filepath.Base(header.Filename);if len(name)>255{name=name[:255]};sum:=sha256.Sum256(data);var aid string
- err=h.pool.QueryRow(c.Request.Context(),`INSERT INTO helpdesk_request_attachments(request_id,storage_key,original_name,media_type,size_bytes,sha256,data) SELECT $1,gen_random_uuid()::text,$2,$3,$4,$5,$6 WHERE EXISTS(SELECT 1 FROM helpdesk_requests WHERE id=$1 AND submitter_id=$7) RETURNING id::text` ,c.Param("id"),name,media,int64(len(data)),hex.EncodeToString(sum[:]),data,submitterID).Scan(&aid)
- if err!=nil{c.JSON(404,gin.H{"error":"request not found"});return}
- c.JSON(201,gin.H{"id":aid,"name":name,"media_type":media,"size_bytes":len(data)})
+func(h *HelpdeskHandler)UploadAttachment(c *gin.Context) {
+	submitter, err := h.service.PublicSubmitter(c.Request.Context(), tokenHash(c.Param("token")))
+	if err != nil {
+		helpdeskError(c, err)
+		return
+	}
+	upload, status, message := readAttachmentUpload(c)
+	if status != 0 {
+		c.JSON(status, gin.H{"error": message})
+		return
+	}
+	result, err := h.attachments.Upload(c.Request.Context(), attachmentsapp.HelpdeskKind, c.Param("id"), "", submitter.ID, *upload)
+	if err != nil {
+		attachmentError(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, result)
 }
-func(h *HelpdeskHandler)UploadAdminAttachment(c *gin.Context){
- c.Request.Body=http.MaxBytesReader(c.Writer,c.Request.Body,52<<20)
- file,header,err:=c.Request.FormFile("file");if err!=nil{c.JSON(400,gin.H{"error":"file is required"});return};defer file.Close()
- if header.Size<1||header.Size>50<<20{c.JSON(413,gin.H{"error":"file size must be 1-50 MiB"});return}
- data,err:=io.ReadAll(io.LimitReader(file,(50<<20)+1));if err!=nil||len(data)==0||len(data)>50<<20{c.JSON(400,gin.H{"error":"invalid file"});return}
- media:=http.DetectContentType(data);if strings.Contains(media,"x-dosexec")||strings.Contains(media,"x-executable"){c.JSON(415,gin.H{"error":"unsupported file type"});return}
- name:=filepath.Base(header.Filename);if len(name)>255{name=name[:255]};sum:=sha256.Sum256(data);var aid string
- err=h.pool.QueryRow(c.Request.Context(),`INSERT INTO helpdesk_request_attachments(request_id,storage_key,original_name,media_type,size_bytes,sha256,data) VALUES($1,gen_random_uuid()::text,$2,$3,$4,$5,$6) RETURNING id::text`,c.Param("id"),name,media,int64(len(data)),hex.EncodeToString(sum[:]),data).Scan(&aid)
- if err!=nil{c.JSON(500,gin.H{"error":"could not store attachment"});return}
- c.JSON(201,gin.H{"id":aid,"name":name,"media_type":media,"size_bytes":len(data)})
+
+func(h *HelpdeskHandler)DownloadPublicAttachment(c *gin.Context) {
+	submitter, err := h.service.PublicSubmitter(c.Request.Context(), tokenHash(c.Param("token")))
+	if err != nil {
+		helpdeskError(c, err)
+		return
+	}
+	file, err := h.attachments.Get(c.Request.Context(), attachmentsapp.HelpdeskKind, c.Param("id"), c.Param("attachment_id"), "", submitter.ID)
+	if err != nil {
+		attachmentError(c, err)
+		return
+	}
+	setAttachmentResponseHeaders(c, file.Name, file.MediaType, true)
+	c.Data(http.StatusOK, file.MediaType, file.Data)
 }
-func(h *HelpdeskHandler)DownloadAttachment(c *gin.Context){
- var name,media string;var data []byte
- err:=h.pool.QueryRow(c.Request.Context(),`SELECT original_name,media_type,data FROM helpdesk_request_attachments WHERE id=$1 AND request_id=$2`,c.Param("attachment_id"),c.Param("id")).Scan(&name,&media,&data)
- if err!=nil{c.Status(404);return};c.Header("Content-Disposition","attachment");c.Data(200,media,data)
+
+func(h *HelpdeskHandler)DeletePublicAttachment(c *gin.Context) {
+	submitter, err := h.service.PublicSubmitter(c.Request.Context(), tokenHash(c.Param("token")))
+	if err != nil {
+		helpdeskError(c, err)
+		return
+	}
+	if err := h.attachments.Delete(c.Request.Context(), attachmentsapp.HelpdeskKind, c.Param("id"), c.Param("attachment_id"), "", submitter.ID); err != nil {
+		attachmentError(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func(h *HelpdeskHandler)UploadAdminAttachment(c *gin.Context) {
+	upload, status, message := readAttachmentUpload(c)
+	if status != 0 {
+		c.JSON(status, gin.H{"error": message})
+		return
+	}
+	result, err := h.attachments.Upload(c.Request.Context(), attachmentsapp.HelpdeskKind, c.Param("id"), c.GetString("user_id"), "", *upload)
+	if err != nil {
+		attachmentError(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, result)
+}
+
+func(h *HelpdeskHandler)DownloadAttachment(c *gin.Context) {
+	file, err := h.attachments.Get(c.Request.Context(), attachmentsapp.HelpdeskKind, c.Param("id"), c.Param("attachment_id"), c.GetString("user_id"), "")
+	if err != nil {
+		attachmentError(c, err)
+		return
+	}
+	setAttachmentResponseHeaders(c, file.Name, file.MediaType, false)
+	c.Data(http.StatusOK, file.MediaType, file.Data)
+}
+
+func(h *HelpdeskHandler)DeleteAttachment(c *gin.Context) {
+	if err := h.attachments.Delete(c.Request.Context(), attachmentsapp.HelpdeskKind, c.Param("id"), c.Param("attachment_id"), c.GetString("user_id"), ""); err != nil {
+		attachmentError(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
 }
 
 func helpdeskError(c *gin.Context,err error){switch{case errors.Is(err,hd.ErrNotFound):c.JSON(404,gin.H{"error":"helpdesk item not found"});case errors.Is(err,hd.ErrInvalidInput):c.JSON(400,gin.H{"error":"invalid helpdesk input"});case errors.Is(err,hd.ErrConflict):c.JSON(409,gin.H{"error":"helpdesk transition conflict"});default:c.JSON(500,gin.H{"error":"helpdesk operation failed"})}}
-var _ = strings.TrimSpace
 var _ = http.StatusOK

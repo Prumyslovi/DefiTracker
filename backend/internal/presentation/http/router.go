@@ -9,12 +9,27 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"defitracker/internal/infrastructure/security"
+	attachmentsapp "defitracker/internal/application/attachments"
+	reportsapp "defitracker/internal/application/reports"
+	meetingapp "defitracker/internal/application/meetings"
+	"defitracker/internal/infrastructure/postgres"
 )
 
 func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHandler *AuthHandler,
 	taskHandler *TaskHandler, userHandler *UserHandler, recurrenceHandler *RecurrenceHandler,
 	notificationHandler *NotificationHandler, analyticsHandler *AnalyticsHandler, searchHandler *SearchHandler, notesHandler *NotesHandler, helpdeskHandler *HelpdeskHandler) *gin.Engine {
 	router := gin.New()
+	meetingHandler := NewMeetingHandler(meetingapp.NewService(postgres.NewMeetingRepository(pool)))
+	attachmentService := attachmentsapp.NewService(postgres.NewAttachmentRepository(pool))
+	if taskHandler != nil {
+		taskHandler.attachments = attachmentService
+	}
+	if notesHandler != nil {
+		notesHandler.attachments = attachmentService
+	}
+	if helpdeskHandler != nil {
+		helpdeskHandler.attachments = attachmentService
+	}
 
 	if err := router.SetTrustedProxies(nil); err != nil {
 		panic(err)
@@ -49,6 +64,8 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
 
  notes := api.Group("/notes", AuthMiddleware(tokenManager, pool))
  notes.GET("", notesHandler.List)
+ notes.GET("/deleted", RequireRoles("admin"), notesHandler.ListDeleted)
+ notes.POST("/:id/restore", RequireRoles("admin"), notesHandler.Restore)
  notes.POST("", notesHandler.Save)
  notes.GET("/:id", notesHandler.Get)
  notes.PUT("/:id", notesHandler.Save)
@@ -62,7 +79,11 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
  helpdesk.GET("/form/:token/requests", helpdeskHandler.PublicRequests)
  helpdesk.POST("/form/:token/requests", helpdeskHandler.PublicSubmit)
  helpdesk.POST("/form/:token/requests/:id/attachments", helpdeskHandler.UploadAttachment)
+ helpdesk.GET("/form/:token/requests/:id/attachments/:attachment_id", helpdeskHandler.DownloadPublicAttachment)
+ helpdesk.DELETE("/form/:token/requests/:id/attachments/:attachment_id", helpdeskHandler.DeletePublicAttachment)
  helpdesk.GET("/form/:token/notifications", helpdeskHandler.PublicNotifications)
+	helpdesk.GET("/form/:token/meetings", meetingHandler.PublicList)
+	helpdesk.PATCH("/form/:token/meetings/:id/response", meetingHandler.RespondSubmitter)
  adminHelpdesk := helpdesk.Group("", AuthMiddleware(tokenManager, pool), RequireRoles("admin"))
  adminHelpdesk.GET("/requests", helpdeskHandler.List)
   adminHelpdesk.POST("/requests", helpdeskHandler.CreateOnBehalf)
@@ -73,9 +94,11 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
  adminHelpdesk.PATCH("/requests/:id/status", helpdeskHandler.UpdateStatus)
  adminHelpdesk.PATCH("/requests/:id/details", helpdeskHandler.UpdateDetails)
  adminHelpdesk.POST("/requests/:id/tasks", helpdeskHandler.LinkTask)
+ adminHelpdesk.DELETE("/requests/:id/tasks/:task_id", helpdeskHandler.UnlinkTask)
  adminHelpdesk.GET("/requests/:id/events", helpdeskHandler.Events)
  adminHelpdesk.POST("/requests/:id/attachments", helpdeskHandler.UploadAdminAttachment)
  adminHelpdesk.GET("/requests/:id/attachments/:attachment_id", helpdeskHandler.DownloadAttachment)
+ adminHelpdesk.DELETE("/requests/:id/attachments/:attachment_id", helpdeskHandler.DeleteAttachment)
 	auth := api.Group("/auth")
 	auth.POST("/login/session", authHandler.CreateLoginSession)
 	auth.POST("/login", authHandler.Login)
@@ -84,8 +107,21 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
 	auth.POST("/logout-all", AuthMiddleware(tokenManager, pool), authHandler.LogoutAll)
 	auth.GET("/me", AuthMiddleware(tokenManager, pool), authHandler.CurrentUser)
 
+	meetings := api.Group("/meetings", AuthMiddleware(tokenManager, pool))
+	meetings.GET("", meetingHandler.List)
+	meetings.GET("/submitters", meetingHandler.ListSubmitters)
+	meetings.POST("", meetingHandler.Create)
+	meetings.PATCH("/:id/response", meetingHandler.RespondInternal)
+	meetings.PATCH("/:id/reschedule", meetingHandler.Reschedule)
+	meetings.PATCH("/:id/outcome", meetingHandler.SaveOutcome)
+	meetings.PATCH("/:id/proposals/:participant_type/:participant_id/accept", meetingHandler.AcceptProposal)
+
 	tasks := api.Group("/tasks", AuthMiddleware(tokenManager, pool))
 	tasks.GET("", taskHandler.List)
+ tasks.GET("/:id/attachments", taskHandler.ListAttachments)
+ tasks.POST("/:id/attachments", taskHandler.UploadAttachment)
+ tasks.GET("/:id/attachments/:attachment_id", taskHandler.DownloadAttachment)
+ tasks.DELETE("/:id/attachments/:attachment_id", taskHandler.DeleteAttachment)
 	tasks.POST("", taskHandler.Create)
 	tasks.PATCH("/comments/:comment_id", taskHandler.EditComment)
 	tasks.GET("/:id/helpdesk-requests", taskHandler.HelpdeskRequests)
@@ -99,6 +135,11 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
 	tasks.POST("/:id/comments", taskHandler.AddComment)
 	reports := api.Group("/reports", AuthMiddleware(tokenManager, pool))
 	reports.GET("/history", taskHandler.HistoryReport)
+	directorReports := reports.Group("", RequireRoles("admin"))
+	directorReportHandler := NewDirectorReportHandler(reportsapp.NewService(postgres.NewDirectorReportRepository(pool)))
+	directorReports.GET("/director/:month", directorReportHandler.Get)
+	directorReports.GET("/director/:month/tasks", directorReportHandler.Tasks)
+	directorReports.PUT("/director/:month", directorReportHandler.Save)
 
 	users := api.Group("/users", AuthMiddleware(tokenManager, pool))
 	users.GET("/me", userHandler.Get)

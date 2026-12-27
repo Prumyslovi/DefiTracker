@@ -61,15 +61,19 @@ func(r *AnalyticsRepository)Dashboard(ctx context.Context,assignedTo string,from
 					'created', COALESCE(c.created,0),
 					'completed', COALESCE(x.completed,0)
 				) ORDER BY d.day)
-				FROM generate_series($2::date,$3::date,INTERVAL '1 day') AS d(day)
+				FROM generate_series(
+					CASE WHEN ($3::date-$2::date)>180 THEN date_trunc('month',$2::date)::date ELSE $2::date END,
+					CASE WHEN ($3::date-$2::date)>180 THEN date_trunc('month',$3::date)::date ELSE $3::date END,
+					CASE WHEN ($3::date-$2::date)>180 THEN INTERVAL '1 month' ELSE INTERVAL '1 day' END
+				) AS d(day)
 				LEFT JOIN (
-					SELECT (created_at AT TIME ZONE 'Europe/Moscow')::date AS day,COUNT(*) AS created
+					SELECT CASE WHEN ($3::date-$2::date)>180 THEN date_trunc('month',created_at AT TIME ZONE 'Europe/Moscow')::date ELSE (created_at AT TIME ZONE 'Europe/Moscow')::date END AS day,COUNT(*) AS created
 					FROM visible_tasks
 					WHERE (created_at AT TIME ZONE 'Europe/Moscow')::date BETWEEN $2::date AND $3::date
 					GROUP BY 1
 				) c ON c.day=d.day::date
 				LEFT JOIN (
-					SELECT (h.created_at AT TIME ZONE 'Europe/Moscow')::date AS day,COUNT(*) AS completed
+					SELECT CASE WHEN ($3::date-$2::date)>180 THEN date_trunc('month',h.created_at AT TIME ZONE 'Europe/Moscow')::date ELSE (h.created_at AT TIME ZONE 'Europe/Moscow')::date END AS day,COUNT(*) AS completed
 					FROM task_status_history h JOIN visible_tasks v ON v.id=h.task_id
 					WHERE h.new_status='successful'
 						AND (h.created_at AT TIME ZONE 'Europe/Moscow')::date BETWEEN $2::date AND $3::date
@@ -79,16 +83,44 @@ func(r *AnalyticsRepository)Dashboard(ctx context.Context,assignedTo string,from
 			COALESCE((
 				SELECT jsonb_agg(jsonb_build_object(
 					'user_id',u.id::text,'first_name',u.first_name,'last_name',u.last_name,
-					'open_tasks',COALESCE(x.open_tasks,0),'overdue_tasks',COALESCE(x.overdue_tasks,0)
+					'open_tasks',COALESCE(x.open_tasks,0),'overdue_tasks',COALESCE(x.overdue_tasks,0),
+					'tasks_by_status',COALESCE(x.tasks_by_status,'{}'::jsonb),
+					'meetings_by_response',COALESCE(mt.meetings_by_response,'{}'::jsonb),
+					'meetings_by_status',COALESCE(mt.meetings_by_status,'{}'::jsonb),
+					'meetings_count',COALESCE(mt.meetings_count,0),
+					'meetings_minutes',COALESCE(mt.meetings_minutes,0)
 				) ORDER BY u.last_name,u.first_name)
 				FROM users u
 				LEFT JOIN (
 					SELECT a.user_id,
 						COUNT(DISTINCT v.id) FILTER (WHERE v.status NOT IN ('successful','not_relevant')) AS open_tasks,
 						COUNT(DISTINCT v.id) FILTER (WHERE v.status NOT IN ('successful','not_relevant')
-							AND v.planned_due_date<(NOW() AT TIME ZONE 'Europe/Moscow')::date) AS overdue_tasks
+							AND v.planned_due_date<(NOW() AT TIME ZONE 'Europe/Moscow')::date) AS overdue_tasks,
+						jsonb_build_object(
+							'planned',COUNT(DISTINCT v.id) FILTER (WHERE v.status='planned'),
+							'in_progress',COUNT(DISTINCT v.id) FILTER (WHERE v.status='in_progress'),
+							'reassessment',COUNT(DISTINCT v.id) FILTER (WHERE v.status='reassessment'),
+							'testing',COUNT(DISTINCT v.id) FILTER (WHERE v.status='testing'),
+							'successful',COUNT(DISTINCT v.id) FILTER (WHERE v.status='successful'),
+							'not_relevant',COUNT(DISTINCT v.id) FILTER (WHERE v.status='not_relevant')
+						) AS tasks_by_status
 					FROM task_assignees a JOIN visible_tasks v ON v.id=a.task_id GROUP BY a.user_id
 				) x ON x.user_id=u.id
+				LEFT JOIN (
+					SELECT p.user_id,
+					COUNT(*) FILTER (WHERE m.status='scheduled' AND p.response<>'not_attending') AS meetings_count,
+					COALESCE(SUM(EXTRACT(EPOCH FROM (m.ends_at-m.starts_at))/60.0) FILTER (WHERE m.status='scheduled' AND p.response<>'not_attending'),0) AS meetings_minutes,
+					jsonb_build_object('scheduled',COUNT(*) FILTER (WHERE m.status='scheduled'),'cancelled',COUNT(*) FILTER (WHERE m.status='cancelled')) AS meetings_by_status,
+					jsonb_build_object(
+						'pending',COUNT(*) FILTER (WHERE m.status='scheduled' AND p.response='pending'),
+						'attending',COUNT(*) FILTER (WHERE m.status='scheduled' AND p.response='attending'),
+						'not_attending',COUNT(*) FILTER (WHERE m.status='scheduled' AND p.response='not_attending'),
+						'time_proposed',COUNT(*) FILTER (WHERE m.status='scheduled' AND p.response='time_proposed')
+					) AS meetings_by_response
+					FROM meeting_internal_participants p JOIN meetings m ON m.id=p.meeting_id
+					WHERE (m.starts_at AT TIME ZONE 'Europe/Moscow')::date BETWEEN $2::date AND $3::date
+					GROUP BY p.user_id
+				) mt ON mt.user_id=u.id
 				WHERE u.is_active=TRUE AND ($1::uuid IS NULL OR u.id=$1)
 			),'[]'::jsonb)
 		FROM visible_tasks

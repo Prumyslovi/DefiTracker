@@ -12,6 +12,7 @@ export interface Task {
   created_at: string; updated_at: string; archived_at?: string | null
   cycle_number: number; working_started_at?: string | null
   working_started_date?: string | null; completed_at?: string | null
+  testing_at?: string | null
   planned_start_date?: string | null; planned_due_date?: string | null
   assignee_ids: string[]
 }
@@ -25,11 +26,11 @@ export interface HistoryItem {
   reason?: string; actor_id?: string; created_at: string
 }
 export interface Notification {
-  id: string; task_id?: string; request_id?: string; type: string; title: string; message: string
+  id: string; task_id?: string; request_id?: string; meeting_id?: string; type: string; title: string; message: string
   is_read: boolean; created_at: string; read_at?: string
 }
 export interface TrendPoint { date:string; created:number; completed:number }
-export interface EmployeeLoad { user_id:string; first_name:string; last_name:string; open_tasks:number; overdue_tasks:number }
+export interface EmployeeLoad { user_id:string; first_name:string; last_name:string; open_tasks:number; overdue_tasks:number; tasks_by_status:Partial<Record<TaskStatus,number>>; meetings_by_response:Partial<Record<'pending'|'attending'|'not_attending'|'time_proposed',number>>; meetings_by_status:Partial<Record<'scheduled'|'cancelled',number>>; meetings_count:number; meetings_minutes:number }
 export interface Dashboard {
   from: string; to: string; open_tasks: number; overdue_tasks: number
   created_in_period: number; completed_in_period: number
@@ -59,6 +60,11 @@ export interface RecurringOccurrence {
  created_at:string
 }
 
+export interface MonthlyReportTask {
+  id:string; title:string; description:string; status:'successful'|'testing'
+  cycle_number:number; finished_at:string; assignee_ids:string[]
+}
+
 export interface HistoryReportItem {
  id:string; task_id:string; task_title:string; event_type:string
  old_value?:string; new_value?:string; reason?:string; actor_id:string
@@ -80,7 +86,17 @@ export type HelpdeskStatus='new'|'under_review'|'accepted'|'rejected'|'deferred'
 export interface HelpdeskSubmitter { id:string; first_name:string; last_name:string; department:string; is_active:boolean; created_at:string; form_token?:string }
 export interface HelpdeskAttachment { id:string; name:string; media_type:string; size_bytes:number }
 export interface HelpdeskTaskLink { task_id:string; title:string; status:TaskStatus; linked_at:string }
-export interface PublicHelpdeskRequest { id:string; title:string; impact:HelpdeskRequest['impact']; status:HelpdeskStatus; submitted_at:string; next_reminder_at?:string }
+export interface PublicHelpdeskRequest { id:string; title:string; impact:HelpdeskRequest['impact']; status:HelpdeskStatus; submitted_at:string; next_reminder_at?:string; attachments:HelpdeskAttachment[] }
 export interface HelpdeskRequest { id:string; submitter_id:string; first_name:string; last_name:string; department:string; title:string; description:string; developer_note?:string; impact:'financial_risk'|'work_blocked'|'regulatory'|'time_optimization'|'work_convenience'; status:HelpdeskStatus; rejection_reason?:string; deferred_until?:string; next_reminder_at?:string; submitted_at:string; updated_at:string; tasks:HelpdeskTaskLink[]; attachments?:HelpdeskAttachment[] }
 export interface HelpdeskEvent { id:string; actor_id?:string; event_type:string; old_value?:string; new_value?:string; reason?:string; created_at:string }
-export interface HelpdeskNotification { id:string; request_id:string; title:string; message:string; created_at:string; read_at?:string }
+export interface HelpdeskNotification { id:string; request_id?:string; meeting_id?:string; title:string; message:string; created_at:string; read_at?:string }
+export type MeetingResponse = 'pending'|'attending'|'not_attending'|'time_proposed'
+export interface MeetingParticipant { user_id:string; first_name:string; last_name:string; response:MeetingResponse; proposed_start_at?:string; proposed_end_at?:string; response_comment?:string; responded_at?:string }
+export interface MeetingSubmitterParticipant { submitter_id:string; first_name:string; last_name:string; department:string; response:MeetingResponse; proposed_start_at?:string; proposed_end_at?:string; response_comment?:string; responded_at?:string }
+export interface MeetingExternalParticipant { id:string; company:string; first_name:string; last_name:string; contact:string }
+export interface Meeting { id:string; title:string; purpose:string; description:string; starts_at:string; ends_at:string; status:'scheduled'|'cancelled'; created_by:string; created_at:string; updated_at:string; is_participant:boolean; outcome:string; internal_participants:MeetingParticipant[]; submitter_participants:MeetingSubmitterParticipant[]; external_participants:MeetingExternalParticipant[] }
+export interface MeetingCreateInput { title:string; purpose:string; description:string; starts_at:string; ends_at:string; internal_participant_ids:string[]; submitter_ids:string[]; external_participants:Omit<MeetingExternalParticipant,'id'>[] }
+export interface MeetingResponseInput { response:MeetingResponse; proposed_start_at?:string|null; proposed_end_at?:string|null; comment?:string }
+export interface MeetingRescheduleInput { starts_at:string; ends_at:string }
+export interface PublicMeeting { id:string; title:string; purpose:string; description:string; starts_at:string; ends_at:string; status:'scheduled'|'cancelled'; outcome:string; my_response:MeetingResponse; proposed_start_at?:string; proposed_end_at?:string; response_comment?:string; responded_at?:string }
+

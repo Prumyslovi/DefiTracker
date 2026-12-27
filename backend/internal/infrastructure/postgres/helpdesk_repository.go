@@ -33,13 +33,20 @@ func(r *HelpdeskRepository)CreateSubmitter(ctx context.Context,first,last,dept,h
  err:=r.pool.QueryRow(ctx,`INSERT INTO helpdesk_submitters(first_name,last_name,department,access_token_hash,access_token_ciphertext,created_by) VALUES($1,$2,$3,$4,$5,$6) RETURNING id::text,first_name,last_name,department,is_active,created_at`,first,last,dept,hash,ciphertext,actor).Scan(&s.ID,&s.FirstName,&s.LastName,&s.Department,&s.IsActive,&s.CreatedAt)
  if err!=nil{return nil,fmt.Errorf("create helpdesk submitter: %w",err)};return &s,nil
 }
-func(r *HelpdeskRepository)RotateSubmitterToken(ctx context.Context,id,hash string,ciphertext []byte)error{tag,err:=r.pool.Exec(ctx,`UPDATE helpdesk_submitters SET access_token_hash=$2,access_token_ciphertext=$3 WHERE id=$1`,id,hash,ciphertext);if err!=nil{return err};if tag.RowsAffected()==0{return hd.ErrNotFound};return nil}
+func(r *HelpdeskRepository)RotateSubmitterToken(ctx context.Context,id,hash string,ciphertext []byte)error{
+ tx,err:=r.pool.Begin(ctx);if err!=nil{return err};defer tx.Rollback(ctx)
+ var oldHash string
+ if err=tx.QueryRow(ctx,`SELECT access_token_hash FROM helpdesk_submitters WHERE id=$1 FOR UPDATE`,id).Scan(&oldHash);err==pgx.ErrNoRows{return hd.ErrNotFound}else if err!=nil{return err}
+ if _,err=tx.Exec(ctx,`INSERT INTO helpdesk_submitter_token_history(submitter_id,token_hash) VALUES($1,$2) ON CONFLICT DO NOTHING`,id,oldHash);err!=nil{return err}
+ if _,err=tx.Exec(ctx,`UPDATE helpdesk_submitters SET access_token_hash=$2,access_token_ciphertext=$3 WHERE id=$1`,id,hash,ciphertext);err!=nil{return err}
+ return tx.Commit(ctx)
+}
 func(r *HelpdeskRepository)ListSubmitters(ctx context.Context)([]hd.Submitter,error){
  rows,err:=r.pool.Query(ctx,`SELECT id::text,first_name,last_name,department,is_active,created_at,access_token_ciphertext FROM helpdesk_submitters ORDER BY is_active DESC,last_name,first_name`);if err!=nil{return nil,err};defer rows.Close();out:=make([]hd.Submitter,0)
  for rows.Next(){var s hd.Submitter;if err:=rows.Scan(&s.ID,&s.FirstName,&s.LastName,&s.Department,&s.IsActive,&s.CreatedAt,&s.AccessTokenCiphertext);err!=nil{return nil,err};out=append(out,s)};return out,rows.Err()
 }
 func(r *HelpdeskRepository)PublicSubmitter(ctx context.Context,hash string)(*hd.Submitter,error){
- var s hd.Submitter;err:=r.pool.QueryRow(ctx,`SELECT id::text,first_name,last_name,department,is_active,created_at FROM helpdesk_submitters WHERE access_token_hash=$1 AND is_active=TRUE`,hash).Scan(&s.ID,&s.FirstName,&s.LastName,&s.Department,&s.IsActive,&s.CreatedAt)
+ var s hd.Submitter;err:=r.pool.QueryRow(ctx,`SELECT id::text,first_name,last_name,department,is_active,created_at FROM helpdesk_submitters WHERE is_active=TRUE AND (access_token_hash=$1 OR EXISTS(SELECT 1 FROM helpdesk_submitter_token_history h WHERE h.submitter_id=helpdesk_submitters.id AND h.token_hash=$1))`,hash).Scan(&s.ID,&s.FirstName,&s.LastName,&s.Department,&s.IsActive,&s.CreatedAt)
  if err==pgx.ErrNoRows{return nil,hd.ErrNotFound};if err!=nil{return nil,err};return &s,nil
 }
 func(r *HelpdeskRepository)CreateOnBehalf(ctx context.Context,submitterID,actor string,in hd.SubmitInput)(*hd.Request,error){
@@ -56,7 +63,7 @@ func(r *HelpdeskRepository)CreateOnBehalf(ctx context.Context,submitterID,actor 
 }
 func(r *HelpdeskRepository)Submit(ctx context.Context,hash string,in hd.SubmitInput)(*hd.Request,error){
  tx,err:=r.pool.Begin(ctx);if err!=nil{return nil,err};defer tx.Rollback(ctx)
- var sid string;if err:=tx.QueryRow(ctx,`SELECT id::text FROM helpdesk_submitters WHERE access_token_hash=$1 AND is_active=TRUE FOR SHARE`,hash).Scan(&sid);err==pgx.ErrNoRows{return nil,hd.ErrNotFound}else if err!=nil{return nil,err}
+ var sid string;if err:=tx.QueryRow(ctx,`SELECT id::text FROM helpdesk_submitters WHERE is_active=TRUE AND (access_token_hash=$1 OR EXISTS(SELECT 1 FROM helpdesk_submitter_token_history h WHERE h.submitter_id=helpdesk_submitters.id AND h.token_hash=$1)) FOR SHARE`,hash).Scan(&sid);err==pgx.ErrNoRows{return nil,hd.ErrNotFound}else if err!=nil{return nil,err}
  var id string
  err=tx.QueryRow(ctx,`INSERT INTO helpdesk_requests(submitter_id,title,description,impact,comment) VALUES($1,$2,$3,$4,'') RETURNING id::text`,sid,in.Title,in.Description,in.Impact).Scan(&id);if err!=nil{return nil,err}
  if _,err=tx.Exec(ctx,`INSERT INTO helpdesk_request_events(request_id,event_type,new_value) VALUES($1,'submitted',jsonb_build_object('status','new'))`,id);err!=nil{return nil,err}
@@ -78,7 +85,7 @@ func(r *HelpdeskRepository)UpdateStatus(ctx context.Context,id,actor string,in h
  tx,err:=r.pool.Begin(ctx);if err!=nil{return nil,err};defer tx.Rollback(ctx)
  var old string;var submitter string
  err=tx.QueryRow(ctx,`SELECT status,submitter_id::text FROM helpdesk_requests WHERE id=$1 FOR UPDATE`,id).Scan(&old,&submitter);if err==pgx.ErrNoRows{return nil,hd.ErrNotFound};if err!=nil{return nil,err}
- allowed:=map[string]bool{"new":in.Status=="under_review"||in.Status=="accepted"||in.Status=="rejected"||in.Status=="deferred","under_review":in.Status=="accepted"||in.Status=="rejected"||in.Status=="deferred","deferred":in.Status=="under_review"||in.Status=="rejected"||in.Status=="accepted","accepted":in.Status=="deferred"||in.Status=="under_review"}
+ allowed:=map[string]bool{"new":in.Status=="under_review","under_review":in.Status=="accepted"||in.Status=="rejected"||in.Status=="deferred","deferred":in.Status=="under_review"||in.Status=="rejected"||in.Status=="accepted","accepted":in.Status=="deferred"||in.Status=="under_review"}
  if !allowed[old]{return nil,hd.ErrConflict}
  var deferred any;var reminder any
  if in.Status=="deferred"{deferred=in.DeferredUntil;reminder=in.DeferredUntil}
@@ -134,6 +141,16 @@ func(r *HelpdeskRepository)LinkTask(ctx context.Context,id,task,actor string)(*h
  }
  if err=tx.Commit(ctx);err!=nil{return nil,err};return r.Get(ctx,id)
 }
+func(r *HelpdeskRepository)UnlinkTask(ctx context.Context,id,task,actor string)error{
+ tx,err:=r.pool.Begin(ctx);if err!=nil{return err};defer tx.Rollback(ctx)
+ var status string
+ if err=tx.QueryRow(ctx,`SELECT status FROM helpdesk_requests WHERE id=$1 FOR UPDATE`,id).Scan(&status);err==pgx.ErrNoRows{return hd.ErrNotFound}else if err!=nil{return err}
+ if status!="new"&&status!="under_review"&&status!="deferred"&&status!="accepted"{return hd.ErrConflict}
+ tag,err:=tx.Exec(ctx,`DELETE FROM helpdesk_request_tasks WHERE request_id=$1 AND task_id=$2`,id,task);if err!=nil{return err}
+ if tag.RowsAffected()==0{return hd.ErrNotFound}
+ if _,err=tx.Exec(ctx,`INSERT INTO helpdesk_request_events(request_id,actor_id,event_type,new_value) VALUES($1,$2,'task_unlinked',jsonb_build_object('task_id',$3::text))`,id,actor,task);err!=nil{return err}
+ return tx.Commit(ctx)
+}
 func(r *HelpdeskRepository)Events(ctx context.Context,id string)([]hd.Event,error){
  rows,err:=r.pool.Query(ctx,`SELECT id::text,actor_id::text,event_type,COALESCE(old_value::text,''),COALESCE(new_value::text,''),COALESCE(reason,''),created_at FROM helpdesk_request_events WHERE request_id=$1 ORDER BY created_at DESC,id DESC`,id);if err!=nil{return nil,err};defer rows.Close();out:=make([]hd.Event,0)
  for rows.Next(){var e hd.Event;if err:=rows.Scan(&e.ID,&e.ActorID,&e.Type,&e.OldValue,&e.NewValue,&e.Reason,&e.CreatedAt);err!=nil{return nil,err};out=append(out,e)};return out,rows.Err()
@@ -143,7 +160,7 @@ func(r *HelpdeskRepository)PublicRequests(ctx context.Context,hash string)([]hd.
  rows,err:=r.pool.Query(ctx,`SELECT q.id::text,q.title,q.impact,q.status,q.submitted_at,q.next_reminder_at
  FROM helpdesk_requests q
  JOIN helpdesk_submitters s ON s.id=q.submitter_id
- WHERE s.access_token_hash=$1 AND s.is_active=TRUE
+ WHERE s.is_active=TRUE AND (s.access_token_hash=$1 OR EXISTS(SELECT 1 FROM helpdesk_submitter_token_history h WHERE h.submitter_id=s.id AND h.token_hash=$1))
  ORDER BY q.submitted_at DESC,q.id DESC`,hash)
  if err!=nil{return nil,fmt.Errorf("list public helpdesk requests: %w",err)}
  defer rows.Close()
@@ -151,15 +168,18 @@ func(r *HelpdeskRepository)PublicRequests(ctx context.Context,hash string)([]hd.
  for rows.Next(){
   var q hd.PublicRequest
   if err:=rows.Scan(&q.ID,&q.Title,&q.Impact,&q.Status,&q.SubmittedAt,&q.NextReminderAt);err!=nil{return nil,err}
+  fullRequest:=hd.Request{ID:q.ID}
+  if err:=r.loadAttachments(ctx,&fullRequest);err!=nil{return nil,err}
+  q.Attachments=fullRequest.Attachments
   out=append(out,q)
  }
  return out,rows.Err()
 }
 func(r *HelpdeskRepository)PublicNotifications(ctx context.Context,hash string)([]hd.Notification,error){
- rows,err:=r.pool.Query(ctx,`SELECT n.id::text,n.request_id::text,n.title,n.message,n.created_at,n.read_at FROM helpdesk_submitter_notifications n JOIN helpdesk_submitters s ON s.id=n.submitter_id WHERE s.access_token_hash=$1 AND s.is_active=TRUE ORDER BY n.created_at DESC LIMIT 100`,hash);if err!=nil{return nil,err};defer rows.Close();out:=make([]hd.Notification,0)
- for rows.Next(){var n hd.Notification;if err:=rows.Scan(&n.ID,&n.RequestID,&n.Title,&n.Message,&n.CreatedAt,&n.ReadAt);err!=nil{return nil,err};out=append(out,n)};return out,rows.Err()
+ rows,err:=r.pool.Query(ctx,`SELECT n.id::text,n.request_id::text,n.meeting_id::text,n.title,n.message,n.created_at,n.read_at FROM helpdesk_submitter_notifications n JOIN helpdesk_submitters s ON s.id=n.submitter_id WHERE s.is_active=TRUE AND (s.access_token_hash=$1 OR EXISTS(SELECT 1 FROM helpdesk_submitter_token_history h WHERE h.submitter_id=s.id AND h.token_hash=$1)) ORDER BY n.created_at DESC LIMIT 100`,hash);if err!=nil{return nil,err};defer rows.Close();out:=make([]hd.Notification,0)
+ for rows.Next(){var n hd.Notification;if err:=rows.Scan(&n.ID,&n.RequestID,&n.MeetingID,&n.Title,&n.Message,&n.CreatedAt,&n.ReadAt);err!=nil{return nil,err};out=append(out,n)};return out,rows.Err()
 }
-func(r *HelpdeskRepository)MarkPublicNotificationsRead(ctx context.Context,hash string)error{_,err:=r.pool.Exec(ctx,`UPDATE helpdesk_submitter_notifications n SET read_at=COALESCE(read_at,NOW()) FROM helpdesk_submitters s WHERE s.id=n.submitter_id AND s.access_token_hash=$1 AND s.is_active=TRUE AND n.read_at IS NULL`,hash);return err}
+func(r *HelpdeskRepository)MarkPublicNotificationsRead(ctx context.Context,hash string)error{_,err:=r.pool.Exec(ctx,`UPDATE helpdesk_submitter_notifications n SET read_at=COALESCE(read_at,NOW()) FROM helpdesk_submitters s WHERE s.id=n.submitter_id AND s.is_active=TRUE AND (s.access_token_hash=$1 OR EXISTS(SELECT 1 FROM helpdesk_submitter_token_history h WHERE h.submitter_id=s.id AND h.token_hash=$1)) AND n.read_at IS NULL`,hash);return err}
 func(r *HelpdeskRepository)ProcessDueReminders(ctx context.Context)(int64,error){
  tx,err:=r.pool.Begin(ctx);if err!=nil{return 0,err};defer tx.Rollback(ctx)
  tag,err:=tx.Exec(ctx,`WITH due AS (

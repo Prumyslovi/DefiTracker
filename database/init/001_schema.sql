@@ -50,7 +50,10 @@ CREATE TYPE notification_type AS ENUM (
     'task_assigned',
     'task_status_changed',
     'regular_task_ready',
-    'regular_continuation'
+    'regular_continuation',
+    'meeting_invitation',
+    'meeting_response',
+    'meeting_reschedule'
 );
 
 -- Users
@@ -195,6 +198,7 @@ CREATE TABLE task_cycles (
 
     started_at TIMESTAMPTZ,
     completed_at TIMESTAMPTZ,
+    testing_at TIMESTAMPTZ,
 
     rework_reason TEXT,
 
@@ -528,10 +532,14 @@ CREATE TABLE notes (
     is_pinned BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    deleted_at TIMESTAMPTZ,
+    deleted_by UUID REFERENCES users(id) ON DELETE RESTRICT,
     CHECK (char_length(title) BETWEEN 1 AND 160)
 );
 CREATE INDEX idx_notes_owner_pinned_updated
     ON notes(owner_id, is_pinned DESC, updated_at DESC, id DESC);
+CREATE INDEX idx_notes_deleted_at
+    ON notes(deleted_at DESC, id DESC) WHERE deleted_at IS NOT NULL;
 
 CREATE TABLE note_attachments (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -542,6 +550,7 @@ CREATE TABLE note_attachments (
     media_type VARCHAR(127) NOT NULL,
     size_bytes BIGINT NOT NULL CHECK (size_bytes > 0),
     sha256 CHAR(64) NOT NULL,
+    data BYTEA NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX idx_note_attachments_note ON note_attachments(note_id, created_at, id);
@@ -574,8 +583,8 @@ CREATE TABLE helpdesk_requests (
     impact VARCHAR(32) NOT NULL
         CHECK (impact IN ('financial_risk','work_blocked','compliance','time_optimization','convenience')),
     comment TEXT NOT NULL DEFAULT '',
-    status VARCHAR(24) NOT NULL DEFAULT 'unclarified'
-        CHECK (status IN ('unclarified','under_review','accepted','rejected','deferred','completed')),
+    status VARCHAR(24) NOT NULL DEFAULT 'new'
+        CHECK (status IN ('new','under_review','accepted','rejected','deferred','completed')),
     rejection_reason TEXT,
     deferred_until TIMESTAMPTZ,
     next_reminder_at TIMESTAMPTZ,
@@ -602,6 +611,7 @@ CREATE TABLE helpdesk_request_attachments (
     media_type VARCHAR(127) NOT NULL,
     size_bytes BIGINT NOT NULL CHECK (size_bytes > 0),
     sha256 CHAR(64) NOT NULL,
+    data BYTEA NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX idx_helpdesk_request_attachments
@@ -643,6 +653,8 @@ GRANT DELETE ON notes, note_attachments TO defitracker_app;
 REVOKE UPDATE, DELETE ON helpdesk_request_events FROM defitracker_app;
 REVOKE DELETE ON helpdesk_submitters, helpdesk_requests,
     helpdesk_request_attachments, helpdesk_request_tasks FROM defitracker_app;
+GRANT DELETE ON helpdesk_request_tasks TO defitracker_app;
+GRANT DELETE ON helpdesk_request_attachments TO defitracker_app;
 
 -- Helpdesk requester notifications, attachments and automatic completion.
 CREATE TABLE helpdesk_submitter_notifications (
@@ -660,7 +672,7 @@ ALTER TABLE note_attachments ADD COLUMN IF NOT EXISTS data BYTEA;
 ALTER TABLE helpdesk_request_attachments ADD COLUMN IF NOT EXISTS data BYTEA;
 ALTER TABLE helpdesk_requests DROP CONSTRAINT IF EXISTS helpdesk_requests_impact_check;
 ALTER TABLE helpdesk_requests ADD CONSTRAINT helpdesk_requests_impact_check
-    CHECK (impact IN ('convenience','critical_error','wishlist'));
+    CHECK (impact IN ('financial_risk','work_blocked','regulatory','time_optimization','work_convenience'));
 GRANT SELECT, INSERT, UPDATE ON helpdesk_submitter_notifications TO defitracker_app;
 REVOKE DELETE ON helpdesk_submitter_notifications FROM defitracker_app;
 
@@ -690,3 +702,114 @@ END; $$;
 CREATE TRIGGER trg_complete_helpdesk_request AFTER UPDATE OF status ON tasks
 FOR EACH ROW EXECUTE FUNCTION complete_helpdesk_request_when_tasks_finish();
 COMMIT;
+-- Вложения задач хранятся отдельно от описания и доступны участникам задачи.
+CREATE TABLE IF NOT EXISTS task_attachments (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    task_id UUID NOT NULL REFERENCES tasks(id) ON DELETE RESTRICT,
+    uploaded_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    storage_key TEXT NOT NULL UNIQUE,
+    original_name VARCHAR(255) NOT NULL,
+    media_type VARCHAR(127) NOT NULL,
+    size_bytes BIGINT NOT NULL CHECK (size_bytes > 0),
+    sha256 CHAR(64) NOT NULL,
+    data BYTEA NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_task_attachments_task
+    ON task_attachments(task_id, created_at, id);
+GRANT SELECT, INSERT, DELETE ON task_attachments TO defitracker_app;
+
+CREATE TABLE IF NOT EXISTS director_reports (
+    report_month DATE PRIMARY KEY,
+    content TEXT NOT NULL DEFAULT '',
+    created_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    updated_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CHECK (EXTRACT(DAY FROM report_month)=1)
+);
+GRANT SELECT, INSERT, UPDATE ON director_reports TO defitracker_app;
+
+-- Встречи, внутренние участники, заявители Helpdesk и внешние гости.
+CREATE TABLE IF NOT EXISTS meetings (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    title VARCHAR(255) NOT NULL,
+    purpose TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
+    outcome TEXT NOT NULL DEFAULT '',
+    starts_at TIMESTAMPTZ NOT NULL,
+    ends_at TIMESTAMPTZ NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'scheduled'
+        CHECK (status IN ('scheduled','cancelled')),
+    created_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CHECK (ends_at > starts_at)
+);
+CREATE INDEX IF NOT EXISTS idx_meetings_time ON meetings(starts_at,ends_at) WHERE status='scheduled';
+CREATE INDEX IF NOT EXISTS idx_meetings_creator ON meetings(created_by,starts_at DESC);
+
+CREATE TABLE IF NOT EXISTS meeting_internal_participants (
+    meeting_id UUID NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    response VARCHAR(24) NOT NULL DEFAULT 'pending'
+        CHECK (response IN ('pending','attending','not_attending','time_proposed')),
+    proposed_start_at TIMESTAMPTZ,
+    proposed_end_at TIMESTAMPTZ,
+    response_comment TEXT NOT NULL DEFAULT '',
+    responded_at TIMESTAMPTZ,
+    PRIMARY KEY (meeting_id,user_id),
+    CHECK ((proposed_start_at IS NULL AND proposed_end_at IS NULL) OR
+           (proposed_start_at IS NOT NULL AND proposed_end_at > proposed_start_at))
+);
+CREATE INDEX IF NOT EXISTS idx_meeting_internal_user ON meeting_internal_participants(user_id,meeting_id);
+
+CREATE TABLE IF NOT EXISTS meeting_submitter_participants (
+    meeting_id UUID NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+    submitter_id UUID NOT NULL REFERENCES helpdesk_submitters(id) ON DELETE RESTRICT,
+    response VARCHAR(24) NOT NULL DEFAULT 'pending'
+        CHECK (response IN ('pending','attending','not_attending','time_proposed')),
+    proposed_start_at TIMESTAMPTZ,
+    proposed_end_at TIMESTAMPTZ,
+    response_comment TEXT NOT NULL DEFAULT '',
+    responded_at TIMESTAMPTZ,
+    PRIMARY KEY (meeting_id,submitter_id),
+    CHECK ((proposed_start_at IS NULL AND proposed_end_at IS NULL) OR
+           (proposed_start_at IS NOT NULL AND proposed_end_at > proposed_start_at))
+);
+CREATE INDEX IF NOT EXISTS idx_meeting_submitter ON meeting_submitter_participants(submitter_id,meeting_id);
+
+CREATE TABLE IF NOT EXISTS meeting_external_participants (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    meeting_id UUID NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+    company VARCHAR(255) NOT NULL DEFAULT '',
+    first_name VARCHAR(100) NOT NULL,
+    last_name VARCHAR(100) NOT NULL,
+    contact VARCHAR(500) NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_meeting_external_meeting ON meeting_external_participants(meeting_id,created_at);
+
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS meeting_id UUID REFERENCES meetings(id) ON DELETE RESTRICT;
+CREATE INDEX IF NOT EXISTS idx_notifications_meeting ON notifications(meeting_id) WHERE meeting_id IS NOT NULL;
+ALTER TABLE helpdesk_submitter_notifications ALTER COLUMN request_id DROP NOT NULL;
+ALTER TABLE helpdesk_submitter_notifications ADD COLUMN IF NOT EXISTS meeting_id UUID REFERENCES meetings(id) ON DELETE RESTRICT;
+ALTER TABLE helpdesk_submitter_notifications DROP CONSTRAINT IF EXISTS helpdesk_submitter_notifications_target_check;
+ALTER TABLE helpdesk_submitter_notifications ADD CONSTRAINT helpdesk_submitter_notifications_target_check
+    CHECK (request_id IS NOT NULL OR meeting_id IS NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_helpdesk_submitter_meeting_notifications
+    ON helpdesk_submitter_notifications(meeting_id,created_at DESC) WHERE meeting_id IS NOT NULL;
+
+GRANT SELECT,INSERT,UPDATE ON meetings TO defitracker_app;
+GRANT SELECT,INSERT,UPDATE,DELETE ON meeting_internal_participants TO defitracker_app;
+GRANT SELECT,INSERT,UPDATE,DELETE ON meeting_submitter_participants TO defitracker_app;
+GRANT SELECT,INSERT,UPDATE,DELETE ON meeting_external_participants TO defitracker_app;
+
+-- Сохранять предыдущие хеши ссылок заявителей, чтобы старые ссылки продолжали работать.
+CREATE TABLE IF NOT EXISTS helpdesk_submitter_token_history (
+    submitter_id UUID NOT NULL REFERENCES helpdesk_submitters(id) ON DELETE CASCADE,
+    token_hash CHAR(64) NOT NULL UNIQUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (submitter_id,token_hash)
+);
+GRANT SELECT,INSERT ON helpdesk_submitter_token_history TO defitracker_app;

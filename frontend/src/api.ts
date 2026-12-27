@@ -1,8 +1,8 @@
 import { writeClientLog } from './logger'
-import type { Comment, Dashboard, HistoryItem, HistoryReportItem, Notification, Page, RecurringOccurrence, RecurringSeries, RecurringSeriesComment, Task, User } from './types'
+import type { Comment, Dashboard, HistoryItem, HistoryReportItem, MonthlyReportTask, Notification, Page, RecurringOccurrence, RecurringSeries, RecurringSeriesComment, Task, User } from './types'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api/v1'
-import type { GlobalSearchResult, Note, HelpdeskRequest, PublicHelpdeskRequest, HelpdeskSubmitter, HelpdeskEvent, HelpdeskNotification } from './types'
+import type { GlobalSearchResult, Note, HelpdeskRequest, PublicHelpdeskRequest, HelpdeskSubmitter, HelpdeskEvent, HelpdeskNotification, Meeting, MeetingCreateInput, MeetingResponseInput, MeetingRescheduleInput } from './types'
 
 type Tokens = { access_token: string; refresh_token: string; expires_in: number; user: User }
 let accessToken: string | null = null
@@ -47,6 +47,9 @@ const ERROR_TRANSLATIONS: Record<string, string> = {
   'invalid input': 'Переданы некорректные данные.',
   'task not found': 'Задача не найдена.',
   'forbidden': 'Недостаточно прав для выполнения операции.',
+  'invalid director report input': 'Проверьте месяц, автора и содержимое отчёта.',
+  'director report content is too large': 'Отчёт превышает допустимый размер 100 000 символов.',
+  'director report operation failed': 'Не удалось выполнить операцию с месячным отчётом команды.',
   'invalid status transition': 'Такой переход между статусами недопустим.',
   'reason is required': 'Укажите причину изменения статуса.',
   'task operation failed': 'Не удалось выполнить операцию с задачей.',
@@ -106,6 +109,8 @@ export const api = {
   notes:()=>request<{items:Note[]}>('/notes'),
   saveNote:(id:string,input:unknown)=>request<Note>(id?'/notes/'+encodeURIComponent(id):'/notes',{method:id?'PUT':'POST',body:JSON.stringify(input)}),
   deleteNote:(id:string)=>request<void>('/notes/'+encodeURIComponent(id),{method:'DELETE'}),
+  deletedNotes:()=>request<{items:Array<{id:string;title:string;owner_first_name:string;owner_last_name:string;deleted_at:string;attachments_count:number}>}>('/notes/deleted'),
+  restoreNote:(id:string)=>request<void>('/notes/'+encodeURIComponent(id)+'/restore',{method:'POST'}),
   uploadNoteAttachment:(id:string,file:File)=>{const body=new FormData();body.append('file',file);return request<{id:string;name:string;media_type:string;size_bytes:number}>('/notes/'+encodeURIComponent(id)+'/attachments',{method:'POST',body})},
   deleteNoteAttachment:(id:string,attachmentId:string)=>request<void>('/notes/'+encodeURIComponent(id)+'/attachments/'+encodeURIComponent(attachmentId),{method:'DELETE'}),
   downloadNoteAttachment:async(id:string,attachmentId:string)=>{const path='/notes/'+encodeURIComponent(id)+'/attachments/'+encodeURIComponent(attachmentId);let response=await fetch(API_BASE+path,{headers:accessToken?{Authorization:'Bearer '+accessToken}:{}});if(response.status===401&&refreshToken&&await refreshSession())response=await fetch(API_BASE+path,{headers:accessToken?{Authorization:'Bearer '+accessToken}:{}});if(!response.ok)throw new Error('Не удалось открыть вложение');return response.blob()},
@@ -118,13 +123,26 @@ export const api = {
   updateHelpdeskDetails:(id:string,input:unknown)=>request<HelpdeskRequest>('/helpdesk/requests/'+encodeURIComponent(id)+'/details',{method:'PATCH',body:JSON.stringify(input)}),
   helpdeskStatus:(id:string,input:unknown)=>request<HelpdeskRequest>('/helpdesk/requests/'+encodeURIComponent(id)+'/status',{method:'PATCH',body:JSON.stringify(input)}),
   linkHelpdeskTask:(id:string,task_id:string)=>request<HelpdeskRequest>('/helpdesk/requests/'+encodeURIComponent(id)+'/tasks',{method:'POST',body:JSON.stringify({task_id})}),
+  unlinkHelpdeskTask:(id:string,task_id:string)=>request<void>('/helpdesk/requests/'+encodeURIComponent(id)+'/tasks/'+encodeURIComponent(task_id),{method:'DELETE'}),
   helpdeskEvents:(id:string)=>request<{items:HelpdeskEvent[]}>('/helpdesk/requests/'+encodeURIComponent(id)+'/events'),
   publicHelpdeskForm:(token:string)=>request<{submitter:HelpdeskSubmitter}>('/helpdesk/form/'+encodeURIComponent(token),{},false),
   publicHelpdeskRequests:(token:string)=>request<{items:PublicHelpdeskRequest[]}>('/helpdesk/form/'+encodeURIComponent(token)+'/requests',{},false),
   submitHelpdesk:(token:string,input:unknown)=>request<HelpdeskRequest>('/helpdesk/form/'+encodeURIComponent(token)+'/requests',{method:'POST',body:JSON.stringify(input)},false),
   publicHelpdeskNotifications:(token:string)=>request<{items:HelpdeskNotification[]}>('/helpdesk/form/'+encodeURIComponent(token)+'/notifications',{},false),
+  publicHelpdeskMeetings:(token:string)=>request<{items:import('./types').PublicMeeting[]}>('/helpdesk/form/'+encodeURIComponent(token)+'/meetings',{},false),
+  respondPublicMeeting:(token:string,id:string,input:MeetingResponseInput)=>request<void>('/helpdesk/form/'+encodeURIComponent(token)+'/meetings/'+encodeURIComponent(id)+'/response',{method:'PATCH',body:JSON.stringify(input)},false),
+  meetingSubmitters:()=>request<{items:Array<{id:string;first_name:string;last_name:string;department:string}>}>('/meetings/submitters'),
+  meetings:()=>request<{items:Meeting[]}>('/meetings'),
+  createMeeting:(input:MeetingCreateInput)=>request<Meeting>('/meetings',{method:'POST',body:JSON.stringify(input)}),
+  respondMeeting:(id:string,input:MeetingResponseInput)=>request<void>('/meetings/'+encodeURIComponent(id)+'/response',{method:'PATCH',body:JSON.stringify(input)}),
+  rescheduleMeeting:(id:string,input:MeetingRescheduleInput)=>request<void>('/meetings/'+encodeURIComponent(id)+'/reschedule',{method:'PATCH',body:JSON.stringify(input)}),
+  saveMeetingOutcome:(id:string,outcome:string)=>request<void>('/meetings/'+encodeURIComponent(id)+'/outcome',{method:'PATCH',body:JSON.stringify({outcome})}),
+  acceptMeetingProposal:(id:string,type:'internal'|'submitter',participantId:string)=>request<void>('/meetings/'+encodeURIComponent(id)+'/proposals/'+type+'/'+encodeURIComponent(participantId)+'/accept',{method:'PATCH'}),
   uploadHelpdeskAttachment:(token:string,id:string,file:File)=>{const body=new FormData();body.append('file',file);return request<{id:string;name:string;media_type:string;size_bytes:number}>('/helpdesk/form/'+encodeURIComponent(token)+'/requests/'+encodeURIComponent(id)+'/attachments',{method:'POST',body},false)},
+  deletePublicHelpdeskAttachment:(token:string,id:string,attachmentId:string)=>request<void>('/helpdesk/form/'+encodeURIComponent(token)+'/requests/'+encodeURIComponent(id)+'/attachments/'+encodeURIComponent(attachmentId),{method:'DELETE'},false),
+  downloadPublicHelpdeskAttachment:async(token:string,id:string,attachmentId:string)=>{const path='/helpdesk/form/'+encodeURIComponent(token)+'/requests/'+encodeURIComponent(id)+'/attachments/'+encodeURIComponent(attachmentId);const response=await fetch(API_BASE+path);if(!response.ok)throw new Error('Не удалось открыть вложение');return response.blob()},
   uploadHelpdeskRequestAttachment:(id:string,file:File)=>{const body=new FormData();body.append('file',file);return request<{id:string;name:string;media_type:string;size_bytes:number}>('/helpdesk/requests/'+encodeURIComponent(id)+'/attachments',{method:'POST',body})},
+  deleteHelpdeskAttachment:(id:string,attachmentId:string)=>request<void>('/helpdesk/requests/'+encodeURIComponent(id)+'/attachments/'+encodeURIComponent(attachmentId),{method:'DELETE'}),
   downloadHelpdeskAttachment:async(id:string,attachmentId:string)=>{const path='/helpdesk/requests/'+encodeURIComponent(id)+'/attachments/'+encodeURIComponent(attachmentId);let response=await fetch(API_BASE+path,{headers:accessToken?{Authorization:'Bearer '+accessToken}:{}});if(response.status===401&&refreshToken&&await refreshSession())response=await fetch(API_BASE+path,{headers:accessToken?{Authorization:'Bearer '+accessToken}:{}});if(!response.ok)throw new Error('Не удалось скачать вложение');return response.blob()},
   search:(query:string)=>request<{items:GlobalSearchResult[]}>(`/search?q=${encodeURIComponent(query)}`),
   createLoginSession:(email:string)=>request<{session_id:string;expires_in:number}>('/auth/login/session',{method:'POST',body:JSON.stringify({email})},false),
@@ -136,12 +154,19 @@ export const api = {
   tasks:(params:URLSearchParams)=>request<Page<Task>>(`/tasks?${params}`),
   task:(id:string)=>request<Task>(`/tasks/${encodeURIComponent(id)}`),
   taskHelpdeskRequests:(id:string)=>request<{items:Array<{id:string;title:string;status:string;submitted_at:string}>}>(`/tasks/${encodeURIComponent(id)}/helpdesk-requests`),
+  taskAttachments:(id:string)=>request<{items:Array<{id:string;name:string;media_type:string;size_bytes:number;created_at:string}>}>(`/tasks/${encodeURIComponent(id)}/attachments`),
+  uploadTaskAttachment:(id:string,file:File)=>{const body=new FormData();body.append('file',file);return request<{id:string;name:string;media_type:string;size_bytes:number;created_at:string}>(`/tasks/${encodeURIComponent(id)}/attachments`,{method:'POST',body})},
+  deleteTaskAttachment:(id:string,attachmentId:string)=>request<void>(`/tasks/${encodeURIComponent(id)}/attachments/${encodeURIComponent(attachmentId)}`,{method:'DELETE'}),
+  downloadTaskAttachment:async(id:string,attachmentId:string)=>{const path=`/tasks/${encodeURIComponent(id)}/attachments/${encodeURIComponent(attachmentId)}`;let response=await fetch(API_BASE+path,{headers:accessToken?{Authorization:'Bearer '+accessToken}:{}});if(response.status===401&&refreshToken&&await refreshSession())response=await fetch(API_BASE+path,{headers:accessToken?{Authorization:'Bearer '+accessToken}:{}});if(!response.ok)throw new Error('Не удалось открыть вложение задачи');return response.blob()},
   createTask:(input:unknown)=>request<Task>('/tasks',{method:'POST',body:JSON.stringify(input)}),
   updateTask:(id:string,input:unknown)=>request<Task>(`/tasks/${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify(input)}),
   transition:(id:string,status:string,reason='')=>request<Task>(`/tasks/${encodeURIComponent(id)}/status`,{method:'POST',body:JSON.stringify({status,reason})}),
   archive:(id:string,archived:boolean)=>request<void>(`/tasks/${encodeURIComponent(id)}/${archived?'archive':'unarchive'}`,{method:'POST'}),
   history:(id:string,cursor='')=>request<Page<HistoryItem>>(`/tasks/${encodeURIComponent(id)}/history?limit=50&cursor=${encodeURIComponent(cursor)}`),
   historyReport:(params:URLSearchParams)=>request<Page<HistoryReportItem>>(`/reports/history?${params.toString()}`),
+  directorReport:(month:string)=>request<{month:string;content:string;updated_at?:string}>(`/reports/director/${encodeURIComponent(month)}`),
+  monthlyReportTasks:(month:string)=>request<{items:MonthlyReportTask[]}>(`/reports/director/${encodeURIComponent(month)}/tasks`),
+  saveDirectorReport:(month:string,content:string)=>request<{month:string;content:string;updated_at?:string}>(`/reports/director/${encodeURIComponent(month)}`,{method:'PUT',body:JSON.stringify({content})}),
   comments:(id:string,cursor='')=>request<Page<Comment>>(`/tasks/${encodeURIComponent(id)}/comments?limit=50&cursor=${encodeURIComponent(cursor)}`),
   addComment:(id:string,content:string)=>request<Comment>(`/tasks/${encodeURIComponent(id)}/comments`,{method:'POST',body:JSON.stringify({content})}),
   editComment:(id:string,content:string)=>request<Comment>(`/tasks/comments/${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify({content})}),

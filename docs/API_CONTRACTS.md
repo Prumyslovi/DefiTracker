@@ -1,112 +1,189 @@
-# DefiTracker API contract (v1)
+# Контракты API ДефиТрекера (версия 1)
 
-All application routes are prefixed with /api/v1. Authenticated routes require a Bearer access token. Dates use YYYY-MM-DD; timestamps are RFC 3339. JSON errors currently use the envelope {"error":"..."}.
+Все маршруты приложения находятся под префиксом `/api/v1`. Для защищённых маршрутов требуется Bearer-токен доступа. Календарные даты передаются в формате `YYYY-MM-DD`, временные метки — RFC 3339. Ошибки JSON возвращаются в объекте вида `{"error":"..." }`.
 
-## Authentication
+## Авторизация
 
-| Method | Route | Purpose | Access |
+| Метод | Маршрут | Назначение | Доступ |
 |---|---|---|---|
-| POST | /auth/login/session | Start short-lived login challenge | Public |
-| POST | /auth/login | Complete challenge and issue tokens | Public |
-| POST | /auth/refresh | Rotate refresh token | Refresh token |
-| POST | /auth/logout | Revoke current refresh session | Refresh token |
-| POST | /auth/logout-all | Revoke all sessions | Authenticated |
-| GET | /auth/me | Current account | Authenticated |
+| POST | /auth/login/session | Начать короткую проверку входа | Без авторизации |
+| POST | /auth/login | Завершить проверку и получить токены | Без авторизации |
+| POST | /auth/refresh | Обновить токен доступа | Токен обновления |
+| POST | /auth/logout | Отозвать текущую сессию | Токен обновления |
+| POST | /auth/logout-all | Отозвать все сессии пользователя | Авторизованный пользователь |
+| GET | /auth/me | Получить текущую учётную запись | Авторизованный пользователь |
 
-## Users
+## Пользователи
 
-| Method | Route | Purpose | Access |
+| Метод | Маршрут | Назначение | Доступ |
 |---|---|---|---|
-| GET | /users/me | Current user profile | Authenticated |
-| PATCH | /users/me/profile | Update own profile | Authenticated |
-| PATCH | /users/me/password | Change own password | Authenticated |
-| GET | /users/directory | Minimal active-team directory | Authenticated |
-| GET | /users | Search/paginate accounts | Admin |
-| POST | /users | Create account | Admin |
-| GET | /users/:id | Read user | Authenticated |
-| PATCH | /users/:id/profile | Update user profile | Admin / self |
-| PATCH | /users/:id/access | Change role or active state | Admin |
-| PATCH | /users/:id/password | Reset password and revoke sessions | Admin |
+| GET | /users/me | Получить свой профиль | Авторизованный пользователь |
+| PATCH | /users/me/profile | Изменить свой профиль | Авторизованный пользователь |
+| PATCH | /users/me/password | Изменить свой пароль | Авторизованный пользователь |
+| GET | /users/directory | Получить краткий список активной команды | Авторизованный пользователь |
+| GET | /users | Найти пользователей с постраничной выдачей | Администратор |
+| POST | /users | Создать учётную запись | Администратор |
+| GET | /users/:id | Получить пользователя | Авторизованный пользователь |
+| PATCH | /users/:id/profile | Изменить профиль пользователя | Администратор или сам пользователь |
+| PATCH | /users/:id/access | Изменить роль или активность учётной записи | Администратор |
+| PATCH | /users/:id/password | Сбросить пароль и отозвать сессии | Администратор |
 
-## Tasks
+## Задачи
 
-| Method | Route | Purpose | Access |
+| Метод | Маршрут | Назначение | Доступ |
 |---|---|---|---|
-| GET | /tasks | List/search/filter tasks | Authenticated team member |
-| POST | /tasks | Create task; admins may include multiple helpdesk_request_ids | Authenticated team member |
-| GET | /tasks/:id | Read task | Authenticated team member |
-| PATCH | /tasks/:id | Edit task fields/assignees; admins may add multiple helpdesk requests | Creator or admin |
-| GET | /tasks/:id/helpdesk-requests | List Helpdesk requests linked to task | Admin |
-| POST | /tasks/:id/status | Perform validated status transition | Assigned user or admin |
-| POST | /tasks/:id/archive | Archive | Creator or admin |
-| POST | /tasks/:id/unarchive | Restore from archive | Creator or admin |
-| GET | /tasks/:id/history | System event history | Authenticated team member |
-| GET | /tasks/:id/comments | Comments | Authenticated team member |
-| POST | /tasks/:id/comments | Add comment | Authenticated team member |
-| PATCH | /tasks/comments/:comment_id | Edit own comment or admin edit | Author or admin |
+| GET | /tasks | Получить, найти и отфильтровать задачи | Участник команды |
+| POST | /tasks | Создать задачу; администратор может сразу связать её с несколькими заявками Helpdesk | Участник команды |
+| GET | /tasks/:id | Получить задачу | Участник команды |
+| GET | /tasks/:id/attachments | Получить список вложений задачи | Участник команды |
+| POST | /tasks/:id/attachments | Добавить вложение к задаче | Участник команды |
+| GET | /tasks/:id/attachments/:attachment_id | Открыть или скачать вложение задачи | Участник команды |
+| DELETE | /tasks/:id/attachments/:attachment_id | Удалить вложение задачи | Участник команды |
+| PATCH | /tasks/:id | Изменить поля задачи и исполнителей; администратор может добавить несколько заявок Helpdesk | Автор задачи или администратор |
+| GET | /tasks/:id/helpdesk-requests | Получить заявки Helpdesk, связанные с задачей | Администратор |
+| POST | /tasks/:id/status | Выполнить проверенный переход между статусами | Исполнитель или администратор |
+| POST | /tasks/:id/archive | Переместить задачу в архив | Автор задачи или администратор |
+| POST | /tasks/:id/unarchive | Вернуть задачу из архива | Автор задачи или администратор |
+| GET | /tasks/:id/history | Получить историю событий задачи | Участник команды |
+| GET | /tasks/:id/comments | Получить комментарии | Участник команды |
+| POST | /tasks/:id/comments | Добавить комментарий | Участник команды |
+| PATCH | /tasks/comments/:comment_id | Изменить свой комментарий | Автор комментария или администратор |
 
-List query parameters:
-- limit (1–100), cursor (opaque keyset cursor)
-- status, priority, type (allowlisted enum values)
-- search (full-text search, max 200 chars)
-- assigned_to, created_by (UUID)
-- created_from, created_to (inclusive Moscow calendar dates)
-- overdue_only (true|false)
-- include_archived (true|false)
+Параметры списка задач:
 
-All active team members can read all active tasks, comments and task history. The archive is queried separately. Ordinary users can edit tasks they created, change status only on tasks assigned to them, and comment on any task. Admins can edit, transition and archive any task.
+- `limit` — размер страницы от 1 до 100; `cursor` — непрозрачный курсор постраничной выдачи.
+- `status`, `priority`, `type` — значения из разрешённых списков.
+- `search` — полнотекстовый поиск, не более 200 символов.
+- `assigned_to`, `created_by` — UUID исполнителя и автора.
+- `created_from`, `created_to` — включительные календарные даты по московскому времени.
+- `overdue_only` — фильтр просроченных задач (`true` или `false`).
+- `include_archived` — включать архивные задачи (`true` или `false`).
 
-## Recurring tasks
+Все активные сотрудники могут читать активные задачи команды, комментарии и историю. Архив запрашивается отдельно. Обычный пользователь может редактировать созданные им задачи, менять статус только назначенных ему задач и комментировать любую доступную задачу. Администратор может редактировать, переводить между статусами и архивировать любые задачи.
 
-| Method | Route | Purpose | Access |
+## Заметки
+
+Заметки личные: читать и изменять их может только владелец. Удалённые заметки доступны администратору для восстановления.
+
+| Метод | Маршрут | Назначение | Доступ |
 |---|---|---|---|
-| GET | /recurring | List recurring series | Authenticated |
-| POST | /recurring | Create series, including reminder_days_before (0–30) | Authenticated |
-| PATCH | /recurring/:id | Update series definition, assignees and reminder lead time | Creator/responsible user or admin |
-| PATCH | /recurring/:id/status | Activate/pause/stop series | Responsible user or admin |
-| GET | /recurring/:id/comments | List comments attached to the series | Series member or admin |
-| POST | /recurring/:id/comments | Add a comment to the series | Series member or admin |
-| GET | /recurring/:id/occurrences | List generated periods | Authenticated |
-| PATCH | /recurring/occurrences/:occurrence_id/continuation | Continue or skip a completed period | Responsible user or admin |
+| GET | /notes | Получить свои заметки и сведения о вложениях | Авторизованный пользователь |
+| POST | /notes | Создать заметку | Авторизованный пользователь |
+| GET | /notes/:id | Получить свою заметку | Владелец заметки |
+| PUT | /notes/:id | Сохранить изменения заметки | Владелец заметки |
+| DELETE | /notes/:id | Переместить заметку в архив | Владелец заметки |
+| GET | /notes/deleted | Получить удалённые заметки | Администратор |
+| POST | /notes/:id/restore | Восстановить заметку вместе с вложениями | Администратор |
+| POST | /notes/:id/attachments | Добавить вложение к заметке | Владелец заметки |
+| GET | /notes/:id/attachments/:attachment_id | Открыть или скачать вложение | Владелец заметки |
+| DELETE | /notes/:id/attachments/:attachment_id | Удалить вложение | Владелец заметки |
 
-Series reminder lead time is a calendar-day offset (0–30). Standard tasks retain the one-day default. Series comments are separate from comments on generated occurrence tasks. Updating the series is transactional and writes an immutable event/version record.
+## Повторяющиеся задачи
 
-## Notifications
-
-| Method | Route | Purpose | Access |
+| Метод | Маршрут | Назначение | Доступ |
 |---|---|---|---|
-| GET | /notifications | List own notifications | Authenticated |
-| PATCH | /notifications/:id/read | Mark one as read | Owner |
-| PATCH | /notifications/read-all | Mark all as read | Authenticated |
+| GET | /recurring | Получить серии повторяющихся задач | Авторизованный пользователь |
+| POST | /recurring | Создать серию с параметром `reminder_days_before` от 0 до 30 | Авторизованный пользователь |
+| PATCH | /recurring/:id | Изменить параметры серии, исполнителей и срок напоминания | Автор, ответственный или администратор |
+| PATCH | /recurring/:id/status | Включить, приостановить или остановить серию | Ответственный или администратор |
+| GET | /recurring/:id/comments | Получить комментарии серии | Участник серии или администратор |
+| POST | /recurring/:id/comments | Добавить комментарий к серии | Участник серии или администратор |
+| GET | /recurring/:id/occurrences | Получить созданные периоды серии | Авторизованный пользователь |
+| PATCH | /recurring/occurrences/:occurrence_id/continuation | Продолжить серию или пропустить завершённый период | Ответственный или администратор |
 
-## Analytics
+Срок предварительного напоминания серии задаётся в календарных днях от 0 до 30. Для обычных задач сохраняется стандартное напоминание за один день. Комментарии серии хранятся отдельно от комментариев созданных задач. Изменение серии выполняется транзакционно и записывается в неизменяемую историю событий и версий.
 
-GET /analytics/dashboard?from=YYYY-MM-DD&to=YYYY-MM-DD&assigned_to=UUID
+## Заявки Helpdesk
 
-Returns current open/overdue counts, created task count and completed cycle count for the selected period, average completed-cycle duration, status and priority distributions, daily trend and employee load. By default it aggregates the active team. assigned_to scopes the dashboard to tasks assigned to one team member. Dates are interpreted as Moscow calendar days; the selected period is capped at 366 days. Non-admin users only see tasks they created or are assigned to.
+Административные маршруты требуют роль администратора. Публичные маршруты используют персональный токен заявителя и не требуют учётной записи в приложении.
 
-## Reports: current support and remaining work
+| Метод | Маршрут | Назначение | Доступ |
+|---|---|---|---|
+| GET | /helpdesk/requests | Получить заявки и счётчики статусов | Администратор |
+| POST | /helpdesk/requests | Зарегистрировать заявку от имени сотрудника | Администратор |
+| GET | /helpdesk/requests/:id | Получить заявку, задачи и вложения | Администратор |
+| GET | /helpdesk/submitters | Получить список заявителей | Администратор |
+| POST | /helpdesk/submitters | Создать заявителя и персональную ссылку | Администратор |
+| POST | /helpdesk/submitters/:id/link | Выпустить новую персональную ссылку | Администратор |
+| PATCH | /helpdesk/requests/:id/details | Изменить описание, влияние и примечание разработчику | Администратор |
+| PATCH | /helpdesk/requests/:id/status | Изменить статус с проверкой допустимого перехода | Администратор |
+| POST | /helpdesk/requests/:id/tasks | Связать заявку с задачей | Администратор |
+| DELETE | /helpdesk/requests/:id/tasks/:task_id | Удалить связь заявки с задачей | Администратор |
+| GET | /helpdesk/requests/:id/events | Получить историю обработки заявки | Администратор |
+| POST | /helpdesk/requests/:id/attachments | Добавить вложение к заявке | Администратор |
+| GET | /helpdesk/requests/:id/attachments/:attachment_id | Открыть или скачать вложение | Администратор |
+| DELETE | /helpdesk/requests/:id/attachments/:attachment_id | Удалить вложение | Администратор |
+| GET | /helpdesk/form/:token | Получить данные заявителя для публичной формы | Персональная ссылка |
+| GET | /helpdesk/form/:token/requests | Получить заявки заявителя и список вложений | Персональная ссылка |
+| POST | /helpdesk/form/:token/requests | Отправить заявку | Персональная ссылка |
+| POST | /helpdesk/form/:token/requests/:id/attachments | Добавить вложение | Персональная ссылка |
+| GET | /helpdesk/form/:token/requests/:id/attachments/:attachment_id | Открыть или скачать своё вложение | Персональная ссылка |
+| DELETE | /helpdesk/form/:token/requests/:id/attachments/:attachment_id | Удалить своё вложение | Персональная ссылка |
+| GET | /helpdesk/form/:token/notifications | Получить уведомления заявителя | Персональная ссылка |
 
-Task reports are generated from GET /tasks using server-side filters and keyset pagination. The report UI currently supports task tables, date ranges, status, priority, assignee and overdue filters. It does not send SQL fragments or accept user-defined query expressions.
+Новая заявка получает статус «Не уточнена». Из него разрешён только переход в «На рассмотрении»: сначала руководитель уточняет сведения и фиксирует описание для разработчика. Из статуса «На рассмотрении» заявку можно принять, отклонить с обязательной причиной или отложить до выбранной даты. Заявитель получает уведомления об изменениях.
 
-A paginated GET /reports/history endpoint is implemented with date, actor and event-type filters. Results are restricted to tasks visible to the requesting user; administrators can review the full workspace. History rows for task creation and status transitions include the status name and duration in seconds until the next transition (or the current time for the active status). Export is intentionally out of scope.
+Заявки и задачи связаны отношением «многие ко многим». Заявка автоматически становится выполненной, когда все связанные с ней задачи успешно завершены.
 
-## Security and query rules
+Вложения задач, заметок и Helpdesk обрабатываются единым прикладным модулем и хранятся в PostgreSQL вместе с метаданными и контрольной суммой. Размер одного файла — до 50 МиБ. Сервер отклоняет исполняемые файлы, сценарии, SQL, HTML/XML/JSON/SVG, документы Office с макросами, ярлыки, установщики и образы дисков. Для публичных операций Helpdesk сервер проверяет персональный токен, принадлежность заявки заявителю и принадлежность файла заявке.
 
-- All SQL values are passed as pgx parameters. Query strings are never concatenated into SQL.
-- Status, priority and type are validated against fixed allowlists; IDs are UUID-validated.
-- Date ranges, limits, cursors and booleans are validated before repository access.
-- The report builder can select only declared filters; it cannot submit SQL, table names, column names or arbitrary expressions.
-- Authorization is enforced in middleware/application/repository layers; hiding a UI control is not an authorization boundary.
-- React renders task/user content as text; no dangerouslySetInnerHTML is used.
-- There is no LLM/prompt execution feature in this application, so prompt-injection handling is not applicable to current workflows.
-- Reverse proxy is same-origin and sets security headers/CSP. Gin trusts no forwarded proxies by default; only the configured proxy layer should rewrite client IP headers.
+## Уведомления
 
+| Метод | Маршрут | Назначение | Доступ |
+|---|---|---|---|
+| GET | /notifications | Получить собственные уведомления | Авторизованный пользователь |
+| PATCH | /notifications/:id/read | Отметить одно уведомление прочитанным | Владелец уведомления |
+| PATCH | /notifications/read-all | Отметить все уведомления прочитанными | Авторизованный пользователь |
 
-## Notes and inline references
+## Аналитика
 
-Task descriptions may contain `[[note:<uuid>|<title>]]` tokens. The UI inserts them from the owner's note list and renders them as links opening the corresponding floating note window. This is an inline reference, not a relational task-note association. Note access remains owner-scoped.
+`GET /analytics/dashboard?from=YYYY-MM-DD&to=YYYY-MM-DD&assigned_to=UUID`
 
-Note bodies support `[[task:<uuid>|<title>]]`, `[[person:<uuid>|<name>]]` and `[[request:<uuid>|<title>]]`. The editor can create these references from text triggers `д.задачи`, `д.сотрудники` and `д.заявки` by selecting an autocomplete result.
+Возвращает текущее количество открытых и просроченных задач, количество созданных задач и завершённых циклов за выбранный период, среднюю длительность завершённого цикла, распределение по статусам и приоритетам, динамику по дням и загрузку сотрудников. По умолчанию учитывается активная команда. Параметр `assigned_to` ограничивает данные задачами выбранного исполнителя. Даты интерпретируются как календарные дни по московскому времени; максимальный период — 366 дней. Пользователь без роли администратора видит только задачи, которые он создал или в которых назначен исполнителем.
 
-Helpdesk request/task relationships are many-to-many. The pair `(request_id, task_id)` is unique; neither side is individually unique. PATCH /tasks/:id accepts `add_helpdesk_request_ids` with multiple UUIDs.
+## Отчёты
+
+Отчёты по задачам формируются на основе `GET /tasks` с серверными фильтрами и постраничной выдачей. Интерфейс поддерживает таблицы задач, диапазон дат, статус, приоритет, исполнителя и фильтр просрочки. Клиент не отправляет SQL-фрагменты и не может задавать произвольные выражения запроса.
+
+Реализован постраничный маршрут `GET /reports/history` с фильтрами по датам, автору и типу события. Результаты ограничены задачами, доступными запрашивающему пользователю; администратор может просматривать всю рабочую область. Для создания задач и переходов между статусами история содержит название статуса и длительность в секундах до следующего перехода (или до текущего времени для активного статуса). Экспорт этой выборки пока не предусмотрен.
+
+«Месячный отчёт деятельности команды» доступен только администратору. Он сохраняет один редактируемый Markdown-документ на месяц и формирует черновик из фактически выполненных задач и планов на следующий месяц. Статус «На тестировании» считается выполненной работой, ожидающей результатов проверки и обратной связи.
+
+## Встречи и приглашения
+
+Встречи являются отдельными записями и не используют даты задач. Время начала и окончания передаётся в ISO 8601 с часовым поясом. Начало должно быть в будущем, окончание — позже начала, продолжительность — не более 24 часов. Сотрудник вне состава видит только время и состав участников. После фактического окончания встречи нельзя менять никакие данные, кроме Markdown-поля итога.
+
+Внутренние маршруты (требуют авторизации):
+
+- `GET /api/v1/meetings` — встречи команды и сведения об участниках.
+- `GET /api/v1/meetings/submitters` — активные заявители Helpdesk, которых можно пригласить.
+- `POST /api/v1/meetings` — создание встречи. Тело запроса содержит `title`, `purpose`, `description`, `starts_at`, `ends_at`, массивы `internal_participant_ids`, `submitter_ids` и `external_participants`.
+- `PATCH /api/v1/meetings/:id/response` — ответ внутреннего участника. Значения: `attending`, `not_attending`, `time_proposed`.
+- `PATCH /api/v1/meetings/:id/proposals/:participant_type/:participant_id/accept` — принять предложение нового времени. Тип участника: `internal` или `submitter`. Действие доступно создателю встречи.
+- `PATCH /api/v1/meetings/:id/outcome` — заполнить, исправить или очистить Markdown-итог после окончания встречи. Действие доступно только организатору.
+
+Публичные маршруты кабинета заявителя используют существующий токен Helpdesk:
+
+- `GET /api/v1/helpdesk/form/:token/meetings` — встречи конкретного заявителя и его собственные ответы.
+- `PATCH /api/v1/helpdesk/form/:token/meetings/:id/response` — ответить на приглашение или предложить новое время.
+
+Заявитель Helpdesk может подтвердить участие или предложить новое время; принять предложение может только организатор. Внешние контакты, добавленные вручную в состав встречи, не получают публичной ссылки и не могут отправлять ответы или предложения переноса. После фактического окончания встречи ответы и переносы недоступны. После окончания встречи только организатор может сохранить, изменить или очистить Markdown-итог. При ротации ссылки прежние хеши сохраняются в `helpdesk_submitter_token_history`, поэтому ранее выданные ссылки продолжают работать. Подробные примеры запросов приведены в [описании встреч](MEETINGS.md).
+
+## Безопасность и правила запросов
+
+- Все значения SQL передаются в pgx как параметры. Пользовательские строки не склеиваются с SQL-запросами.
+- Статусы, приоритеты и типы проверяются по фиксированным спискам; идентификаторы проверяются как UUID.
+- Диапазоны дат, лимиты, курсоры и логические параметры проверяются до обращения к репозиторию.
+- Конструктор отчётов может выбирать только объявленные фильтры; он не принимает SQL, имена таблиц, столбцов или произвольные выражения.
+- Права проверяются на уровнях middleware, application и repository. Скрытая кнопка интерфейса не является защитой.
+- React отображает пользовательский текст как текст; `dangerouslySetInnerHTML` не используется.
+- В приложении нет функций выполнения LLM-запросов или пользовательских промптов, поэтому обработка prompt injection не относится к текущим сценариям.
+- Обратный прокси работает в пределах одного источника и задаёт заголовки безопасности/CSP. Gin по умолчанию не доверяет пересылаемым заголовкам прокси; изменять заголовки IP клиента должен только настроенный доверенный прокси.
+
+## Заметки и внутренние ссылки
+
+В описаниях задач могут храниться токены `[[note:<uuid>|<название>]]`. Интерфейс вставляет их из списка личных заметок и отображает как ссылки, открывающие соответствующее плавающее окно. Это внутренняя текстовая ссылка, а не отдельная связь между задачей и заметкой. Доступ к заметке остаётся ограничен её владельцем.
+
+В заметках поддерживаются токены `[[task:<uuid>|<название>]]`, `[[person:<uuid>|<имя>]]` и `[[request:<uuid>|<тема>]]`. Редактор создаёт такие ссылки через текстовые подсказки `д.задачи`, `д.сотрудники` и `д.заявки`.
+
+Связи заявок Helpdesk и задач реализованы как «многие ко многим». Пара `(request_id, task_id)` уникальна; отдельно идентификатор заявки или задачи не уникален в этой таблице. Маршрут `PATCH /tasks/:id` принимает массив `add_helpdesk_request_ids` с несколькими UUID.

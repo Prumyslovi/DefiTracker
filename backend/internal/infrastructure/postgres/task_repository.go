@@ -28,7 +28,7 @@ func NewTaskRepository(pool *pgxpool.Pool) *TaskRepository {
 const taskSelect = `
 	SELECT t.id::text, t.title, t.description, t.type::text, t.status::text,
 		t.priority::text, t.created_by::text, t.created_at, t.updated_at,
-		t.archived_at, COALESCE(c.cycle_number, 0), c.started_at, c.completed_at,
+		t.archived_at, COALESCE(c.cycle_number, 0), c.started_at, c.completed_at, c.testing_at,
 		c.planned_start_date, c.planned_due_date,
 		CASE WHEN c.started_at IS NULL THEN NULL ELSE to_char(c.started_at AT TIME ZONE 'Europe/Moscow', 'YYYY-MM-DD') END,
 		ARRAY(SELECT a.user_id::text FROM task_assignees a WHERE a.task_id = t.id ORDER BY a.user_id)
@@ -42,7 +42,7 @@ func scanTask(row scanner) (*taskapp.Task, error) {
 	t := &taskapp.Task{}
 	err := row.Scan(&t.ID, &t.Title, &t.Description, &t.Type, &t.Status,
 		&t.Priority, &t.CreatedBy, &t.CreatedAt, &t.UpdatedAt, &t.ArchivedAt,
-		&t.CycleNumber, &t.StartedAt, &t.CompletedAt, &t.PlannedStartDate,
+		&t.CycleNumber, &t.StartedAt, &t.CompletedAt, &t.TestingAt, &t.PlannedStartDate,
 		&t.PlannedDueDate, &t.WorkingStartedDate, &t.AssigneeIDs)
 	if err != nil { return nil, err }
 	return t, nil
@@ -368,6 +368,10 @@ func (r *TaskRepository) Transition(ctx context.Context, actor string, admin boo
 			UPDATE task_cycles SET started_at=COALESCE(started_at,NOW()) WHERE id=$1
 		`, cycleID)
 		if err != nil { return nil, fmt.Errorf("record actual work start: %w", err) }
+	}
+	if next == "testing" {
+		_, err = tx.Exec(ctx, `UPDATE task_cycles SET testing_at=NOW() WHERE id=$1`, cycleID)
+		if err != nil { return nil, fmt.Errorf("запись даты передачи на тестирование: %w", err) }
 	}
 	if next == "successful" || next == "not_relevant" {
 		_, err = tx.Exec(ctx, ` UPDATE task_cycles SET completed_at=NOW() WHERE id=$1 `, cycleID)

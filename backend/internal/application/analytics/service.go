@@ -23,6 +23,6 @@ func(s *Service)Dashboard(ctx context.Context,from,to time.Time,assignedTo strin
 	if from.IsZero() { from = to.AddDate(0, 0, -29) }
 	from = time.Date(from.Year(), from.Month(), from.Day(), 0, 0, 0, 0, loc)
 	to = time.Date(to.Year(), to.Month(), to.Day(), 0, 0, 0, 0, loc)
-	if to.Before(from)||to.Sub(from)>366*24*time.Hour{return nil,ErrInvalidPeriod}
+	if to.Before(from)||to.Sub(from)>100*365*24*time.Hour{return nil,ErrInvalidPeriod}
 	return s.repo.Dashboard(ctx,assignedTo,from,to)
 }

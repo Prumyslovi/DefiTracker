@@ -1,0 +1,201 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	meetingapp "defitracker/internal/application/meetings"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type MeetingRepository struct { pool *pgxpool.Pool }
+func NewMeetingRepository(pool *pgxpool.Pool)*MeetingRepository{return &MeetingRepository{pool:pool}}
+
+func(r *MeetingRepository)get(ctx context.Context,id string)(*meetingapp.Meeting,error){
+	var item meetingapp.Meeting
+	err:=r.pool.QueryRow(ctx,`SELECT id::text,title,purpose,description,starts_at,ends_at,status,created_by::text,created_at,updated_at,outcome FROM meetings WHERE id=$1`,id).
+		Scan(&item.ID,&item.Title,&item.Purpose,&item.Description,&item.StartsAt,&item.EndsAt,&item.Status,&item.CreatedBy,&item.CreatedAt,&item.UpdatedAt,&item.Outcome)
+	if errors.Is(err,pgx.ErrNoRows){return nil,meetingapp.ErrNotFound}
+	if err!=nil{return nil,fmt.Errorf("получение встречи: %w",err)}
+	item.InternalParticipants=make([]meetingapp.InternalParticipant,0)
+	rows,err:=r.pool.Query(ctx,`SELECT p.user_id::text,u.first_name,u.last_name,p.response,p.proposed_start_at,p.proposed_end_at,p.response_comment,p.responded_at FROM meeting_internal_participants p JOIN users u ON u.id=p.user_id WHERE p.meeting_id=$1 ORDER BY u.last_name,u.first_name`,id)
+	if err!=nil{return nil,fmt.Errorf("получение участников встречи: %w",err)}
+	for rows.Next(){var p meetingapp.InternalParticipant;if err:=rows.Scan(&p.UserID,&p.FirstName,&p.LastName,&p.Response,&p.ProposedStartAt,&p.ProposedEndAt,&p.ResponseComment,&p.RespondedAt);err!=nil{rows.Close();return nil,err};item.InternalParticipants=append(item.InternalParticipants,p)}
+	if err:=rows.Err();err!=nil{rows.Close();return nil,err};rows.Close()
+	item.SubmitterParticipants=make([]meetingapp.SubmitterParticipant,0)
+	rows,err=r.pool.Query(ctx,`SELECT p.submitter_id::text,s.first_name,s.last_name,s.department,p.response,p.proposed_start_at,p.proposed_end_at,p.response_comment,p.responded_at FROM meeting_submitter_participants p JOIN helpdesk_submitters s ON s.id=p.submitter_id WHERE p.meeting_id=$1 ORDER BY s.last_name,s.first_name`,id)
+	if err!=nil{return nil,fmt.Errorf("получение заявителей встречи: %w",err)}
+	for rows.Next(){var p meetingapp.SubmitterParticipant;if err:=rows.Scan(&p.SubmitterID,&p.FirstName,&p.LastName,&p.Department,&p.Response,&p.ProposedStartAt,&p.ProposedEndAt,&p.ResponseComment,&p.RespondedAt);err!=nil{rows.Close();return nil,err};item.SubmitterParticipants=append(item.SubmitterParticipants,p)}
+	if err:=rows.Err();err!=nil{rows.Close();return nil,err};rows.Close()
+	item.ExternalParticipants=make([]meetingapp.ExternalParticipant,0)
+	rows,err=r.pool.Query(ctx,`SELECT id::text,company,first_name,last_name,contact FROM meeting_external_participants WHERE meeting_id=$1 ORDER BY created_at,id`,id)
+	if err!=nil{return nil,fmt.Errorf("получение внешних участников встречи: %w",err)}
+	for rows.Next(){var p meetingapp.ExternalParticipant;if err:=rows.Scan(&p.ID,&p.Company,&p.FirstName,&p.LastName,&p.Contact);err!=nil{rows.Close();return nil,err};item.ExternalParticipants=append(item.ExternalParticipants,p)}
+	if err:=rows.Err();err!=nil{rows.Close();return nil,err};rows.Close()
+	return &item,nil
+}
+
+func(r *MeetingRepository)Create(ctx context.Context,actor string,in meetingapp.CreateInput)(*meetingapp.Meeting,error){
+	tx,err:=r.pool.Begin(ctx);if err!=nil{return nil,err};defer tx.Rollback(ctx)
+	var id string
+	err=tx.QueryRow(ctx,`INSERT INTO meetings(title,purpose,description,starts_at,ends_at,created_by) VALUES($1,$2,$3,$4,$5,$6) RETURNING id::text`,in.Title,in.Purpose,in.Description,in.StartsAt,in.EndsAt,actor).Scan(&id)
+	if err!=nil{return nil,fmt.Errorf("создание встречи: %w",err)}
+	for _,userID:=range in.InternalParticipantIDs{
+		response:="pending"
+		if userID==actor{response="attending"}
+		_,err=tx.Exec(ctx,`INSERT INTO meeting_internal_participants(meeting_id,user_id,response,responded_at) VALUES($1,$2,$3,CASE WHEN $4::boolean THEN NOW() ELSE NULL END)`,id,userID,response,response=="attending")
+		if err!=nil{return nil,fmt.Errorf("добавление внутреннего участника: %w",err)}
+		if userID!=actor{
+			_,err=tx.Exec(ctx,`INSERT INTO notifications(user_id,meeting_id,type,title,message) VALUES($1,$2,'meeting_invitation',$3,'Вас пригласили на встречу. Подтвердите участие или предложите другое время.')`,userID,id,in.Title)
+			if err!=nil{return nil,fmt.Errorf("уведомление внутреннего участника: %w",err)}
+		}
+	}
+	for _,submitterID:=range in.SubmitterIDs{
+		tag,execErr:=tx.Exec(ctx,`INSERT INTO meeting_submitter_participants(meeting_id,submitter_id) SELECT $1,id FROM helpdesk_submitters WHERE id=$2 AND is_active=TRUE`,id,submitterID)
+		if execErr!=nil{return nil,fmt.Errorf("добавление заявителя встречи: %w",execErr)}
+		if tag.RowsAffected()==0{return nil,meetingapp.ErrNotFound}
+		_,err=tx.Exec(ctx,`INSERT INTO helpdesk_submitter_notifications(submitter_id,meeting_id,title,message) VALUES($1,$2,$3,'Вас пригласили на встречу. Откройте личную ссылку, чтобы подтвердить участие или предложить другое время.')`,submitterID,id,in.Title)
+		if err!=nil{return nil,fmt.Errorf("уведомление заявителя о встрече: %w",err)}
+	}
+	for _,p:=range in.ExternalParticipants{
+		_,err=tx.Exec(ctx,`INSERT INTO meeting_external_participants(meeting_id,company,first_name,last_name,contact) VALUES($1,$2,$3,$4,$5)`,id,p.Company,p.FirstName,p.LastName,p.Contact)
+		if err!=nil{return nil,fmt.Errorf("добавление внешнего участника: %w",err)}
+	}
+	if err:=tx.Commit(ctx);err!=nil{return nil,fmt.Errorf("сохранение встречи: %w",err)}
+	return r.get(ctx,id)
+}
+
+func(r *MeetingRepository)List(ctx context.Context,userID string)([]meetingapp.Meeting,error){
+	// При наступлении начала встречи приглашённые участники, не ответившие заранее, считаются участвующими по умолчанию.
+	if _,err:=r.pool.Exec(ctx,`UPDATE meeting_internal_participants p SET response='attending',responded_at=COALESCE(p.responded_at,NOW()) FROM meetings m WHERE m.id=p.meeting_id AND m.starts_at<=NOW() AND m.status='scheduled' AND p.response='pending'`);err!=nil{return nil,fmt.Errorf("автоматическое подтверждение участников начавшихся встреч: %w",err)}
+	rows,err:=r.pool.Query(ctx,`SELECT m.id::text FROM meetings m ORDER BY m.starts_at ASC,m.id`)
+	if err!=nil{return nil,err}
+	ids:=make([]string,0)
+	for rows.Next(){var id string;if err:=rows.Scan(&id);err!=nil{rows.Close();return nil,err};ids=append(ids,id)}
+	if err:=rows.Err();err!=nil{rows.Close();return nil,err};rows.Close()
+	items:=make([]meetingapp.Meeting,0,len(ids))
+	for _,id:=range ids{
+		item,err:=r.get(ctx,id);if err!=nil{return nil,err}
+		// Сотрудники вне встречи видят только расписание и состав участников.
+		err=r.pool.QueryRow(ctx,"SELECT (m.created_by=$2 OR EXISTS(SELECT 1 FROM meeting_internal_participants p WHERE p.meeting_id=m.id AND p.user_id=$2)) FROM meetings m WHERE m.id=$1",id,userID).Scan(&item.IsParticipant)
+		if err!=nil{return nil,fmt.Errorf("проверка доступа к подробностям встречи: %w",err)}
+		if !item.IsParticipant{
+			item.Title="";item.Purpose="";item.Description="";item.Outcome="";item.CreatedBy="";item.Status="";item.CreatedAt=time.Time{};item.UpdatedAt=time.Time{}
+			for i:=range item.InternalParticipants{item.InternalParticipants[i].Response="";item.InternalParticipants[i].ProposedStartAt=nil;item.InternalParticipants[i].ProposedEndAt=nil;item.InternalParticipants[i].ResponseComment="";item.InternalParticipants[i].RespondedAt=nil}
+			for i:=range item.SubmitterParticipants{item.SubmitterParticipants[i].Response="";item.SubmitterParticipants[i].ProposedStartAt=nil;item.SubmitterParticipants[i].ProposedEndAt=nil;item.SubmitterParticipants[i].ResponseComment="";item.SubmitterParticipants[i].RespondedAt=nil}
+			for i:=range item.ExternalParticipants{item.ExternalParticipants[i].Contact=""}
+		}
+		items=append(items,*item)
+	}
+	return items,nil
+}
+
+func(r *MeetingRepository)ListSubmitters(ctx context.Context)([]meetingapp.SubmitterOption,error){
+ rows,err:=r.pool.Query(ctx,`SELECT id::text,first_name,last_name,department FROM helpdesk_submitters WHERE is_active=TRUE ORDER BY last_name,first_name`)
+ if err!=nil{return nil,err}
+ defer rows.Close()
+ items:=make([]meetingapp.SubmitterOption,0)
+ for rows.Next(){var item meetingapp.SubmitterOption;if err:=rows.Scan(&item.ID,&item.FirstName,&item.LastName,&item.Department);err!=nil{return nil,err};items=append(items,item)}
+ return items,rows.Err()
+}
+
+func(r *MeetingRepository)PublicList(ctx context.Context,tokenHash string)([]meetingapp.PublicMeeting,error){
+ rows,err:=r.pool.Query(ctx,`SELECT m.id::text,m.title,m.purpose,m.description,m.starts_at,m.ends_at,m.status,p.response,p.proposed_start_at,p.proposed_end_at,p.response_comment,p.responded_at,m.outcome FROM meetings m JOIN meeting_submitter_participants p ON p.meeting_id=m.id JOIN helpdesk_submitters s ON s.id=p.submitter_id WHERE s.is_active=TRUE AND (s.access_token_hash=$1 OR EXISTS(SELECT 1 FROM helpdesk_submitter_token_history h WHERE h.submitter_id=s.id AND h.token_hash=$1)) ORDER BY m.starts_at ASC`,tokenHash)
+ if err!=nil{return nil,err}
+ defer rows.Close()
+ items:=make([]meetingapp.PublicMeeting,0)
+ for rows.Next(){var item meetingapp.PublicMeeting;if err:=rows.Scan(&item.ID,&item.Title,&item.Purpose,&item.Description,&item.StartsAt,&item.EndsAt,&item.Status,&item.MyResponse,&item.ProposedStartAt,&item.ProposedEndAt,&item.ResponseComment,&item.RespondedAt,&item.Outcome);err!=nil{return nil,err};items=append(items,item)}
+ return items,rows.Err()
+}
+
+func(r *MeetingRepository)RespondInternal(ctx context.Context,userID,meetingID string,in meetingapp.ResponseInput)error{
+	tx,err:=r.pool.Begin(ctx);if err!=nil{return err};defer tx.Rollback(ctx)
+	var creator,title string
+	err=tx.QueryRow(ctx,`SELECT m.created_by::text,m.title FROM meetings m JOIN meeting_internal_participants p ON p.meeting_id=m.id WHERE m.id=$1 AND p.user_id=$2 AND m.status='scheduled' AND m.ends_at>NOW()`,meetingID,userID).Scan(&creator,&title)
+	if errors.Is(err,pgx.ErrNoRows){return meetingapp.ErrNotFound};if err!=nil{return err}
+	tag,err:=tx.Exec(ctx,`UPDATE meeting_internal_participants SET response=$3,proposed_start_at=$4,proposed_end_at=$5,response_comment=$6,responded_at=NOW() WHERE meeting_id=$1 AND user_id=$2`,meetingID,userID,in.Response,in.ProposedStartAt,in.ProposedEndAt,in.Comment)
+	if err!=nil{return err};if tag.RowsAffected()==0{return meetingapp.ErrNotFound}
+	if creator!=userID{
+		notificationType:="meeting_response";if in.Response=="time_proposed"{notificationType="meeting_reschedule"}
+		message:="Участник ответил: "+in.Response
+		if in.Comment!=""{message+=". "+in.Comment}
+		_,err=tx.Exec(ctx,`INSERT INTO notifications(user_id,meeting_id,type,title,message) VALUES($1,$2,$3,$4,$5)`,creator,meetingID,notificationType,"Ответ на приглашение: "+title,message)
+		if err!=nil{return err}
+	}
+	return tx.Commit(ctx)
+}
+
+func(r *MeetingRepository)RespondSubmitter(ctx context.Context,tokenHash,meetingID string,in meetingapp.ResponseInput)error{
+	tx,err:=r.pool.Begin(ctx);if err!=nil{return err};defer tx.Rollback(ctx)
+	var creator,title,submitterID string
+	err=tx.QueryRow(ctx,`SELECT m.created_by::text,m.title,s.id::text FROM meetings m JOIN meeting_submitter_participants p ON p.meeting_id=m.id JOIN helpdesk_submitters s ON s.id=p.submitter_id WHERE m.id=$1 AND s.is_active=TRUE AND (s.access_token_hash=$2 OR EXISTS(SELECT 1 FROM helpdesk_submitter_token_history h WHERE h.submitter_id=s.id AND h.token_hash=$2)) AND m.status='scheduled' AND m.ends_at>NOW()`,meetingID,tokenHash).Scan(&creator,&title,&submitterID)
+	if errors.Is(err,pgx.ErrNoRows){return meetingapp.ErrNotFound};if err!=nil{return err}
+	tag,err:=tx.Exec(ctx,`UPDATE meeting_submitter_participants SET response=$3,proposed_start_at=$4,proposed_end_at=$5,response_comment=$6,responded_at=NOW() WHERE meeting_id=$1 AND submitter_id=$2`,meetingID,submitterID,in.Response,in.ProposedStartAt,in.ProposedEndAt,in.Comment)
+	if err!=nil{return err};if tag.RowsAffected()==0{return meetingapp.ErrNotFound}
+	notificationType:="meeting_response";if in.Response=="time_proposed"{notificationType="meeting_reschedule"}
+	message:="Заявитель ответил: "+in.Response
+	if in.Comment!=""{message+=". "+in.Comment}
+	_,err=tx.Exec(ctx,`INSERT INTO notifications(user_id,meeting_id,type,title,message) VALUES($1,$2,$3,$4,$5)`,creator,meetingID,notificationType,"Ответ заявителя на приглашение: "+title,message)
+	if err!=nil{return err}
+	return tx.Commit(ctx)
+}
+
+func(r *MeetingRepository)AcceptProposal(ctx context.Context,actorID,meetingID,participantType,participantID string)error{
+ tx,err:=r.pool.Begin(ctx);if err!=nil{return err};defer tx.Rollback(ctx)
+ var title string
+ var organizerID string
+ err=tx.QueryRow(ctx,`SELECT m.created_by::text,m.title FROM meetings m WHERE m.id=$1 AND m.status='scheduled' AND m.ends_at>NOW() FOR UPDATE`,meetingID).Scan(&organizerID,&title)
+ if errors.Is(err,pgx.ErrNoRows){return meetingapp.ErrNotFound};if err!=nil{return err}
+ if organizerID!=actorID{return meetingapp.ErrForbidden}
+ var starts,ends interface{}
+ if participantType=="internal"{
+  err=tx.QueryRow(ctx,`SELECT proposed_start_at,proposed_end_at FROM meeting_internal_participants WHERE meeting_id=$1 AND user_id=$2 AND response='time_proposed' AND proposed_start_at>NOW()`,meetingID,participantID).Scan(&starts,&ends)
+ }else{
+  err=tx.QueryRow(ctx,`SELECT proposed_start_at,proposed_end_at FROM meeting_submitter_participants WHERE meeting_id=$1 AND submitter_id=$2 AND response='time_proposed' AND proposed_start_at>NOW()`,meetingID,participantID).Scan(&starts,&ends)
+ }
+ if errors.Is(err,pgx.ErrNoRows){return meetingapp.ErrNotFound};if err!=nil{return err}
+ _,err=tx.Exec(ctx,`UPDATE meetings SET starts_at=$2,ends_at=$3,updated_at=NOW() WHERE id=$1`,meetingID,starts,ends);if err!=nil{return err}
+ if participantType=="internal"{
+  _,err=tx.Exec(ctx,`UPDATE meeting_internal_participants SET response=CASE WHEN user_id=$2 OR user_id=$3 THEN 'attending' ELSE 'pending' END,proposed_start_at=NULL,proposed_end_at=NULL,response_comment='',responded_at=CASE WHEN user_id=$2 OR user_id=$3 THEN NOW() ELSE NULL END WHERE meeting_id=$1`,meetingID,actorID,participantID);if err!=nil{return err}
+  _,err=tx.Exec(ctx,`UPDATE meeting_submitter_participants SET response='pending',proposed_start_at=NULL,proposed_end_at=NULL,response_comment='',responded_at=NULL WHERE meeting_id=$1`,meetingID);if err!=nil{return err}
+ }else{
+  _,err=tx.Exec(ctx,`UPDATE meeting_internal_participants SET response=CASE WHEN user_id=$2 THEN 'attending' ELSE 'pending' END,proposed_start_at=NULL,proposed_end_at=NULL,response_comment='',responded_at=CASE WHEN user_id=$2 THEN NOW() ELSE NULL END WHERE meeting_id=$1`,meetingID,actorID);if err!=nil{return err}
+  _,err=tx.Exec(ctx,`UPDATE meeting_submitter_participants SET response=CASE WHEN submitter_id=$2 THEN 'attending' ELSE 'pending' END,proposed_start_at=NULL,proposed_end_at=NULL,response_comment='',responded_at=CASE WHEN submitter_id=$2 THEN NOW() ELSE NULL END WHERE meeting_id=$1`,meetingID,participantID);if err!=nil{return err}
+ }
+ _,err=tx.Exec(ctx,`INSERT INTO notifications(user_id,meeting_id,type,title,message) SELECT user_id,$1,'meeting_reschedule',$2,'Время встречи изменено по предложению участника. Подтвердите участие.' FROM meeting_internal_participants WHERE meeting_id=$1 AND user_id<>$3 AND ($4<>'internal' OR user_id<>$5::uuid)`,meetingID,"Перенесена встреча: "+title,actorID,participantType,participantID);if err!=nil{return err}
+ _,err=tx.Exec(ctx,`INSERT INTO helpdesk_submitter_notifications(submitter_id,meeting_id,title,message) SELECT submitter_id,$1,$2,'Время встречи изменено. Откройте личную ссылку, чтобы подтвердить участие.' FROM meeting_submitter_participants WHERE meeting_id=$1 AND ($3<>'submitter' OR submitter_id<>$4::uuid)`,meetingID,"Перенесена встреча: "+title,participantType,participantID);if err!=nil{return err}
+ return tx.Commit(ctx)
+}
+
+
+func(r *MeetingRepository)SaveOutcome(ctx context.Context,actorID,meetingID,outcome string)error{
+	tx,err:=r.pool.Begin(ctx);if err!=nil{return err};defer tx.Rollback(ctx)
+	var organizerID,status string
+	var finished bool
+	err=tx.QueryRow(ctx,"SELECT created_by::text,status,ends_at<=NOW() FROM meetings WHERE id=$1 FOR UPDATE",meetingID).Scan(&organizerID,&status,&finished)
+	if errors.Is(err,pgx.ErrNoRows){return meetingapp.ErrNotFound};if err!=nil{return err}
+	if organizerID!=actorID{return meetingapp.ErrForbidden}
+	if status!="scheduled"||!finished{return meetingapp.ErrConflict}
+	if _,err=tx.Exec(ctx,"UPDATE meetings SET outcome=$2,updated_at=NOW() WHERE id=$1",meetingID,outcome);err!=nil{return fmt.Errorf("сохранение итога встречи: %w",err)}
+	return tx.Commit(ctx)
+}
+
+var _ meetingapp.Repository=(*MeetingRepository)(nil)
+
+func(r *MeetingRepository)Reschedule(ctx context.Context,actorID,meetingID string,startsAt,endsAt time.Time)error{
+	tx,err:=r.pool.Begin(ctx);if err!=nil{return err};defer tx.Rollback(ctx)
+	var organizerID,title string
+	err=tx.QueryRow(ctx,`SELECT created_by::text,title FROM meetings WHERE id=$1 AND status='scheduled' AND ends_at>NOW() FOR UPDATE`,meetingID).Scan(&organizerID,&title)
+	if errors.Is(err,pgx.ErrNoRows){return meetingapp.ErrNotFound};if err!=nil{return err}
+	if organizerID!=actorID{return meetingapp.ErrForbidden}
+	if _,err=tx.Exec(ctx,`UPDATE meetings SET starts_at=$2,ends_at=$3,updated_at=NOW() WHERE id=$1`,meetingID,startsAt,endsAt);err!=nil{return fmt.Errorf("перенос встречи: %w",err)}
+	if _,err=tx.Exec(ctx,`UPDATE meeting_internal_participants SET response=CASE WHEN user_id=$2 THEN 'attending' ELSE 'pending' END,proposed_start_at=NULL,proposed_end_at=NULL,response_comment='',responded_at=CASE WHEN user_id=$2 THEN NOW() ELSE NULL END WHERE meeting_id=$1`,meetingID,actorID);err!=nil{return fmt.Errorf("сброс ответов внутренних участников: %w",err)}
+	if _,err=tx.Exec(ctx,`UPDATE meeting_submitter_participants SET response='pending',proposed_start_at=NULL,proposed_end_at=NULL,response_comment='',responded_at=NULL WHERE meeting_id=$1`,meetingID);err!=nil{return fmt.Errorf("сброс ответов заявителей: %w",err)}
+	if _,err=tx.Exec(ctx,`INSERT INTO notifications(user_id,meeting_id,type,title,message) SELECT user_id,$1,'meeting_reschedule',$2,'Организатор изменил время встречи. Подтвердите новое время.' FROM meeting_internal_participants WHERE meeting_id=$1 AND user_id<>$3`,meetingID,"Перенесена встреча: "+title,actorID);err!=nil{return fmt.Errorf("уведомление участников о переносе: %w",err)}
+	if _,err=tx.Exec(ctx,`INSERT INTO helpdesk_submitter_notifications(submitter_id,meeting_id,title,message) SELECT submitter_id,$1,$2,'Организатор изменил время встречи. Откройте личную ссылку, чтобы подтвердить новое время.' FROM meeting_submitter_participants WHERE meeting_id=$1`,meetingID,"Перенесена встреча: "+title);err!=nil{return fmt.Errorf("уведомление заявителей о переносе: %w",err)}
+	return tx.Commit(ctx)
+}

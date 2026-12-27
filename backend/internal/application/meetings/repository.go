@@ -1,0 +1,18 @@
+package meetings
+
+import (
+	"context"
+	"time"
+)
+
+type Repository interface {
+	Create(context.Context,string,CreateInput)(*Meeting,error)
+	List(context.Context,string)([]Meeting,error)
+	PublicList(context.Context,string)([]PublicMeeting,error)
+	ListSubmitters(context.Context)([]SubmitterOption,error)
+	RespondInternal(context.Context,string,string,ResponseInput)error
+	RespondSubmitter(context.Context,string,string,ResponseInput)error
+	AcceptProposal(context.Context,string,string,string,string)error
+	Reschedule(context.Context,string,string,time.Time,time.Time)error
+	SaveOutcome(context.Context,string,string,string)error
+}

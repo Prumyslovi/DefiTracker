@@ -8,18 +8,94 @@ import (
 	"strconv"
 
 	taskapp "defitracker/internal/application/tasks"
+	attachmentsapp "defitracker/internal/application/attachments"
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type TaskHandler struct{ service *taskapp.Service; pool *pgxpool.Pool }
+type TaskHandler struct{ service *taskapp.Service; pool *pgxpool.Pool; attachments *attachmentsapp.Service }
 
 func NewTaskHandler(service *taskapp.Service, pool *pgxpool.Pool) *TaskHandler {
 	return &TaskHandler{service: service, pool: pool}
 }
 
-type HelpdeskRequestLink struct { ID string `json:"id"`; Title string `json:"title"`; Status string `json:"status"`; SubmittedAt time.Time `json:"submitted_at"` }
+type TaskAttachment struct {
+	ID string `json:"id"`
+	Name string `json:"name"`
+	MediaType string `json:"media_type"`
+	Size int64 `json:"size_bytes"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+func (h *TaskHandler) ensureTaskAccess(c *gin.Context) bool {
+	if _, err := h.service.Get(c.Request.Context(), c.GetString("user_id"), c.GetString("user_role"), c.Param("id")); err != nil {
+		taskError(c, err)
+		return false
+	}
+	return true
+}
+
+func (h *TaskHandler) ListAttachments(c *gin.Context) {
+	if !h.ensureTaskAccess(c) {
+		return
+	}
+	items, err := h.attachments.List(c.Request.Context(), attachmentsapp.TaskKind, c.Param("id"))
+	if err != nil {
+		attachmentError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": items})
+}
+
+func (h *TaskHandler) UploadAttachment(c *gin.Context) {
+	if !h.ensureTaskAccess(c) {
+		return
+	}
+	upload, status, message := readAttachmentUpload(c)
+	if status != 0 {
+		c.JSON(status, gin.H{"error": message})
+		return
+	}
+	result, err := h.attachments.Upload(c.Request.Context(), attachmentsapp.TaskKind, c.Param("id"), c.GetString("user_id"), "", *upload)
+	if err != nil {
+		attachmentError(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, result)
+}
+
+func (h *TaskHandler) DownloadAttachment(c *gin.Context) {
+	if !h.ensureTaskAccess(c) {
+		return
+	}
+	file, err := h.attachments.Get(c.Request.Context(), attachmentsapp.TaskKind, c.Param("id"), c.Param("attachment_id"), c.GetString("user_id"), "")
+	if err != nil {
+		attachmentError(c, err)
+		return
+	}
+	setAttachmentResponseHeaders(c, file.Name, file.MediaType, false)
+	c.Data(http.StatusOK, file.MediaType, file.Data)
+}
+
+func (h *TaskHandler) DeleteAttachment(c *gin.Context) {
+	if !h.ensureTaskAccess(c) {
+		return
+	}
+	if err := h.attachments.Delete(c.Request.Context(), attachmentsapp.TaskKind, c.Param("id"), c.Param("attachment_id"), c.GetString("user_id"), ""); err != nil {
+		attachmentError(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+type HelpdeskRequestLink struct {
+	ID string `json:"id"`
+	Title string `json:"title"`
+	Status string `json:"status"`
+	SubmittedAt time.Time `json:"submitted_at"`
+}
+
 func (h *TaskHandler) HelpdeskRequests(c *gin.Context) {
  if c.GetString("user_role")!="admin" { c.JSON(200,gin.H{"items":[]HelpdeskRequestLink{}});return }
  if _,err:=h.service.Get(c.Request.Context(),c.GetString("user_id"),c.GetString("user_role"),c.Param("id"));err!=nil{taskError(c,err);return}

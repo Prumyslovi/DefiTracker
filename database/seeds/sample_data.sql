@@ -1,5 +1,5 @@
--- Optional local sample data. Run manually after bootstrap-admin; never executed by application startup.
--- Idempotent: existing sample records are not duplicated.
+-- Необязательные демонстрационные данные для локальной базы. Запускаются вручную после создания администратора; приложение не выполняет этот файл автоматически.
+-- Повторный запуск безопасен: уже созданные демонстрационные записи не дублируются.
 BEGIN;
 
 DO $$
@@ -9,7 +9,7 @@ BEGIN
     END IF;
 END $$;
 
--- Two local demo accounts. The hash is Argon2id; password is documented in README.
+-- Две демонстрационные учётные записи. Пароль Argon2id-хеширован и указан в README.
 INSERT INTO users(email,password_hash,first_name,last_name,role,is_active)
 VALUES
  ('demo.anna@defitracker.local','$argon2id$v=19$m=65536,t=3,p=2$RGVmaVRyYWNrZXJEZW1vMQ$2ZjpbCWIlJUYDlCeNLsPXQGYmoBl/4yXYORBQbRkugE','Анна','Соколова','user',TRUE),
@@ -76,7 +76,7 @@ FROM defitracker_seeded_tasks t
 JOIN task_cycles c ON c.task_id=t.id AND c.is_current=TRUE
 CROSS JOIN (SELECT id FROM users WHERE is_active=TRUE ORDER BY created_at,id LIMIT 1) u;
 
--- Upgrade names from the earlier sample seed instead of leaving duplicate series.
+-- Обновить названия серий, созданных предыдущей версией демонстрационных данных, без создания дубликатов.
 UPDATE regular_series
 SET title='DEMO · Счёт за интернет', description='Ежемесячная проверка и оплата счёта за интернет.',
     interval_value=1,interval_unit='month',next_due_date=CURRENT_DATE+10,reminder_days_before=5
@@ -104,7 +104,7 @@ SELECT id,responsible_id FROM inserted
 ON CONFLICT DO NOTHING;
 
 
--- Distribute sample tasks between the administrator and two demo users.
+-- Распределить демонстрационные задачи между администратором и двумя демонстрационными пользователями.
 WITH people AS (
  SELECT id, row_number() OVER (ORDER BY email) AS rn
  FROM users
@@ -120,7 +120,7 @@ FROM demo_tasks t
 JOIN people p ON p.rn=((t.rn-1)%2)+1
 ON CONFLICT DO NOTHING;
 
--- Two invoice reminder series. Each has two completed periods and one upcoming period.
+-- Две серии напоминаний о счетах. В каждой серии два завершённых периода и один предстоящий.
 WITH actor AS (
  SELECT id FROM users WHERE role='admin' AND is_active=TRUE ORDER BY created_at,id LIMIT 1
 ), sample(title,description,interval_value,interval_unit,due_offset,lead_days) AS (
