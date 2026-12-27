@@ -189,11 +189,11 @@
 
 
 /* Документация */
-.documentation-page{max-width:1120px}
+.documentation-page{width:100%;max-width:980px;margin-right:auto;margin-left:auto}
 .documentation-intro{display:flex;align-items:flex-start;gap:14px;padding:18px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--border));border-radius:12px;background:color-mix(in srgb,var(--accent) 7%,var(--surface))}
 .documentation-intro>svg{flex:none;color:var(--accent)}
 .documentation-intro b{font-size:13px}
-.documentation-intro p{margin:6px 0 0;color:var(--text-muted);font-size:12px;line-height:1.6}
+.documentation-intro p{max-width:760px;margin:6px 0 0;color:var(--text-muted);font-size:12px;line-height:1.6}
 .documentation-sections{display:grid;gap:18px}
 .documentation-section{padding:18px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
 .documentation-section h2{display:flex;align-items:center;gap:9px;margin:0 0 12px;font:700 15px "Segoe UI",Arial,sans-serif}
@@ -204,7 +204,7 @@
 .documentation-item summary::-webkit-details-marker{display:none}
 .documentation-item summary:after{content:'+';position:absolute;right:4px;color:var(--accent);font-size:18px;font-weight:400}
 .documentation-item[open] summary:after{content:'−'}
-.documentation-item p{max-width:850px;margin:0;padding:0 20px 14px 0;color:var(--text-muted);font-size:12px;line-height:1.7}
+.documentation-item p{max-width:760px;margin:0;padding:0 20px 14px 0;color:var(--text-muted);font-size:12px;line-height:1.7}
 .documentation-footnote{margin:0;color:var(--text-muted);font-size:11px;line-height:1.6}
 .task-shortcut-hint{margin-top:-12px;color:var(--text-muted);font-size:10px}
 kbd{display:inline-block;min-width:19px;margin:0 2px;padding:2px 5px;border:1px solid var(--border);border-radius:4px;background:var(--surface-2);color:var(--text);font:600 10px inherit;text-align:center}
@@ -1472,6 +1472,7 @@ input,textarea,select{font-size:14px}
 .director-report-filter-list{display:flex;flex-wrap:wrap;gap:8px 14px;max-height:112px;overflow:auto}
 @media(max-width:680px){.director-report-filters{grid-template-columns:1fr}}
 
+.director-report-character-count{margin:0;color:var(--text-muted);font-size:11px;text-align:right}.director-report-character-count.is-over-limit{color:var(--danger);font-weight:700}
 .director-report-saved{margin:0;color:var(--text-muted);font-size:10px}
 .director-report-dirty{margin:0;color:var(--warning);font-size:10px;font-weight:650}
 .director-report-editor{min-height:320px;border:1px solid var(--border);border-radius:9px;overflow:hidden;background:var(--surface-2)}

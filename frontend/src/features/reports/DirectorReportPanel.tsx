@@ -7,6 +7,7 @@ import {NotesRichEditor} from '../notes/NotesRichEditor'
 import {NoteBody} from '../notes/NotesWindowHost'
 import {toLocalDate} from '../../shared/lib/date'
 
+const MAX_REPORT_CHARACTERS=100000
 const REPORT_STATUSES:TaskStatus[]=['successful','testing','planned','in_progress']
 const REPORT_STATUS_TITLES:Record<TaskStatus,string>={successful:'Выполнено',testing:'Выполнено — ожидает результатов и обратной связи',planned:'Планирование',in_progress:'В работе',reassessment:'Переоценка',not_relevant:'Неактуально'}
 
@@ -51,7 +52,7 @@ function buildDirectorReport(month:string,completedTasks:MonthlyReportTask[],tas
     for(let index=0;index<groups.length;index++){
       lines.push('### '+groups[index].title)
       if(unassigned[index].length===0)lines.push('- Нет задач')
-      for(const task of unassigned[index])lines.push('- **'+task.title+'**'+(task.status==='testing'?' *(работа выполнена, ожидается проверка и обратная связь)*':''))
+      for(const task of unassigned[index]){lines.push('- **'+task.title+'**'+(task.status==='testing'?' *(работа выполнена, ожидается проверка и обратная связь)*':''));if(task.description.trim())lines.push('  '+task.description.trim().replace(/\n/g,'\n  '))}
       lines.push('')
     }
   }
@@ -64,7 +65,7 @@ export function DirectorReportPanel(){
   const [savedContent,setSavedContent]=useState('')
   const [selectedUserIds,setSelectedUserIds]=useState<string[]|null>(null)
   const [selectedStatuses,setSelectedStatuses]=useState<TaskStatus[]>(REPORT_STATUSES)
-  const params=useMemo(()=>new URLSearchParams({type:'standard',include_archived:'false'}),[])
+  const params=useMemo(()=>new URLSearchParams({include_archived:'false'}),[])
   const tasks=useQuery({queryKey:['director-report-tasks'],queryFn:()=>fetchAllTasks(params)})
   const completedTasks=useQuery({queryKey:['director-report-completed-tasks',month],queryFn:()=>api.monthlyReportTasks(month)})
   const directory=useQuery({queryKey:['directory'],queryFn:api.directory})
@@ -91,18 +92,20 @@ export function DirectorReportPanel(){
   const loading=tasks.isFetching||completedTasks.isFetching||directory.isFetching||report.isFetching
   const allUsers=directory.data?.items??[]
   const allUsersSelected=selectedUserIds===null||selectedUserIds.length===allUsers.length
+  const reportCharacterCount=Array.from(content).length
   return <section className="panel director-report-panel">
     <div className="panel-heading"><div><h2>Месячный отчёт деятельности команды</h2><p className="muted">Отразите фактически выполненные задачи за выбранный месяц и планы на следующий. Сформированный текст можно свободно изменить или полностью удалить; поддерживается Markdown.</p></div><label className="director-report-month">Месяц<input type="month" value={month} onChange={event=>{const nextMonth=event.target.value;if(content!==savedContent&&!window.confirm('Есть несохранённые изменения. Переключить месяц и потерять их?'))return;setMonth(nextMonth)}}/></label></div>
     <div className="director-report-filters">
       <fieldset><legend>Участники</legend><label><input type="checkbox" checked={allUsersSelected} onChange={event=>setSelectedUserIds(event.target.checked?null:[])}/> Вся команда</label><div className="director-report-filter-list">{allUsers.map(user=><label key={user.id}><input type="checkbox" checked={selectedUserIds===null||selectedUserIds.includes(user.id)} onChange={event=>toggleUser(user.id,event.target.checked)}/>{user.last_name} {user.first_name}</label>)}</div></fieldset>
       <fieldset><legend>Статусы задач</legend><div className="director-report-filter-list">{REPORT_STATUSES.map(status=><label key={status}><input type="checkbox" checked={selectedStatuses.includes(status)} onChange={event=>toggleStatus(status,event.target.checked)}/>{REPORT_STATUS_TITLES[status]}</label>)}</div></fieldset>
     </div>
-    <div className="director-report-actions"><button type="button" className="button secondary" onClick={generate} disabled={loading||tasks.isFetching||completedTasks.isFetching||directory.isFetching||tasks.isError||completedTasks.isError||directory.isError||selectedStatuses.length===0}><RefreshCw size={14}/> Сформировать из задач</button><button type="button" className="button primary" onClick={()=>save.mutate()} disabled={save.isPending||report.isFetching||report.isError||report.data?.month!==month}><Save size={14}/> {save.isPending?'Сохраняем…':'Сохранить отчёт'}</button><button type="button" className="button secondary" onClick={()=>window.print()} disabled={!content.trim()}><Printer size={14}/> Печать / PDF</button></div>
+    <div className="director-report-actions"><button type="button" className="button secondary" onClick={generate} disabled={loading||tasks.isFetching||completedTasks.isFetching||directory.isFetching||tasks.isError||completedTasks.isError||directory.isError||selectedStatuses.length===0}><RefreshCw size={14}/> Сформировать из задач</button><button type="button" className="button primary" onClick={()=>save.mutate()} disabled={save.isPending||report.isFetching||report.isError||report.data?.month!==month||reportCharacterCount>MAX_REPORT_CHARACTERS}><Save size={14}/> {save.isPending?'Сохраняем…':'Сохранить отчёт'}</button><button type="button" className="button secondary" onClick={()=>window.print()} disabled={!content.trim()}><Printer size={14}/> Печать / PDF</button></div>
     {loading&&<p className="muted">Загружаем задачи и сохранённый отчёт…</p>}
     {(tasks.error||completedTasks.error||directory.error||report.error)&&<p className="form-error">Не удалось загрузить данные отчёта. Обновите страницу и повторите попытку.</p>}
     {save.error&&<p className="form-error">Не удалось сохранить отчёт.</p>}
     {report.data?.updated_at&&<p className="director-report-saved">Последнее сохранение: {new Date(report.data.updated_at).toLocaleString('ru-RU')}</p>}
     <div className="director-report-editor"><NotesRichEditor value={content} onChange={setContent}/></div>
+    <p className={reportCharacterCount>MAX_REPORT_CHARACTERS?'director-report-character-count is-over-limit':'director-report-character-count'}>{reportCharacterCount.toLocaleString('ru-RU')} / {MAX_REPORT_CHARACTERS.toLocaleString('ru-RU')} символов</p>
     <p className={content===savedContent?'director-report-saved':'director-report-dirty'}>{content===savedContent?'Все изменения сохранены':'Есть несохранённые изменения'}</p>
     <div className="director-report-print"><h1>Месячный отчёт деятельности команды</h1><NoteBody content={content} onOpen={()=>{}}/></div>
   </section>
