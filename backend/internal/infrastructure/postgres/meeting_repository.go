@@ -82,7 +82,7 @@ func(r *MeetingRepository)List(ctx context.Context,userID string)([]meetingapp.M
 		err=r.pool.QueryRow(ctx,"SELECT (m.created_by=$2 OR EXISTS(SELECT 1 FROM meeting_internal_participants p WHERE p.meeting_id=m.id AND p.user_id=$2)) FROM meetings m WHERE m.id=$1",id,userID).Scan(&item.IsParticipant)
 		if err!=nil{return nil,fmt.Errorf("проверка доступа к подробностям встречи: %w",err)}
 		if !item.IsParticipant{
-			item.Title="";item.Purpose="";item.Description="";item.Outcome=""
+			item.Title="";item.Purpose="";item.Description="";item.Outcome="";item.CreatedBy="";item.Status="";item.CreatedAt=time.Time{};item.UpdatedAt=time.Time{}
 			for i:=range item.InternalParticipants{item.InternalParticipants[i].Response="";item.InternalParticipants[i].ProposedStartAt=nil;item.InternalParticipants[i].ProposedEndAt=nil;item.InternalParticipants[i].ResponseComment="";item.InternalParticipants[i].RespondedAt=nil}
 			for i:=range item.SubmitterParticipants{item.SubmitterParticipants[i].Response="";item.SubmitterParticipants[i].ProposedStartAt=nil;item.SubmitterParticipants[i].ProposedEndAt=nil;item.SubmitterParticipants[i].ResponseComment="";item.SubmitterParticipants[i].RespondedAt=nil}
 			for i:=range item.ExternalParticipants{item.ExternalParticipants[i].Contact=""}

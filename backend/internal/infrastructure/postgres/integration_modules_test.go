@@ -432,7 +432,7 @@ func TestMeetingInvitationsResponsesAndReschedulePostgres(t *testing.T) {
 	if len(items)!=1{t.Fatalf("ожидалась одна встреча у организатора, получено %d",len(items))}
 	outsiderItems,err:=repository.List(ctx,outsider);if err!=nil{t.Fatal(err)}
 	if len(outsiderItems)!=1{t.Fatalf("встречи должны быть видны всей команде для тайм-менеджмента: %+v",outsiderItems)}
-	if outsiderItems[0].IsParticipant||outsiderItems[0].Title!=""||outsiderItems[0].Purpose!=""||outsiderItems[0].Description!=""||outsiderItems[0].Outcome!=""{t.Fatalf("посторонний сотрудник не должен видеть подробности встречи: %+v",outsiderItems[0])}
+	if outsiderItems[0].IsParticipant||outsiderItems[0].Title!=""||outsiderItems[0].Purpose!=""||outsiderItems[0].Description!=""||outsiderItems[0].Outcome!=""||outsiderItems[0].CreatedBy!=""||outsiderItems[0].Status!=""||!outsiderItems[0].CreatedAt.IsZero()||!outsiderItems[0].UpdatedAt.IsZero(){t.Fatalf("посторонний сотрудник не должен видеть подробности встречи: %+v",outsiderItems[0])}
 	if len(outsiderItems[0].InternalParticipants)!=2||len(outsiderItems[0].ExternalParticipants)!=1||outsiderItems[0].ExternalParticipants[0].Contact!=""{t.Fatalf("постороннему сотруднику доступен только состав участников без контактных данных: %+v",outsiderItems[0])}
 	if !items[0].StartsAt.Equal(start){t.Fatalf("время изменилось до одобрения организатором: %s",items[0].StartsAt)}
 	if err:=service.AcceptProposal(ctx,creator,created.ID,"internal",invitee);err!=nil{t.Fatalf("одобрение переноса организатором: %v",err)}
