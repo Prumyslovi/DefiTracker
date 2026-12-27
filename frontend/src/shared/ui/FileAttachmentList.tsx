@@ -42,6 +42,7 @@ export function FileAttachmentList({
   maxVisible = 4,
 }: FileAttachmentListProps) {
   const [expanded, setExpanded] = useState(false)
+  const [duplicateNotice, setDuplicateNotice] = useState(false)
   const visibleItems = expanded ? items : items.slice(0, maxVisible)
   const selectedLimit = expanded ? selectedFiles.length : Math.max(0, maxVisible - visibleItems.length)
   const visibleSelectedFiles = selectedFiles.slice(0, selectedLimit)
@@ -65,11 +66,21 @@ export function FileAttachmentList({
     {hiddenCount > 0 && <button type="button" className="file-attachment-overflow" onClick={() => setExpanded(true)}><span>+{hiddenCount} файлов</span><ChevronDown size={13}/></button>}
     {expanded && hiddenCount === 0 && items.length + selectedFiles.length > maxVisible && <button type="button" className="file-attachment-overflow" onClick={() => setExpanded(false)}><span>Свернуть список</span><ChevronUp size={13}/></button>}
     {items.length === 0 && selectedFiles.length === 0 && !onAdd && <span className="muted">Файлы не прикреплены.</span>}
+    {duplicateNotice && <p className="form-error file-attachment-duplicate" role="status">Файл уже приложен.</p>}
     {onAdd && <label className="file-attachment-add"><Paperclip size={14}/><span>{addLabel}</span><input type="file" multiple onChange={event => {
       const input = event.currentTarget
       const files = Array.from(input.files ?? [])
       input.value = ''
-      if (files.length) onAdd(files)
+      const existing = new Set([...items.map(item => item.name + ':' + item.size_bytes), ...selectedFiles.map(file => file.name + ':' + file.size)])
+      const accepted: File[] = []
+      let duplicate = false
+      for (const file of files) {
+        const key = file.name + ':' + file.size
+        if (existing.has(key)) { duplicate = true; continue }
+        existing.add(key); accepted.push(file)
+      }
+      setDuplicateNotice(duplicate)
+      if (accepted.length) onAdd(accepted)
     }}/></label>}
   </div>
 }
