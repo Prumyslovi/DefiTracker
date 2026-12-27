@@ -41,6 +41,12 @@ func (s *Service) Get(ctx context.Context, month string) (*DirectorReport, error
 	return s.repo.GetDirectorReport(ctx, parsed)
 }
 
+func (s *Service) MonthlyTasks(ctx context.Context, month string) ([]MonthlyTask, error) {
+	parsed, err := parseMonth(month)
+	if err != nil { return nil, err }
+	return s.repo.ListMonthlyCompletedTasks(ctx, parsed)
+}
+
 func (s *Service) Save(ctx context.Context, month, content, actorID string) (*DirectorReport, error) {
 	parsed, err := parseMonth(month)
 	if err != nil || !domain.ValidUUID(actorID) || !utf8.ValidString(content) || strings.ContainsRune(content, '\x00') {

@@ -28,6 +28,16 @@ func (h *DirectorReportHandler) Get(c *gin.Context) {
 	c.JSON(http.StatusOK, result)
 }
 
+func (h *DirectorReportHandler) Tasks(c *gin.Context) {
+	month := c.Param("month")
+	result, err := h.service.MonthlyTasks(c.Request.Context(), month)
+	if err != nil {
+		directorReportError(c, err, "tasks", month)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"items": result})
+}
+
 func (h *DirectorReportHandler) Save(c *gin.Context) {
 	var input struct {
 		Content string `json:"content"`

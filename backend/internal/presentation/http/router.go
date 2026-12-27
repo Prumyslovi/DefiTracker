@@ -127,6 +127,7 @@ func NewRouter(pool *pgxpool.Pool, tokenManager *security.TokenManager, authHand
 	directorReports := reports.Group("", RequireRoles("admin"))
 	directorReportHandler := NewDirectorReportHandler(reportsapp.NewService(postgres.NewDirectorReportRepository(pool)))
 	directorReports.GET("/director/:month", directorReportHandler.Get)
+	directorReports.GET("/director/:month/tasks", directorReportHandler.Tasks)
 	directorReports.PUT("/director/:month", directorReportHandler.Save)
 
 	users := api.Group("/users", AuthMiddleware(tokenManager, pool))

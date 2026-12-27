@@ -153,6 +153,11 @@ func TestAnalyticsAndDeadlineNotificationsPostgres(t *testing.T) {
 	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "testing", ""); err != nil { t.Fatal(err) }
 	if tested, err := taskRepo.Get(ctx, creator, false, completedTask.ID); err != nil || tested.TestingAt == nil { t.Fatalf("дата передачи задачи на тестирование не сохранена: task=%+v err=%v", tested, err) }
 	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "successful", ""); err != nil { t.Fatal(err) }
+	monthlyTasks, err := NewDirectorReportRepository(appPool).ListMonthlyCompletedTasks(ctx, today)
+	if err != nil { t.Fatalf("получение фактически выполненных задач за месяц: %v", err) }
+	foundMonthlyTask := false
+	for _, item := range monthlyTasks { if item.ID == completedTask.ID && item.Status == "successful" { foundMonthlyTask = true } }
+	if !foundMonthlyTask { t.Fatalf("месячный отчёт не вернул завершённую задачу: %+v", monthlyTasks) }
 	// Повторный запуск должен учитываться как отдельный завершённый цикл.
 	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "in_progress", "Повторный цикл"); err != nil { t.Fatal(err) }
 	if _, err := taskRepo.Transition(ctx, creator, false, completedTask.ID, "testing", ""); err != nil { t.Fatal(err) }
