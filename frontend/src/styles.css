@@ -1874,3 +1874,51 @@ button.task-calendar-more:hover{background:color-mix(in srgb,var(--accent) 21%,t
 .calendar-resource-cell:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .calendar-resource-task.is-task-hovered,.task-calendar-month-bar.is-task-hovered{outline:2px solid color-mix(in srgb,var(--accent) 60%,transparent);outline-offset:1px;filter:brightness(1.08)}
 .task-calendar-agenda>header .button{display:inline-flex;align-items:center;gap:5px}
+
+
+/* Исправления компоновки календаря, встреч, чек-листов и модального отчёта */
+.task-calendar-agenda{min-width:0;overflow-x:hidden;overscroll-behavior:contain}
+.task-calendar-agenda>header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px 10px}
+.task-calendar-agenda>header>div{grid-column:1/-1;min-width:0}
+.task-calendar-agenda>header>.button{grid-row:2;min-width:0;white-space:normal;line-height:1.2;padding:8px 9px}
+.task-calendar-agenda>header h3{overflow-wrap:anywhere;white-space:normal}
+.task-calendar-agenda-section,.task-calendar-agenda-section>*{min-width:0}
+.task-calendar-agenda-task{overflow-wrap:anywhere;word-break:normal}
+.task-calendar-agenda-task>span{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.task-calendar-agenda-task>span>svg{flex:none}
+.calendar-day-meeting-indicator{flex:none;margin:3px 4px 0 0;color:#4C9BE8}
+.calendar-resource-task{display:flex;align-items:center;gap:5px;border-width:1px;border-style:solid}
+.calendar-resource-task svg,.task-calendar-month-bar svg{flex:none}
+.calendar-resource-task.status-label-planned,.task-calendar-month-bar.status-label-planned{background:color-mix(in srgb,#8290A3 23%,var(--surface-2));border-color:color-mix(in srgb,#8290A3 50%,var(--border))}
+.calendar-resource-task.status-label-in_progress,.task-calendar-month-bar.status-label-in_progress{background:color-mix(in srgb,#4C9BE8 24%,var(--surface-2));border-color:color-mix(in srgb,#4C9BE8 55%,var(--border))}
+.calendar-resource-task.status-label-reassessment,.task-calendar-month-bar.status-label-reassessment{background:color-mix(in srgb,#E4A84F 25%,var(--surface-2));border-color:color-mix(in srgb,#E4A84F 55%,var(--border))}
+.calendar-resource-task.status-label-testing,.task-calendar-month-bar.status-label-testing{background:color-mix(in srgb,#A78BFA 24%,var(--surface-2));border-color:color-mix(in srgb,#A78BFA 55%,var(--border))}
+.calendar-resource-task.status-label-successful,.task-calendar-month-bar.status-label-successful{background:color-mix(in srgb,#35B58A 24%,var(--surface-2));border-color:color-mix(in srgb,#35B58A 55%,var(--border))}
+.calendar-resource-task.status-label-not_relevant,.task-calendar-month-bar.status-label-not_relevant{background:color-mix(in srgb,#697386 24%,var(--surface-2));border-color:color-mix(in srgb,#697386 55%,var(--border))}
+.calendar-resource-meetings button{border-color:color-mix(in srgb,#4C9BE8 45%,var(--border));background:color-mix(in srgb,#4C9BE8 12%,var(--surface));white-space:normal}
+.calendar-resource-meetings button>svg{flex:none;color:#4C9BE8}
+.task-calendar-month-day{position:relative}
+.task-calendar-month-day .calendar-day-meeting-indicator{position:absolute;right:5px;bottom:5px}
+.meeting-list-item.is-started{border-color:color-mix(in srgb,#35B58A 65%,var(--border));background:color-mix(in srgb,#35B58A 13%,var(--surface))}
+.meeting-list-item.is-started:before{background:color-mix(in srgb,#35B58A 20%,transparent);color:#35B58A}
+.meeting-list-item.is-soon{border-color:color-mix(in srgb,#E4A84F 60%,var(--border));background:color-mix(in srgb,#E4A84F 12%,var(--surface))}
+.meeting-list-item.is-soon:before{content:'СКОРО';justify-self:start;padding:2px 6px;border-radius:4px;background:color-mix(in srgb,#E4A84F 20%,transparent);color:#E4A84F;font-size:9px;font-weight:750;letter-spacing:.04em}
+.notes-rich-editor-content ul[data-type="taskList"]{display:grid;gap:7px;margin:10px 0 14px;padding:0;list-style:none}
+.notes-rich-editor-content li[data-type="taskItem"]{display:flex;align-items:flex-start;gap:9px;margin:0;padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:color-mix(in srgb,var(--surface-2) 75%,transparent)}
+.notes-rich-editor-content li[data-type="taskItem"]>label{display:flex;align-items:center;justify-content:center;flex:0 0 18px;width:18px;padding:1px 0 0;margin:0;cursor:pointer}
+.notes-rich-editor-content li[data-type="taskItem"]>label input{display:block;width:16px!important;height:16px!important;min-width:16px;margin:0;accent-color:var(--accent);cursor:pointer}
+.notes-rich-editor-content li[data-type="taskItem"]>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.notes-rich-editor-content li[data-type="taskItem"]>div>p{margin:0;line-height:1.5}
+.notes-rich-editor-content li[data-type="taskItem"][data-checked="true"]{opacity:.72}
+.notes-rich-editor-content li[data-type="taskItem"][data-checked="true"]>div{color:var(--text-muted);text-decoration:line-through}
+.report-director-modal{display:flex;flex-direction:column;gap:0;overflow:hidden;padding:0;min-height:0;background:var(--surface)}
+.report-director-modal>header{position:sticky;top:0;z-index:5;flex:none;margin:0;padding:16px 20px;background:var(--surface);border-bottom:1px solid var(--border)}
+.report-director-modal>.director-report-panel{min-height:0;overflow:auto;padding:18px 20px 24px}
+.report-director-modal .director-report-panel>.panel-heading{align-items:flex-start;flex-wrap:wrap}
+.report-director-modal .director-report-panel>.panel-heading>div{min-width:0;flex:1 1 420px}
+.report-director-modal .director-report-panel>.panel-heading p{max-width:760px}
+.task-dialog .dialog-header-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.task-dialog .dialog-header-actions .button{white-space:nowrap}
+.task-edit-actions{justify-content:flex-end}
+.task-edit-actions .button.primary{display:none}
+@media(max-width:760px){.task-calendar-agenda>header{grid-template-columns:1fr 1fr}.task-calendar-agenda>header>div{grid-column:1/-1}.task-calendar-agenda>header>.button{width:100%}.report-director-modal{width:calc(100vw - 20px);max-height:calc(100dvh - 20px)}}
