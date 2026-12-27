@@ -96,7 +96,7 @@ function DeadlineChart({ tasks, loading, error }: { tasks: Task[]; loading: bool
   const max = Math.max(1, ...days.map(day => day.items.length))
   return <section className="panel dashboard-work-widget deadline-chart-widget">
     <header><div><h2>Ближайшие сроки</h2><p className="muted">Количество задач по дате дедлайна и приоритету</p></div><b>{loading || error ? '—' : tasks.length}</b></header>
-    {loading ? <p className="muted">Загружаем задачи…</p> : error ? <p className="form-error">Не удалось загрузить задачи.</p> : tasks.length === 0 ? <p className="muted">На ближайшие 14 дней сроков нет.</p> : <>
+    {loading ? <p className="muted">Загружаем задачи…</p> : error ? <p className="form-error">Не удалось загрузить задачи.</p> : tasks.length === 0 ? null : <>
       <div className="deadline-chart">{days.map(day => <div className="deadline-chart-column" key={day.key} title={day.items.map(task => task.title).join('\n')}>
         <b>{day.items.length}</b><div className="deadline-chart-stack" style={{ height: (day.items.length / max * 112) + 'px' }}>
           {priorities.map(priority => { const count = day.items.filter(task => task.priority === priority).length; return count ? <i key={priority} style={{ height: (count / day.items.length * 100) + '%', background: PRIORITY_COLORS[priority] }}/> : null })}
@@ -135,7 +135,7 @@ function TaskWidget({ title, description, tasks, loading, error, empty, onOpen }
   </button>)
   return <section className="panel dashboard-work-widget">
     <header><div><h2>{title}</h2><p className="muted">{description}</p></div><b>{loading || error ? '—' : tasks.length}</b></header>
-    {loading ? <p className="muted">Загружаем задачи…</p> : error ? <p className="form-error">Не удалось загрузить задачи.</p> : tasks.length === 0 ? <p className="muted">{empty}</p> : <>{rows(tasks.slice(0, 4))}{tasks.length > 4 && <button type="button" className="dashboard-widget-more" onClick={() => setExpanded(true)}>Ещё ({tasks.length - 4})</button>}</>}
+    {loading ? <p className="muted">Загружаем задачи…</p> : error ? <p className="form-error">Не удалось загрузить задачи.</p> : tasks.length === 0 ? null : <>{rows(tasks.slice(0, 4))}{tasks.length > 4 && <button type="button" className="task-calendar-more" onClick={() => setExpanded(true)}>Ещё ({tasks.length - 4})</button>}</>}
     {expanded && <ExpandedWidgetDialog title={title} onClose={() => setExpanded(false)}>{rows(tasks)}</ExpandedWidgetDialog>}
   </section>
 }
@@ -150,7 +150,7 @@ function MeetingWidget({ title, description, meetings, loading, error, empty, on
   </button>)
   return <section className="panel dashboard-work-widget">
     <header><div><h2>{title}</h2><p className="muted">{description}</p></div><b>{loading || error ? '—' : meetings.length}</b></header>
-    {loading ? <p className="muted">Загружаем встречи…</p> : error ? <p className="form-error">Не удалось загрузить встречи.</p> : meetings.length === 0 ? <p className="muted">{empty}</p> : <>{rows(meetings.slice(0, 4))}{meetings.length > 4 && <button type="button" className="dashboard-widget-more" onClick={() => setExpanded(true)}>Ещё ({meetings.length - 4})</button>}</>}
+    {loading ? <p className="muted">Загружаем встречи…</p> : error ? <p className="form-error">Не удалось загрузить встречи.</p> : meetings.length === 0 ? null : <>{rows(meetings.slice(0, 4))}{meetings.length > 4 && <button type="button" className="dashboard-widget-more" onClick={() => setExpanded(true)}>Ещё ({meetings.length - 4})</button>}</>}
     {expanded && <ExpandedWidgetDialog title={title} onClose={() => setExpanded(false)}>{rows(meetings)}</ExpandedWidgetDialog>}
   </section>
 }
@@ -164,7 +164,7 @@ function HelpdeskWidget({ requests, loading, error, onOpen }: {
   </button>)
   return <section className="panel dashboard-work-widget">
     <header><div><h2>Заявки, требующие внимания</h2><p className="muted">Новые, рассматриваемые и отложенные с наступившим напоминанием</p></div><b>{loading || error ? '—' : requests.length}</b></header>
-    {loading ? <p className="muted">Загружаем заявки…</p> : error ? <p className="form-error">Не удалось загрузить заявки.</p> : requests.length === 0 ? <p className="muted">Нет заявок, требующих действий.</p> : <>{rows(requests.slice(0, 4))}{requests.length > 4 && <button type="button" className="dashboard-widget-more" onClick={() => setExpanded(true)}>Ещё ({requests.length - 4})</button>}</>}
+    {loading ? <p className="muted">Загружаем заявки…</p> : error ? <p className="form-error">Не удалось загрузить заявки.</p> : requests.length === 0 ? null : <>{rows(requests.slice(0, 4))}{requests.length > 4 && <button type="button" className="dashboard-widget-more" onClick={() => setExpanded(true)}>Ещё ({requests.length - 4})</button>}</>}
     {expanded && <ExpandedWidgetDialog title="Заявки, требующие внимания" onClose={() => setExpanded(false)}>{rows(requests)}</ExpandedWidgetDialog>}
   </section>
 }
