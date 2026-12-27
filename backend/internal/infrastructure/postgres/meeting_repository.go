@@ -151,9 +151,9 @@ func(r *MeetingRepository)AcceptProposal(ctx context.Context,actorID,meetingID,p
  if organizerID!=actorID{return meetingapp.ErrForbidden}
  var starts,ends interface{}
  if participantType=="internal"{
-  err=tx.QueryRow(ctx,`SELECT proposed_start_at,proposed_end_at FROM meeting_internal_participants WHERE meeting_id=$1 AND user_id=$2 AND response='time_proposed'`,meetingID,participantID).Scan(&starts,&ends)
+  err=tx.QueryRow(ctx,`SELECT proposed_start_at,proposed_end_at FROM meeting_internal_participants WHERE meeting_id=$1 AND user_id=$2 AND response='time_proposed' AND proposed_start_at>NOW()`,meetingID,participantID).Scan(&starts,&ends)
  }else{
-  err=tx.QueryRow(ctx,`SELECT proposed_start_at,proposed_end_at FROM meeting_submitter_participants WHERE meeting_id=$1 AND submitter_id=$2 AND response='time_proposed'`,meetingID,participantID).Scan(&starts,&ends)
+  err=tx.QueryRow(ctx,`SELECT proposed_start_at,proposed_end_at FROM meeting_submitter_participants WHERE meeting_id=$1 AND submitter_id=$2 AND response='time_proposed' AND proposed_start_at>NOW()`,meetingID,participantID).Scan(&starts,&ends)
  }
  if errors.Is(err,pgx.ErrNoRows){return meetingapp.ErrNotFound};if err!=nil{return err}
  _,err=tx.Exec(ctx,`UPDATE meetings SET starts_at=$2,ends_at=$3,updated_at=NOW() WHERE id=$1`,meetingID,starts,ends);if err!=nil{return err}

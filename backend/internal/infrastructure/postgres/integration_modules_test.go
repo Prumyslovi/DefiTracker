@@ -51,6 +51,19 @@ func createIntegrationUser(t *testing.T, pool *pgxpool.Pool, ctx context.Context
 	return id
 }
 
+
+// cleanupIntegrationTaskData удаляет тестовые задачи и все связанные с ними записи.
+func cleanupIntegrationTaskData(ctx context.Context, pool *pgxpool.Pool, creator string, additionalUsers ...string) {
+	userIDs := append([]string{creator}, additionalUsers...)
+	_, _ = pool.Exec(ctx, `DELETE FROM notifications WHERE user_id=ANY($1::uuid[]) OR task_id IN (SELECT id FROM tasks WHERE created_by=$2)`, userIDs, creator)
+	_, _ = pool.Exec(ctx, `DELETE FROM task_comment_versions WHERE comment_id IN (SELECT id FROM task_comments WHERE task_id IN (SELECT id FROM tasks WHERE created_by=$1))`, creator)
+	for _, table := range []string{"task_status_history", "task_events", "task_versions", "task_comments", "task_assignees", "task_cycles", "task_tags", "regular_occurrences", "helpdesk_request_tasks", "task_attachments"} {
+		_, _ = pool.Exec(ctx, "DELETE FROM "+table+" WHERE task_id IN (SELECT id FROM tasks WHERE created_by=$1)", creator)
+	}
+	_, _ = pool.Exec(ctx, `DELETE FROM tasks WHERE created_by=$1`, creator)
+	_, _ = pool.Exec(ctx, `DELETE FROM users WHERE id=ANY($1::uuid[])`, userIDs)
+}
+
 func TestRecurringSeriesGenerationAndDecisionPostgres(t *testing.T) {
 	pool, ctx := openIntegrationPool(t)
 	creator := createIntegrationUser(t, pool, ctx)
@@ -123,6 +136,7 @@ func TestAnalyticsAndDeadlineNotificationsPostgres(t *testing.T) {
 	pool, ctx := openIntegrationPool(t)
 	creator := createIntegrationUser(t, pool, ctx)
 	outsideUser := createIntegrationUser(t, pool, ctx)
+	t.Cleanup(func() { cleanupIntegrationTaskData(context.Background(), pool, creator, outsideUser) })
 	appPool := openIntegrationAppPool(t)
 	taskRepo := NewTaskRepository(appPool)
 
@@ -218,27 +232,68 @@ func TestAnalyticsAndDeadlineNotificationsPostgres(t *testing.T) {
 		t.Fatalf("employee load must include task counts for each status: %+v", selectedView.EmployeeLoad)
 	}
 
+}
+
+
+func TestMonthlyReportTasksReflectCompletedWorkPostgres(t *testing.T) {
+	pool, ctx := openIntegrationPool(t)
+	appPool := openIntegrationAppPool(t)
+	creator := createIntegrationUser(t, pool, ctx)
+	t.Cleanup(func() { cleanupIntegrationTaskData(context.Background(), pool, creator) })
+
+	loc, err := time.LoadLocation("Europe/Moscow")
+	if err != nil { t.Fatalf("загрузка часового пояса: %v", err) }
+	now := time.Now().In(loc)
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+	taskRepo := NewTaskRepository(appPool)
+	createTask := func(title string) *taskapp.Task {
+		t.Helper()
+		item, createErr := taskRepo.Create(ctx, creator, taskapp.CreateInput{
+			Title: title, Priority: "normal", AssigneeIDs: []string{creator},
+			PlannedStartDate: &today, PlannedDueDate: &today,
+		})
+		if createErr != nil { t.Fatalf("создание задачи %q: %v", title, createErr) }
+		return item
+	}
+	transition := func(taskID, status string) {
+		t.Helper()
+		if _, transitionErr := taskRepo.Transition(ctx, creator, false, taskID, status, ""); transitionErr != nil {
+			t.Fatalf("переход задачи %s в статус %s: %v", taskID, status, transitionErr)
+		}
+	}
+
+	successfulTask := createTask("Фактически завершённая задача")
+	transition(successfulTask.ID, "in_progress")
+	transition(successfulTask.ID, "testing")
+	transition(successfulTask.ID, "successful")
+
+	testingTask := createTask("Выполнена, ожидает проверки")
+	transition(testingTask.ID, "in_progress")
+	transition(testingTask.ID, "testing")
+
+	irrelevantTask := createTask("Неактуальная задача")
+	transition(irrelevantTask.ID, "in_progress")
+	if _, err := taskRepo.Transition(ctx, creator, false, irrelevantTask.ID, "not_relevant", "Больше не требуется"); err != nil {
+		t.Fatalf("перевод задачи в неактуальные: %v", err)
+	}
+
+	plannedTask := createTask("Задача без факта выполнения")
 	monthlyTasks, err := NewDirectorReportRepository(appPool).ListMonthlyCompletedTasks(ctx, today)
-	if err != nil { t.Fatalf("получение фактически выполненных задач за месяц: %v", err) }
-	foundMonthlyTask := false
-	for _, item := range monthlyTasks { if item.ID == completedTask.ID && item.Status == "successful" { foundMonthlyTask = true } }
-	if !foundMonthlyTask { t.Fatalf("месячный отчёт не вернул завершённую задачу: %+v", monthlyTasks) }
-	testingTask, err := taskRepo.Create(ctx, creator, taskapp.CreateInput{Title:"Задача ожидает проверки", Priority:"normal", AssigneeIDs:[]string{creator}, PlannedStartDate:&today, PlannedDueDate:&today})
-	if err != nil { t.Fatalf("создание задачи на тестировании: %v", err) }
-	if _, err := taskRepo.Transition(ctx, creator, false, testingTask.ID, "in_progress", ""); err != nil { t.Fatal(err) }
-	if _, err := taskRepo.Transition(ctx, creator, false, testingTask.ID, "testing", ""); err != nil { t.Fatal(err) }
-	monthlyTasks, err = NewDirectorReportRepository(appPool).ListMonthlyCompletedTasks(ctx, today)
-	if err != nil { t.Fatalf("получение задач на тестировании за месяц: %v", err) }
-	foundTestingTask := false
-	for _, item := range monthlyTasks { if item.ID == testingTask.ID && item.Status == "testing" { foundTestingTask = true } }
-	if !foundTestingTask { t.Fatalf("задача на тестировании должна считаться фактически выполненной: %+v", monthlyTasks) }
-	irrelevantTask, err := taskRepo.Create(ctx, creator, taskapp.CreateInput{Title:"Неактуальная задача", Priority:"normal", AssigneeIDs:[]string{creator}, PlannedStartDate:&today, PlannedDueDate:&today})
-	if err != nil { t.Fatalf("создание неактуальной задачи: %v", err) }
-	if _, err := taskRepo.Transition(ctx, creator, false, irrelevantTask.ID, "in_progress", ""); err != nil { t.Fatal(err) }
-	if _, err := taskRepo.Transition(ctx, creator, false, irrelevantTask.ID, "not_relevant", "Задача больше не требуется"); err != nil { t.Fatal(err) }
-	monthlyTasks, err = NewDirectorReportRepository(appPool).ListMonthlyCompletedTasks(ctx, today)
-	if err != nil { t.Fatalf("повторная выборка задач отчёта: %v", err) }
-	for _, item := range monthlyTasks { if item.ID == irrelevantTask.ID { t.Fatalf("неактуальная задача не должна считаться выполненной: %+v", item) } }
+	if err != nil { t.Fatalf("получение фактически выполненных задач: %v", err) }
+
+	foundSuccessful, foundTesting := false, false
+	for _, item := range monthlyTasks {
+		switch item.ID {
+		case successfulTask.ID:
+			foundSuccessful = item.Status == "successful" && item.CycleNumber == 1
+		case testingTask.ID:
+			foundTesting = item.Status == "testing"
+		case irrelevantTask.ID, plannedTask.ID:
+			t.Fatalf("задача без фактического завершения не должна попасть в выполненные: %+v", item)
+		}
+	}
+	if !foundSuccessful { t.Fatalf("завершённая задача отсутствует в месячном отчёте: %+v", monthlyTasks) }
+	if !foundTesting { t.Fatalf("задача на тестировании должна считаться выполненной работой: %+v", monthlyTasks) }
 }
 
 func TestHelpdeskTaskCanBeUnlinkedPostgres(t *testing.T) {

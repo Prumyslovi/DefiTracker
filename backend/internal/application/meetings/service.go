@@ -24,7 +24,7 @@ func(s *Service)Create(ctx context.Context,actor string,in CreateInput)(*Meeting
 	in.Title=strings.TrimSpace(in.Title)
 	in.Purpose=strings.TrimSpace(in.Purpose)
 	if !domain.ValidUUID(actor)||in.Title==""||len(in.Title)>255||len(in.Purpose)>5000||len(in.Description)>50000{return nil,ErrInvalidInput}
-	if in.StartsAt.IsZero()||in.EndsAt.IsZero()||!in.EndsAt.After(in.StartsAt)||in.EndsAt.Sub(in.StartsAt)>24*time.Hour{return nil,ErrInvalidInput}
+	if in.StartsAt.IsZero()||in.EndsAt.IsZero()||!in.StartsAt.After(time.Now())||!in.EndsAt.After(in.StartsAt)||in.EndsAt.Sub(in.StartsAt)>24*time.Hour{return nil,ErrInvalidInput}
 	internal:=make([]string,0,len(in.InternalParticipantIDs)+1)
 	seen:=map[string]bool{}
 	for _,id:=range append(in.InternalParticipantIDs,actor){
@@ -50,7 +50,7 @@ func validateResponse(in ResponseInput)error{
 	in.Comment=strings.TrimSpace(in.Comment)
 	if len(in.Comment)>2000{return ErrInvalidInput}
 	if in.Response=="time_proposed"{
-		if in.ProposedStartAt==nil||in.ProposedEndAt==nil||!in.ProposedEndAt.After(*in.ProposedStartAt)||in.ProposedEndAt.Sub(*in.ProposedStartAt)>24*time.Hour{return ErrInvalidInput}
+		if in.ProposedStartAt==nil||in.ProposedEndAt==nil||!in.ProposedStartAt.After(time.Now())||!in.ProposedEndAt.After(*in.ProposedStartAt)||in.ProposedEndAt.Sub(*in.ProposedStartAt)>24*time.Hour{return ErrInvalidInput}
 	}else if in.ProposedStartAt!=nil||in.ProposedEndAt!=nil{return ErrInvalidInput}
 	return nil
 }
@@ -84,7 +84,7 @@ func(s *Service)AcceptProposal(ctx context.Context,actorID,meetingID,participant
 }
 
 func(s *Service)Reschedule(ctx context.Context,actorID,meetingID string,startsAt,endsAt time.Time)error{
-	if !domain.ValidUUID(actorID)||!domain.ValidUUID(meetingID)||startsAt.IsZero()||endsAt.IsZero()||!endsAt.After(startsAt)||endsAt.Sub(startsAt)>24*time.Hour{return ErrInvalidInput}
+	if !domain.ValidUUID(actorID)||!domain.ValidUUID(meetingID)||startsAt.IsZero()||endsAt.IsZero()||!startsAt.After(time.Now())||!endsAt.After(startsAt)||endsAt.Sub(startsAt)>24*time.Hour{return ErrInvalidInput}
 	return s.repo.Reschedule(ctx,actorID,meetingID,startsAt,endsAt)
 }
 

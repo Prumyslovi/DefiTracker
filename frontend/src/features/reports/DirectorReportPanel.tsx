@@ -64,7 +64,7 @@ export function DirectorReportPanel(){
   const [savedContent,setSavedContent]=useState('')
   const [selectedUserIds,setSelectedUserIds]=useState<string[]|null>(null)
   const [selectedStatuses,setSelectedStatuses]=useState<TaskStatus[]>(REPORT_STATUSES)
-  const params=useMemo(()=>new URLSearchParams({type:'standard',include_archived:'true'}),[])
+  const params=useMemo(()=>new URLSearchParams({type:'standard',include_archived:'false'}),[])
   const tasks=useQuery({queryKey:['director-report-tasks'],queryFn:()=>fetchAllTasks(params)})
   const completedTasks=useQuery({queryKey:['director-report-completed-tasks',month],queryFn:()=>api.monthlyReportTasks(month)})
   const directory=useQuery({queryKey:['directory'],queryFn:api.directory})
