@@ -526,6 +526,9 @@ func TestMeetingInvitationsResponsesAndReschedulePostgres(t *testing.T) {
 	if items[0].Outcome!="## Принятые решения\\n\\n- Согласован план"{t.Fatalf("итог не сохранён: %q",items[0].Outcome)}
 	publicItems,err=service.PublicList(ctx,tokenHash);if err!=nil{t.Fatal(err)}
 	if publicItems[0].Outcome!=items[0].Outcome{t.Fatalf("участник не получил сохранённый итог: %+v",publicItems[0])}
+	if err:=service.SaveOutcome(ctx,creator,created.ID,"");err!=nil{t.Fatalf("очистка итога встречи: %v",err)}
+	items,err=repository.List(ctx,creator);if err!=nil{t.Fatal(err)}
+	if items[0].Outcome!=""{t.Fatalf("пустой итог должен удалять прежний текст: %q",items[0].Outcome)}
 	if err:=service.RespondInternal(ctx,invitee,created.ID,meetingapp.ResponseInput{Response:"attending"});err!=meetingapp.ErrNotFound{t.Fatalf("после завершения нельзя менять ответы: %v",err)}
 	if err:=service.Reschedule(ctx,creator,created.ID,directStart,directEnd);err!=meetingapp.ErrNotFound{t.Fatalf("после завершения нельзя переносить встречу: %v",err)}
 	if err:=service.RespondSubmitter(ctx,tokenHash,created.ID,meetingapp.ResponseInput{Response:"attending"});err!=meetingapp.ErrNotFound{t.Fatalf("заявитель не может отвечать после встречи: %v",err)}
