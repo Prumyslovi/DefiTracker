@@ -1868,3 +1868,9 @@ button.task-calendar-more:hover{background:color-mix(in srgb,var(--accent) 21%,t
 .task-calendar-agenda-empty{margin:14px 0 2px;color:var(--text-muted);font-size:11px}
 @media(max-width:980px){.task-calendar-month-split{grid-template-columns:minmax(0,1fr)}.task-calendar-agenda{position:static;max-height:none}}
 @media(max-width:600px){.task-calendar-month-week{min-height:128px}.task-calendar-month-day-grid{min-height:128px}.task-calendar-month-bars{padding-top:30px}.task-calendar-month-bar{font-size:8px;padding:3px 4px}.task-calendar-agenda{padding:11px}}
+
+
+.calendar-resource-cell.is-weekend{background:color-mix(in srgb,var(--danger) 3%,transparent)}
+.calendar-resource-cell:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.calendar-resource-task.is-task-hovered,.task-calendar-month-bar.is-task-hovered{outline:2px solid color-mix(in srgb,var(--accent) 60%,transparent);outline-offset:1px;filter:brightness(1.08)}
+.task-calendar-agenda>header .button{display:inline-flex;align-items:center;gap:5px}
