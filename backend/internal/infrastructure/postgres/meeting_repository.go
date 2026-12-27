@@ -187,7 +187,7 @@ var _ meetingapp.Repository=(*MeetingRepository)(nil)
 func(r *MeetingRepository)Reschedule(ctx context.Context,actorID,meetingID string,startsAt,endsAt time.Time)error{
 	tx,err:=r.pool.Begin(ctx);if err!=nil{return err};defer tx.Rollback(ctx)
 	var organizerID,title string
-	err=tx.QueryRow(ctx,`SELECT created_by::text,title FROM meetings WHERE id=$1 AND status='scheduled' AND starts_at>NOW() FOR UPDATE`,meetingID).Scan(&organizerID,&title)
+	err=tx.QueryRow(ctx,`SELECT created_by::text,title FROM meetings WHERE id=$1 AND status='scheduled' AND ends_at>NOW() FOR UPDATE`,meetingID).Scan(&organizerID,&title)
 	if errors.Is(err,pgx.ErrNoRows){return meetingapp.ErrNotFound};if err!=nil{return err}
 	if organizerID!=actorID{return meetingapp.ErrForbidden}
 	if _,err=tx.Exec(ctx,`UPDATE meetings SET starts_at=$2,ends_at=$3,updated_at=NOW() WHERE id=$1`,meetingID,startsAt,endsAt);err!=nil{return fmt.Errorf("перенос встречи: %w",err)}
