@@ -613,7 +613,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
   </div>
 }
 
-export function CreateTask({ onClose, onCreated, userIdForCreate, initialStatus='planned' }: { onClose: () => void; onCreated: () => void; userIdForCreate: string; initialStatus?:TaskStatus }) {
+export function CreateTask({ onClose, onCreated, userIdForCreate, initialStatus='planned', initialHelpdeskRequestIds=[] }: { onClose: () => void; onCreated: () => void; userIdForCreate: string; initialStatus?:TaskStatus; initialHelpdeskRequestIds?:string[] }) {
   const queryClient = useQueryClient()
   // Escape закрывает окно даже тогда, когда курсор находится в поле ввода.
   useEffect(() => {
@@ -630,7 +630,7 @@ export function CreateTask({ onClose, onCreated, userIdForCreate, initialStatus=
   const [start, setStart] = useState('')
   const [due, setDue] = useState('')
   const [assignees, setAssignees] = useState<string[]>([])
-  const [basedOnRequests, setBasedOnRequests] = useState<string[]>([])
+  const [basedOnRequests, setBasedOnRequests] = useState<string[]>(initialHelpdeskRequestIds)
   const [requestSearch, setRequestSearch] = useState('')
   const [formError, setFormError] = useState('')
   const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
