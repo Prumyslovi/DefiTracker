@@ -89,6 +89,13 @@ func (h *TaskHandler) DeleteAttachment(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
+type HelpdeskRequestLink struct {
+	ID string `json:"id"`
+	Title string `json:"title"`
+	Status string `json:"status"`
+	SubmittedAt time.Time `json:"submitted_at"`
+}
+
 func (h *TaskHandler) HelpdeskRequests(c *gin.Context) {
  if c.GetString("user_role")!="admin" { c.JSON(200,gin.H{"items":[]HelpdeskRequestLink{}});return }
  if _,err:=h.service.Get(c.Request.Context(),c.GetString("user_id"),c.GetString("user_role"),c.Param("id"));err!=nil{taskError(c,err);return}
