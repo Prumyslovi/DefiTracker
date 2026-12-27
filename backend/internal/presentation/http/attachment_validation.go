@@ -89,8 +89,8 @@ func setAttachmentResponseHeaders(c *gin.Context, name, mediaType string, allowI
 	if allowInline && isPreviewableAttachment(mediaType) {
 		disposition = "inline"
 	}
-	value, err := mime.FormatMediaType(disposition, map[string]string{"filename": normalizeAttachmentName(name)})
-	if err != nil {
+	value := mime.FormatMediaType(disposition, map[string]string{"filename": normalizeAttachmentName(name)})
+	if value == "" {
 		value = disposition
 	}
 	c.Header("Content-Disposition", value)
