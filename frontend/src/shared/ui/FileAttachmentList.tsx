@@ -80,6 +80,7 @@ export function FileAttachmentList({
         existing.add(key); accepted.push(file)
       }
       setDuplicateNotice(duplicate)
+      if (duplicate) window.dispatchEvent(new CustomEvent('defitracker:toast',{detail:{message:'Файл уже приложен.'}}))
       if (accepted.length) onAdd(accepted)
     }}/></label>}
   </div>
