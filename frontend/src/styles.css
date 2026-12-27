@@ -1762,3 +1762,6 @@ input,textarea,select{font-size:14px}
 
 .notes-toolbar-select{height:30px;max-width:118px;padding:3px 7px;border:1px solid var(--border);border-radius:7px;background:var(--surface-2);color:var(--text);font-size:12px}
 .notes-rich-toolbar{flex-wrap:wrap}
+
+.director-report-pdf-source{display:block;position:fixed;left:-10000px;top:0;width:794px;min-height:1123px;padding:48px;background:#fff;color:#16181b;font:14px/1.55 Arial,sans-serif;z-index:-1;overflow:visible}
+.director-report-pdf-source h1{margin:0 0 12px;font-size:26px;color:#16181b}.director-report-pdf-source p{color:#333}.director-report-pdf-source h2,.director-report-pdf-source h3{color:#16181b}.director-report-pdf-source a{color:#176b62}
