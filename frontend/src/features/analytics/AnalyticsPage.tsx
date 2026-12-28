@@ -168,7 +168,7 @@ function TaskWidget({ title, description, tasks, loading, error, onOpen }: {
 
 function MeetingWidget({ title, description, meetings, loading, error, onOpen }: {
   title: string; description: string; meetings: Meeting[]
-  loading: boolean; error: boolean; empty: string; onOpen: (id: string) => void
+  loading: boolean; error: boolean; onOpen: (id: string) => void
 }) {
   const [expanded, setExpanded] = useState(false)
   if (!loading && !error && meetings.length === 0) return null
