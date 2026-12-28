@@ -373,7 +373,7 @@ export function TaskCard({ task, onClick, onDragStart, onMove }: { task: Task; o
     }
   }
   return <div ref={menuRef} className="task-card-shell" draggable={Boolean(onDragStart)} onDragStart={event=>{if(onDragStart){event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',task.id);onDragStart(task.id)}}} onDragEnd={()=>onDragStart?.('')} onContextMenu={event => { event.preventDefault(); event.stopPropagation(); setMenuOpen(true) }}>
-    <button type="button" role="button" tabIndex={0} className="task-card" onClick={onClick} onKeyDown={event=>{if(event.target!==event.currentTarget)return;if(event.key==="Enter"||event.key===" "){event.preventDefault();onClick()}}}>
+    <div role="button" tabIndex={0} className="task-card" onClick={onClick} onKeyDown={event=>{if(event.target!==event.currentTarget)return;if(event.key==="Enter"||event.key===" "){event.preventDefault();onClick()}}}>
       <div className="task-card-top"><span className="task-id">#{task.id.slice(0, 8).toUpperCase()}</span><span className={'priority ' + priorityClass[task.priority]}><i />{PRIORITY_LABELS[task.priority]}</span></div>
       <strong>{task.title}</strong>
       {task.description && <div className="task-card-description"><TaskDescription value={task.description}/></div>}
