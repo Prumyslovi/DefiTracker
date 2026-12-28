@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type MeetingRepository struct { pool *pgxpool.Pool }
@@ -22,19 +23,19 @@ func(r *MeetingRepository)get(ctx context.Context,id string)(*meetingapp.Meeting
 	if errors.Is(err,pgx.ErrNoRows){return nil,meetingapp.ErrNotFound}
 	if err!=nil{return nil,fmt.Errorf("получение встречи: %w",err)}
 	item.InternalParticipants=make([]meetingapp.InternalParticipant,0)
-	rows,err:=r.pool.Query(ctx,`SELECT p.user_id::text,u.first_name,u.last_name,p.response,p.proposed_start_at,p.proposed_end_at,p.response_comment,p.responded_at FROM meeting_internal_participants p JOIN users u ON u.id=p.user_id WHERE p.meeting_id=$1 ORDER BY u.last_name,u.first_name`,id)
+	rows,err:=r.pool.Query(ctx,`SELECT p.user_id::text,u.first_name,u.last_name,p.response,p.attended,p.proposed_start_at,p.proposed_end_at,p.response_comment,p.responded_at FROM meeting_internal_participants p JOIN users u ON u.id=p.user_id WHERE p.meeting_id=$1 ORDER BY u.last_name,u.first_name`,id)
 	if err!=nil{return nil,fmt.Errorf("получение участников встречи: %w",err)}
-	for rows.Next(){var p meetingapp.InternalParticipant;if err:=rows.Scan(&p.UserID,&p.FirstName,&p.LastName,&p.Response,&p.ProposedStartAt,&p.ProposedEndAt,&p.ResponseComment,&p.RespondedAt);err!=nil{rows.Close();return nil,err};item.InternalParticipants=append(item.InternalParticipants,p)}
+	for rows.Next(){var p meetingapp.InternalParticipant;if err:=rows.Scan(&p.UserID,&p.FirstName,&p.LastName,&p.Response,&p.Attended,&p.ProposedStartAt,&p.ProposedEndAt,&p.ResponseComment,&p.RespondedAt);err!=nil{rows.Close();return nil,err};item.InternalParticipants=append(item.InternalParticipants,p)}
 	if err:=rows.Err();err!=nil{rows.Close();return nil,err};rows.Close()
 	item.SubmitterParticipants=make([]meetingapp.SubmitterParticipant,0)
-	rows,err=r.pool.Query(ctx,`SELECT p.submitter_id::text,s.first_name,s.last_name,s.department,p.response,p.proposed_start_at,p.proposed_end_at,p.response_comment,p.responded_at FROM meeting_submitter_participants p JOIN helpdesk_submitters s ON s.id=p.submitter_id WHERE p.meeting_id=$1 ORDER BY s.last_name,s.first_name`,id)
+	rows,err=r.pool.Query(ctx,`SELECT p.submitter_id::text,s.first_name,s.last_name,s.department,p.response,p.attended,p.proposed_start_at,p.proposed_end_at,p.response_comment,p.responded_at FROM meeting_submitter_participants p JOIN helpdesk_submitters s ON s.id=p.submitter_id WHERE p.meeting_id=$1 ORDER BY s.last_name,s.first_name`,id)
 	if err!=nil{return nil,fmt.Errorf("получение заявителей встречи: %w",err)}
-	for rows.Next(){var p meetingapp.SubmitterParticipant;if err:=rows.Scan(&p.SubmitterID,&p.FirstName,&p.LastName,&p.Department,&p.Response,&p.ProposedStartAt,&p.ProposedEndAt,&p.ResponseComment,&p.RespondedAt);err!=nil{rows.Close();return nil,err};item.SubmitterParticipants=append(item.SubmitterParticipants,p)}
+	for rows.Next(){var p meetingapp.SubmitterParticipant;if err:=rows.Scan(&p.SubmitterID,&p.FirstName,&p.LastName,&p.Department,&p.Response,&p.Attended,&p.ProposedStartAt,&p.ProposedEndAt,&p.ResponseComment,&p.RespondedAt);err!=nil{rows.Close();return nil,err};item.SubmitterParticipants=append(item.SubmitterParticipants,p)}
 	if err:=rows.Err();err!=nil{rows.Close();return nil,err};rows.Close()
 	item.ExternalParticipants=make([]meetingapp.ExternalParticipant,0)
-	rows,err=r.pool.Query(ctx,`SELECT id::text,company,first_name,last_name,contact FROM meeting_external_participants WHERE meeting_id=$1 ORDER BY created_at,id`,id)
+	rows,err=r.pool.Query(ctx,`SELECT id::text,company,first_name,last_name,contact,attended FROM meeting_external_participants WHERE meeting_id=$1 ORDER BY created_at,id`,id)
 	if err!=nil{return nil,fmt.Errorf("получение внешних участников встречи: %w",err)}
-	for rows.Next(){var p meetingapp.ExternalParticipant;if err:=rows.Scan(&p.ID,&p.Company,&p.FirstName,&p.LastName,&p.Contact);err!=nil{rows.Close();return nil,err};item.ExternalParticipants=append(item.ExternalParticipants,p)}
+	for rows.Next(){var p meetingapp.ExternalParticipant;if err:=rows.Scan(&p.ID,&p.Company,&p.FirstName,&p.LastName,&p.Contact,&p.Attended);err!=nil{rows.Close();return nil,err};item.ExternalParticipants=append(item.ExternalParticipants,p)}
 	if err:=rows.Err();err!=nil{rows.Close();return nil,err};rows.Close()
 	return &item,nil
 }
@@ -86,8 +87,8 @@ func(r *MeetingRepository)List(ctx context.Context,userID string)([]meetingapp.M
 		if err!=nil{return nil,fmt.Errorf("проверка доступа к подробностям встречи: %w",err)}
 		if !item.IsParticipant{
 			item.Title="";item.Purpose="";item.Description="";item.Outcome="";item.CreatedBy="";item.Status="";item.CreatedAt=time.Time{};item.UpdatedAt=time.Time{}
-			for i:=range item.InternalParticipants{item.InternalParticipants[i].Response="";item.InternalParticipants[i].ProposedStartAt=nil;item.InternalParticipants[i].ProposedEndAt=nil;item.InternalParticipants[i].ResponseComment="";item.InternalParticipants[i].RespondedAt=nil}
-			for i:=range item.SubmitterParticipants{item.SubmitterParticipants[i].Response="";item.SubmitterParticipants[i].ProposedStartAt=nil;item.SubmitterParticipants[i].ProposedEndAt=nil;item.SubmitterParticipants[i].ResponseComment="";item.SubmitterParticipants[i].RespondedAt=nil}
+			for i:=range item.InternalParticipants{item.InternalParticipants[i].Response="";item.InternalParticipants[i].Attended=nil;item.InternalParticipants[i].ProposedStartAt=nil;item.InternalParticipants[i].ProposedEndAt=nil;item.InternalParticipants[i].ResponseComment="";item.InternalParticipants[i].RespondedAt=nil}
+			for i:=range item.SubmitterParticipants{item.SubmitterParticipants[i].Response="";item.SubmitterParticipants[i].Attended=nil;item.SubmitterParticipants[i].ProposedStartAt=nil;item.SubmitterParticipants[i].ProposedEndAt=nil;item.SubmitterParticipants[i].ResponseComment="";item.SubmitterParticipants[i].RespondedAt=nil}
 			for i:=range item.ExternalParticipants{item.ExternalParticipants[i].Contact=""}
 		}
 		items=append(items,*item)
@@ -172,6 +173,26 @@ func(r *MeetingRepository)AcceptProposal(ctx context.Context,actorID,meetingID,p
  return tx.Commit(ctx)
 }
 
+
+func(r *MeetingRepository)SaveAttendance(ctx context.Context,actorID,meetingID string,in meetingapp.AttendanceInput)error{
+	tx,err:=r.pool.Begin(ctx);if err!=nil{return err};defer tx.Rollback(ctx)
+	var creatorID string
+	var startsAt time.Time
+	err=tx.QueryRow(ctx,"SELECT created_by::text,starts_at FROM meetings WHERE id=$1 AND status IN ('scheduled','completed') FOR UPDATE",meetingID).Scan(&creatorID,&startsAt)
+	if errors.Is(err,pgx.ErrNoRows){return meetingapp.ErrNotFound};if err!=nil{return err}
+	if creatorID!=actorID{return meetingapp.ErrForbidden}
+	if startsAt.After(time.Now()){return meetingapp.ErrConflict}
+	var tag pgconn.CommandTag
+	switch in.ParticipantType{
+	case "internal": tag,err=tx.Exec(ctx,"UPDATE meeting_internal_participants SET attended=$3 WHERE meeting_id=$1 AND user_id=$2",meetingID,in.ParticipantID,in.Attended)
+	case "submitter": tag,err=tx.Exec(ctx,"UPDATE meeting_submitter_participants SET attended=$3 WHERE meeting_id=$1 AND submitter_id=$2",meetingID,in.ParticipantID,in.Attended)
+	case "external": tag,err=tx.Exec(ctx,"UPDATE meeting_external_participants SET attended=$3 WHERE meeting_id=$1 AND id=$2",meetingID,in.ParticipantID,in.Attended)
+	default:return meetingapp.ErrInvalidInput
+	}
+	if err!=nil{return fmt.Errorf("сохранение присутствия участника: %w",err)}
+	if tag.RowsAffected()==0{return meetingapp.ErrNotFound}
+	return tx.Commit(ctx)
+}
 
 func(r *MeetingRepository)SaveOutcome(ctx context.Context,actorID,meetingID,outcome string)error{
 	tx,err:=r.pool.Begin(ctx);if err!=nil{return err};defer tx.Rollback(ctx)
