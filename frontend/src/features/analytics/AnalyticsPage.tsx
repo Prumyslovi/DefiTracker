@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { AlertTriangle, BadgeCheck, CalendarClock, CalendarDays, CirclePlay, CircleX, ClipboardList, ClipboardPenLine, Clock3, FlaskConical, ListTodo } from 'lucide-react'
@@ -118,12 +119,12 @@ function MetricCard({ label, value, detail, icon: Icon, tone }: {
 }
 
 function ExpandedWidgetDialog({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
-  return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
+  return createPortal(<div className="modal-backdrop dashboard-widget-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
     <section className="filter-modal dashboard-widget-dialog" role="dialog" aria-modal="true" aria-label={title}>
       <header className="dialog-header"><div><div className="eyebrow">ПОЛНЫЙ СПИСОК</div><h2>{title}</h2></div><button type="button" className="icon-btn" onClick={onClose} aria-label="Закрыть">×</button></header>
-      {children}
+      <div className="dashboard-widget-dialog-content">{children}</div>
     </section>
-  </div>
+  </div>, document.body)
 }
 
 function TaskWidget({ title, description, tasks, loading, error, onOpen }: {
