@@ -76,6 +76,6 @@ export function NotesRichEditor({value,onChange,className,onOpen,onReferenceTrig
    <button type="button" title="Увеличить отступ списка" aria-label="Увеличить отступ" onClick={()=>editor.chain().focus().sinkListItem('listItem').run()}><IndentIncrease size={15}/></button>
    <button type="button" title="Уменьшить отступ списка" aria-label="Уменьшить отступ" onClick={()=>editor.chain().focus().liftListItem('listItem').run()}><IndentDecrease size={15}/></button>
   </div>
-  <EditorContent editor={editor}/>
+  <EditorContent editor={editor} className="notes-rich-editor-content-wrapper"/>
  </div>
 }
