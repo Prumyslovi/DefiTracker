@@ -32,6 +32,7 @@ export function HelpdeskPage(){
  const [search,setSearch]=useState(''),[listSelection,setListSelection]=useState('')
  const [requestSubmitterID,setRequestSubmitterID]=useState(''),[requestTitle,setRequestTitle]=useState(''),[requestDescription,setRequestDescription]=useState(''),[requestImpact,setRequestImpact]=useState('work_convenience'),[requestFiles,setRequestFiles]=useState<File[]>([])
  const [requestUploadError,setRequestUploadError]=useState('')
+ useEffect(()=>{if(!showCreateRequest)return;const previousOverflow=document.body.style.overflow;document.body.style.overflow='hidden';const closeOnEscape=(event:KeyboardEvent)=>{if(event.key==='Escape')setShowCreateRequest(false)};document.addEventListener('keydown',closeOnEscape);return()=>{document.removeEventListener('keydown',closeOnEscape);document.body.style.overflow=previousOverflow}},[showCreateRequest])
  const [selected,setSelected]=useState<HelpdeskRequest|null>(null),[statusDraft,setStatusDraft]=useState<HelpdeskStatus>('new')
  const [first,setFirst]=useState(''),[last,setLast]=useState(''),[dept,setDept]=useState('')
  const [createdLink,setCreatedLink]=useState(''),[links,setLinks]=useState<Record<string,string>>({})
