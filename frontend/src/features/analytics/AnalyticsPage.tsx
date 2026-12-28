@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
@@ -119,9 +119,32 @@ function MetricCard({ label, value, detail, icon: Icon, tone }: {
 }
 
 function ExpandedWidgetDialog({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+  const dialogRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    dialogRef.current?.querySelector<HTMLElement>('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])')?.focus()
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { event.preventDefault(); onClose(); return }
+      if (event.key !== 'Tab' || !dialogRef.current) return
+      const focusable = [...dialogRef.current.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex]:not([tabindex="-1"])')]
+      if (!focusable.length) { event.preventDefault(); dialogRef.current.focus(); return }
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+      document.body.style.overflow = previousOverflow
+      previousFocus?.focus()
+    }
+  }, [onClose])
   return createPortal(<div className="modal-backdrop dashboard-widget-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
-    <section className="filter-modal dashboard-widget-dialog" role="dialog" aria-modal="true" aria-label={title}>
-      <header className="dialog-header"><div><div className="eyebrow">ПОЛНЫЙ СПИСОК</div><h2>{title}</h2></div><button type="button" className="icon-btn" onClick={onClose} aria-label="Закрыть">×</button></header>
+    <section ref={dialogRef} className="filter-modal dashboard-widget-dialog" role="dialog" aria-modal="true" aria-labelledby="dashboard-widget-dialog-title" tabIndex={-1}>
+      <header className="dialog-header"><div><div className="eyebrow">ПОЛНЫЙ СПИСОК</div><h2 id="dashboard-widget-dialog-title">{title}</h2></div><button type="button" className="icon-btn" onClick={onClose} aria-label="Закрыть">×</button></header>
       <div className="dashboard-widget-dialog-content">{children}</div>
     </section>
   </div>, document.body)
