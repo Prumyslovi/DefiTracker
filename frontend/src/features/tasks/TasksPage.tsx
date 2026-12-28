@@ -280,8 +280,8 @@ export function TasksPage(p: {
               const assigned=calendarTasks.filter(task=>task.assignee_ids.includes(person.id)&&calendarTaskStart(task)<=calendarRangeEnd&&calendarTaskEnd(task)>=calendarRangeStart).sort((a,b)=>calendarTaskStart(a).localeCompare(calendarTaskStart(b))||calendarTaskEnd(b).localeCompare(calendarTaskEnd(a)));
               const meetings=(meetingsQuery.data?.items??[]).filter(meeting=>meeting.internal_participants.some(participant=>participant.user_id===person.id)&&calendarDays.some(day=>calendarDateKey(day)===calendarDateKey(new Date(meeting.starts_at)))).sort((a,b)=>a.starts_at.localeCompare(b.starts_at));
               const showAll=Boolean(p.assignee)||expandedCalendarResources.includes(person.id);
-              const visibleAssigned=showAll?assigned:assigned.slice(0,3);
-              const visibleMeetings=showAll?meetings:meetings.slice(0,Math.max(0,3-visibleAssigned.length));
+              const visibleAssigned=showAll?assigned:assigned.slice(0,2);
+              const visibleMeetings=showAll?meetings:meetings.slice(0,Math.max(0,2-visibleAssigned.length));
               const laneEnds:string[]=[];const packed=visibleAssigned.map(task=>{const from=calendarTaskStart(task)<calendarRangeStart?calendarRangeStart:calendarTaskStart(task);const to=calendarTaskEnd(task)>calendarRangeEnd?calendarRangeEnd:calendarTaskEnd(task);let lane=laneEnds.findIndex(end=>end<from);if(lane<0)lane=laneEnds.length;laneEnds[lane]=to;const first=calendarDays.findIndex(day=>calendarDateKey(day)===from);const last=calendarDays.findIndex(day=>calendarDateKey(day)===to);return {task,lane,first,last}});
               const hiddenCount=assigned.length+meetings.length-visibleAssigned.length-visibleMeetings.length;
               return <section className="calendar-resource-row" key={person.id}>
