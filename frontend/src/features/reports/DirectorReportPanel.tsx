@@ -130,7 +130,7 @@ export function DirectorReportPanel(){
     {(tasks.error||completedTasks.error||directory.error||report.error)&&<p className="form-error">Не удалось загрузить данные отчёта. Обновите страницу и повторите попытку.</p>}
     {save.error&&<p className="form-error">Не удалось сохранить отчёт.</p>}
     {report.data?.updated_at&&<p className="director-report-saved">Последнее сохранение: {new Date(report.data.updated_at).toLocaleString('ru-RU')}</p>}
-    <div className="director-report-editor"><NotesRichEditor value={content} onChange={setContent}/></div>
+    <div className="director-report-editor"><NotesRichEditor className="director-report-rich-editor" value={content} onChange={setContent}/></div>
     <p className={reportCharacterCount>MAX_REPORT_CHARACTERS?'director-report-character-count is-over-limit':'director-report-character-count'}>{reportCharacterCount.toLocaleString('ru-RU')} / {MAX_REPORT_CHARACTERS.toLocaleString('ru-RU')} символов</p>
     <p className={content===savedContent?'director-report-saved':'director-report-dirty'}>{content===savedContent?'Все изменения сохранены':'Есть несохранённые изменения'}</p>
     {createPortal(<div className="director-report-print director-report-browser-print"><h1>Месячный отчёт деятельности команды</h1><p className="director-report-print-period">За {new Date(month+'-01T00:00:00').toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</p><DirectorReportPrintBody content={content}/></div>,document.body)}
