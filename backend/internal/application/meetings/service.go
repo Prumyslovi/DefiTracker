@@ -60,6 +60,11 @@ func(s *Service)RespondInternal(ctx context.Context,userID,meetingID string,in R
 	if err:=validateResponse(in);err!=nil{return err}
 	return s.repo.RespondInternal(ctx,userID,meetingID,in)
 }
+func(s *Service)SaveAttendance(ctx context.Context,actorID,meetingID string,in AttendanceInput)error{
+	if !domain.ValidUUID(actorID)||!domain.ValidUUID(meetingID)||!domain.ValidUUID(in.ParticipantID)||(in.ParticipantType!="internal"&&in.ParticipantType!="submitter"&&in.ParticipantType!="external"){return ErrInvalidInput}
+	return s.repo.SaveAttendance(ctx,actorID,meetingID,in)
+}
+
 func(s *Service)List(ctx context.Context,userID string)([]Meeting,error){
 	if !domain.ValidUUID(userID){return nil,ErrInvalidInput}
 	return s.repo.List(ctx,userID)
