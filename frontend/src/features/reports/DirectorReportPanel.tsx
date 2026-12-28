@@ -1,11 +1,11 @@
 import {useEffect,useMemo,useState} from 'react'
+import './DirectorReportPanel.css'
 import {createPortal} from 'react-dom'
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query'
 import {Printer,Save} from 'lucide-react'
 import {api,fetchAllTasks} from '../../api'
 import {type MonthlyReportTask,type Task,type TaskStatus} from '../../types'
 import {NotesRichEditor} from '../notes/NotesRichEditor'
-import {NoteBody} from '../notes/NotesWindowHost'
 import {toLocalDate} from '../../shared/lib/date'
 
 const MAX_REPORT_CHARACTERS=100000
@@ -58,6 +58,33 @@ function buildDirectorReport(month:string,completedTasks:MonthlyReportTask[],tas
   }
   return lines.join('\n').trim()
 }
+type PrintTask={title:string;description:string}
+type PrintGroup={title:string;tasks:PrintTask[]}
+type PrintParticipant={name:string;groups:PrintGroup[]}
+function DirectorReportPrintBody({content}:{content:string}){
+  const lines=content.replace(/\r\n?/g,'\n').split('\n').slice(2)
+  const participants:PrintParticipant[]=[]
+  let participant:PrintParticipant|undefined
+  let group:PrintGroup|undefined
+  let task:PrintTask|undefined
+  for(const rawLine of lines){
+    const line=rawLine.trimEnd()
+    if(line.startsWith('## ')){
+      participant={name:line.slice(3).trim(),groups:[]}
+      participants.push(participant);group=undefined;task=undefined
+    }else if(line.startsWith('### ')){
+      if(!participant){participant={name:'Без исполнителя',groups:[]};participants.push(participant)}
+      group={title:line.slice(4).trim(),tasks:[]};participant.groups.push(group);task=undefined
+    }else if(/^\s*-\s+/.test(line)){
+      if(!participant){participant={name:'Без исполнителя',groups:[]};participants.push(participant)}
+      if(!group){group={title:'Задачи',tasks:[]};participant.groups.push(group)}
+      task={title:line.replace(/^\s*-\s+/,'').trim(),description:''};group.tasks.push(task)
+    }else if(task&&line.trim()){
+      task.description+=(task.description?'\n':'')+line.trim()
+    }
+  }
+  return <div className="director-report-print-content">{participants.map((person,index)=><section className="director-report-print-person" key={person.name+'-'+index}><h2>{person.name}</h2>{person.groups.map((section,groupIndex)=><div className="director-report-print-group" key={section.title+'-'+groupIndex}><h3>{section.title}</h3><ul>{section.tasks.map((item,itemIndex)=><li key={item.title+'-'+itemIndex}><strong className="director-report-print-task-title">{item.title}</strong>{item.description&&<div className="director-report-print-task-description">{item.description.split('\n').map((paragraph,pIndex)=><p key={pIndex}>{paragraph}</p>)}</div>}</li>)}</ul></div>)}</section>)}</div>
+}
 export function DirectorReportPanel(){
   const queryClient=useQueryClient()
   const [month,setMonth]=useState(()=>toLocalDate(new Date()).slice(0,7))
@@ -106,6 +133,6 @@ export function DirectorReportPanel(){
     <div className="director-report-editor"><NotesRichEditor value={content} onChange={setContent}/></div>
     <p className={reportCharacterCount>MAX_REPORT_CHARACTERS?'director-report-character-count is-over-limit':'director-report-character-count'}>{reportCharacterCount.toLocaleString('ru-RU')} / {MAX_REPORT_CHARACTERS.toLocaleString('ru-RU')} символов</p>
     <p className={content===savedContent?'director-report-saved':'director-report-dirty'}>{content===savedContent?'Все изменения сохранены':'Есть несохранённые изменения'}</p>
-    {createPortal(<div className="director-report-print director-report-browser-print"><h1>Месячный отчёт деятельности команды</h1><p>За {new Date(month+'-01T00:00:00').toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</p><NoteBody content={content} onOpen={()=>{}}/></div>,document.body)}
+    {createPortal(<div className="director-report-print director-report-browser-print"><h1>Месячный отчёт деятельности команды</h1><p className="director-report-print-period">За {new Date(month+'-01T00:00:00').toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</p><DirectorReportPrintBody content={content}/></div>,document.body)}
   </section>
 }
