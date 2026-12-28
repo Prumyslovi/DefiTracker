@@ -32,6 +32,7 @@ type InternalParticipant struct {
 	FirstName string `json:"first_name"`
 	LastName string `json:"last_name"`
 	Response string `json:"response"`
+	Attended *bool `json:"attended"`
 	ProposedStartAt *time.Time `json:"proposed_start_at,omitempty"`
 	ProposedEndAt *time.Time `json:"proposed_end_at,omitempty"`
 	ResponseComment string `json:"response_comment,omitempty"`
@@ -52,10 +53,18 @@ type SubmitterParticipant struct {
 
 type ExternalParticipant struct {
 	ID string `json:"id"`
+	Attended *bool `json:"attended"`
 	Company string `json:"company"`
 	FirstName string `json:"first_name"`
 	LastName string `json:"last_name"`
 	Contact string `json:"contact"`
+}
+
+
+type AttendanceInput struct {
+	ParticipantType string `json:"participant_type"`
+	ParticipantID string `json:"participant_id"`
+	Attended bool `json:"attended"`
 }
 
 type Meeting struct {
