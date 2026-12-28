@@ -70,8 +70,9 @@ func(r *MeetingRepository)Create(ctx context.Context,actor string,in meetingapp.
 }
 
 func(r *MeetingRepository)List(ctx context.Context,userID string)([]meetingapp.Meeting,error){
-	// При наступлении начала встречи приглашённые участники, не ответившие заранее, считаются участвующими по умолчанию.
-	if _,err:=r.pool.Exec(ctx,`UPDATE meeting_internal_participants p SET response='attending',responded_at=COALESCE(p.responded_at,NOW()) FROM meetings m WHERE m.id=p.meeting_id AND m.starts_at<=NOW() AND m.status='scheduled' AND p.response='pending'`);err!=nil{return nil,fmt.Errorf("автоматическое подтверждение участников начавшихся встреч: %w",err)}
+	// По окончании времени встречи фиксируем завершённый статус. Неответившие приглашённые считаются участвовавшими с момента начала.
+	if _,err:=r.pool.Exec(ctx,`UPDATE meetings SET status='completed',updated_at=NOW() WHERE status='scheduled' AND ends_at<=NOW()`);err!=nil{return nil,fmt.Errorf("завершение прошедших встреч: %w",err)}
+	if _,err:=r.pool.Exec(ctx,`UPDATE meeting_internal_participants p SET response='attending',responded_at=COALESCE(p.responded_at,NOW()) FROM meetings m WHERE m.id=p.meeting_id AND m.starts_at<=NOW() AND m.status IN ('scheduled','completed') AND p.response='pending'`);err!=nil{return nil,fmt.Errorf("автоматическое подтверждение участников начавшихся встреч: %w",err)}
 	rows,err:=r.pool.Query(ctx,`SELECT m.id::text FROM meetings m ORDER BY m.starts_at ASC,m.id`)
 	if err!=nil{return nil,err}
 	ids:=make([]string,0)
@@ -179,7 +180,7 @@ func(r *MeetingRepository)SaveOutcome(ctx context.Context,actorID,meetingID,outc
 	err=tx.QueryRow(ctx,"SELECT created_by::text,status,ends_at<=NOW() FROM meetings WHERE id=$1 FOR UPDATE",meetingID).Scan(&organizerID,&status,&finished)
 	if errors.Is(err,pgx.ErrNoRows){return meetingapp.ErrNotFound};if err!=nil{return err}
 	if organizerID!=actorID{return meetingapp.ErrForbidden}
-	if status!="scheduled"||!finished{return meetingapp.ErrConflict}
+	if status!="completed"||!finished{return meetingapp.ErrConflict}
 	if _,err=tx.Exec(ctx,"UPDATE meetings SET outcome=$2,updated_at=NOW() WHERE id=$1",meetingID,outcome);err!=nil{return fmt.Errorf("сохранение итога встречи: %w",err)}
 	return tx.Commit(ctx)
 }
