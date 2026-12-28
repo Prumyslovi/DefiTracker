@@ -161,7 +161,7 @@ function HelpdeskWidget({ requests, loading, error, onOpen }: {
 }) {
   const [expanded, setExpanded] = useState(false)
   const rows = (items: HelpdeskRequest[]) => items.map(request => <button type="button" className="dashboard-work-row" key={request.id} onClick={() => { setExpanded(false); onOpen(request.id) }}>
-    <span><b>{request.title}</b><small>{request.last_name} {request.first_name} · {HELPDESK_STATUS_LABELS[request.status] ?? request.status} · {request.impact}{(request.next_reminder_at || request.deferred_until) ? ' · напомнить ' + String(request.next_reminder_at || request.deferred_until).slice(0, 10) : ''}</small></span>
+    <span><b>{request.title}</b><small>{request.first_name} {request.last_name} · {HELPDESK_STATUS_LABELS[request.status] ?? request.status} · {request.impact}{(request.next_reminder_at || request.deferred_until) ? ' · напомнить ' + String(request.next_reminder_at || request.deferred_until).slice(0, 10) : ''}</small></span>
   </button>)
   return <section className="panel dashboard-work-widget">
     <header><div><h2>Заявки, требующие внимания</h2><p className="muted">Новые, рассматриваемые и отложенные с наступившим напоминанием</p></div><b>{loading || error ? '—' : requests.length}</b></header>
@@ -267,7 +267,7 @@ export function AnalyticsPage() {
           const meetings = person.meetings_count
           const meetingHours = (person.meetings_minutes / 60).toLocaleString('ru-RU', { maximumFractionDigits: 1 })
           return <button type="button" className="employee-load-row dashboard-employee-button" key={person.user_id} onClick={() => setEmployee(person.user_id)}>
-            <div className="employee-load-heading"><b>{person.last_name} {person.first_name}</b><span>{person.open_tasks} активных задач · {meetings} встреч · {meetingHours} ч.</span></div>
+            <div className="employee-load-heading"><b>{person.first_name} {person.last_name}</b><span>{person.open_tasks} активных задач · {meetings} встреч · {meetingHours} ч.</span></div>
             <div className="employee-load-track" role="img" aria-label={person.last_name + ' ' + person.first_name + ': ' + activeStatuses.map(status => STATUS_LABELS[status] + ' — ' + (person.tasks_by_status?.[status] ?? 0)).join(', ')}>
               {activeStatuses.map(status => { const count = person.tasks_by_status?.[status] ?? 0; return count > 0 ? <i key={status} title={STATUS_LABELS[status] + ': ' + count} style={{ width: (count / Math.max(1, total) * 100) + '%', background: STATUS_COLORS[status] }}/> : null })}
             </div>
