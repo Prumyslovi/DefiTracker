@@ -2170,3 +2170,26 @@ button.task-calendar-more:hover{background:color-mix(in srgb,var(--accent) 21%,t
 .director-report-pdf-source .note-md-check{margin:0 0 1px;padding:0;border:0;border-radius:0;background:transparent;line-height:1.22;break-inside:avoid}
 .director-report-pdf-source h1,.director-report-pdf-source h2,.director-report-pdf-source h3{break-after:avoid}
 @media(max-width:760px){.director-report-filters{grid-template-columns:1fr}.director-report-filter-list{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}}
+
+
+/* Единая система коротких переходов и состояний интерфейса. */
+:root{--motion-fast:140ms;--motion-normal:200ms;--motion-emphasis:cubic-bezier(.2,.75,.25,1)}
+@keyframes ui-fade-in{from{opacity:0}to{opacity:1}}
+@keyframes ui-dialog-in{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes ui-toast-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes ui-row-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.modal-backdrop,.helpdesk-confirm-backdrop,.report-director-backdrop{animation:ui-fade-in var(--motion-fast) ease-out both}
+.create-dialog,.dashboard-widget-dialog,.filter-modal{animation:ui-dialog-in var(--motion-normal) var(--motion-emphasis) both;transform-origin:center}
+.dashboard-widget-dialog-content .dashboard-work-row,.meeting-attendance-table tbody tr,.helpdesk-request-card{animation:ui-row-in 180ms var(--motion-emphasis) both}
+.dashboard-widget-dialog-content .dashboard-work-row:nth-child(2),.meeting-attendance-table tbody tr:nth-child(2){animation-delay:18ms}
+.dashboard-widget-dialog-content .dashboard-work-row:nth-child(3),.meeting-attendance-table tbody tr:nth-child(3){animation-delay:36ms}
+.dashboard-widget-dialog-content .dashboard-work-row:nth-child(4),.meeting-attendance-table tbody tr:nth-child(4){animation-delay:54ms}
+.button,.icon-btn,.task-calendar-more,.calendar-resource-more,.nav-link,.dashboard-work-row,.meeting-attendance-control .button{transition:background-color var(--motion-fast) ease,border-color var(--motion-fast) ease,color var(--motion-fast) ease,box-shadow var(--motion-fast) ease,transform var(--motion-fast) ease}
+.button:active,.task-calendar-more:active,.calendar-resource-more:active{transform:translateY(1px)}
+.button:focus-visible,.icon-btn:focus-visible,.task-calendar-more:focus-visible,.calendar-resource-more:focus-visible,.dashboard-work-row:focus-visible,.nav-link:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dashboard-work-row:hover{background:var(--surface-3);border-color:color-mix(in srgb,var(--accent) 35%,var(--border))}
+.meeting-attendance-table tbody tr:hover{background:color-mix(in srgb,var(--surface-2) 72%,transparent)}
+.action-toast,.notification-toast{animation:ui-toast-in 220ms var(--motion-emphasis) both;box-shadow:0 12px 36px #0003}
+.action-toast button,.notification-toast>svg:last-child{flex:none}
+@media(hover:hover){.dashboard-work-row:hover b{color:var(--accent)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
