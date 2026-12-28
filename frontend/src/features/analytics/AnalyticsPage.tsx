@@ -96,8 +96,8 @@ function DeadlineChart({ tasks, loading, error }: { tasks: Task[]; loading: bool
     return { key, label: date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }), items }
   })
   const max = Math.max(1, ...days.map(day => day.items.length))
-  return <section className="panel dashboard-work-widget deadline-chart-widget">
-    <header><div><h2>Ближайшие сроки</h2><p className="muted">Количество задач по дате дедлайна и приоритету</p></div><b>{loading || error ? '—' : tasks.length}</b></header>
+  return <section className={'panel dashboard-work-widget deadline-chart-widget'+(!loading&&!error&&tasks.length===0?' is-empty':'')}>
+    <header><div><h2>Ближайшие сроки</h2>{(loading||error||tasks.length>0)&&<p className="muted">Количество задач по дате дедлайна и приоритету</p>}</div><b>{loading || error ? '—' : tasks.length}</b></header>
     {loading ? <p className="muted">Загружаем задачи…</p> : error ? <p className="form-error">Не удалось загрузить задачи.</p> : tasks.length === 0 ? null : <>
       <div className="deadline-chart">{days.map(day => <div className="deadline-chart-column" key={day.key} title={day.items.map(task => task.title).join('\n')}>
         <b>{day.items.length}</b><div className="deadline-chart-stack" style={{ height: (day.items.length / max * 112) + 'px' }}>
@@ -154,13 +154,12 @@ function TaskWidget({ title, description, tasks, loading, error, onOpen }: {
   title: string; description: string; tasks: Task[]; loading: boolean; error: boolean; onOpen: (id: string) => void
 }) {
   const [expanded, setExpanded] = useState(false)
-  if (!loading && !error && tasks.length === 0) return null
   const rows = (items: Task[]) => items.map(task => <button type="button" className="dashboard-work-row" key={task.id} onClick={() => { setExpanded(false); onOpen(task.id) }}>
     <span><b><DashboardTaskStatusIcon status={task.status}/>{task.title}</b><small>{STATUS_LABELS[task.status]} · {PRIORITY_LABELS[task.priority]}{task.planned_due_date ? ' · срок ' + String(task.planned_due_date).slice(0, 10) : ' · без срока'}</small></span>
     <i className={`priority-dot priority-${task.priority}`}/>
   </button>)
-  return <section className="panel dashboard-work-widget">
-    <header><div><h2>{title}</h2><p className="muted">{description}</p></div><b>{loading || error ? '—' : tasks.length}</b></header>
+  return <section className={'panel dashboard-work-widget'+(!loading&&!error&&tasks.length===0?' is-empty':'')}>
+    <header><div><h2>{title}</h2>{(loading||error||tasks.length>0)&&<p className="muted">{description}</p>}</div><b>{loading || error ? '—' : tasks.length}</b></header>
     {loading ? <p className="muted">Загружаем задачи…</p> : error ? <p className="form-error">Не удалось загрузить задачи.</p> : tasks.length === 0 ? null : <>{rows(tasks.slice(0, 4))}{tasks.length > 4 && <button type="button" className="task-calendar-more" onClick={() => setExpanded(true)}>Ещё ({tasks.length - 4})</button>}</>}
     {expanded && <ExpandedWidgetDialog title={title} onClose={() => setExpanded(false)}>{rows(tasks)}</ExpandedWidgetDialog>}
   </section>
@@ -171,12 +170,11 @@ function MeetingWidget({ title, description, meetings, loading, error, onOpen }:
   loading: boolean; error: boolean; onOpen: (id: string) => void
 }) {
   const [expanded, setExpanded] = useState(false)
-  if (!loading && !error && meetings.length === 0) return null
   const rows = (items: Meeting[]) => items.map(meeting => <button type="button" className="dashboard-work-row" key={meeting.id} onClick={() => { setExpanded(false); onOpen(meeting.id) }}>
     <span><b><CalendarClock size={13}/>{meeting.title}</b><small>{new Date(meeting.starts_at).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })} · {Math.round((new Date(meeting.ends_at).getTime() - new Date(meeting.starts_at).getTime()) / 60000)} мин.</small></span>
   </button>)
-  return <section className="panel dashboard-work-widget">
-    <header><div><h2>{title}</h2><p className="muted">{description}</p></div><b>{loading || error ? '—' : meetings.length}</b></header>
+  return <section className={'panel dashboard-work-widget'+(!loading&&!error&&meetings.length===0?' is-empty':'')}>
+    <header><div><h2>{title}</h2>{(loading||error||meetings.length>0)&&<p className="muted">{description}</p>}</div><b>{loading || error ? '—' : meetings.length}</b></header>
     {loading ? <p className="muted">Загружаем встречи…</p> : error ? <p className="form-error">Не удалось загрузить встречи.</p> : meetings.length === 0 ? null : <>{rows(meetings.slice(0, 4))}{meetings.length > 4 && <button type="button" className="task-calendar-more" onClick={() => setExpanded(true)}>Ещё ({meetings.length - 4})</button>}</>}
     {expanded && <ExpandedWidgetDialog title={title} onClose={() => setExpanded(false)}>{rows(meetings)}</ExpandedWidgetDialog>}
   </section>
@@ -186,12 +184,11 @@ function HelpdeskWidget({ requests, loading, error, onOpen }: {
   requests: HelpdeskRequest[]; loading: boolean; error: boolean; onOpen: (id: string) => void
 }) {
   const [expanded, setExpanded] = useState(false)
-  if (!loading && !error && requests.length === 0) return null
   const rows = (items: HelpdeskRequest[]) => items.map(request => <button type="button" className="dashboard-work-row" key={request.id} onClick={() => { setExpanded(false); onOpen(request.id) }}>
     <span><b>{request.title}</b><small>{request.first_name} {request.last_name} · {HELPDESK_STATUS_LABELS[request.status] ?? request.status} · {request.impact}{(request.next_reminder_at || request.deferred_until) ? ' · напомнить ' + String(request.next_reminder_at || request.deferred_until).slice(0, 10) : ''}</small></span>
   </button>)
-  return <section className="panel dashboard-work-widget">
-    <header><div><h2>Заявки, требующие внимания</h2><p className="muted">Новые, рассматриваемые и отложенные с наступившим напоминанием</p></div><b>{loading || error ? '—' : requests.length}</b></header>
+  return <section className={'panel dashboard-work-widget'+(!loading&&!error&&requests.length===0?' is-empty':'')}>
+    <header><div><h2>Заявки, требующие внимания</h2>{(loading||error||requests.length>0)&&<p className="muted">Новые, рассматриваемые и отложенные с наступившим напоминанием</p>}</div><b>{loading || error ? '—' : requests.length}</b></header>
     {loading ? <p className="muted">Загружаем заявки…</p> : error ? <p className="form-error">Не удалось загрузить заявки.</p> : requests.length === 0 ? null : <>{rows(requests.slice(0, 4))}{requests.length > 4 && <button type="button" className="task-calendar-more" onClick={() => setExpanded(true)}>Ещё ({requests.length - 4})</button>}</>}
     {expanded && <ExpandedWidgetDialog title="Заявки, требующие внимания" onClose={() => setExpanded(false)}>{rows(requests)}</ExpandedWidgetDialog>}
   </section>
