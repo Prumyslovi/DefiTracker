@@ -2681,7 +2681,7 @@ button.task-calendar-more:hover{background:color-mix(in srgb,var(--accent) 21%,t
   box-sizing:border-box!important;
   overflow-x:hidden!important;
   overflow-y:auto!important;
-  overscroll-behavior-y:contain!important;
+  overscroll-behavior-y:auto!important;
   touch-action:pan-y!important;
   scrollbar-gutter:stable;
   -webkit-overflow-scrolling:touch;
