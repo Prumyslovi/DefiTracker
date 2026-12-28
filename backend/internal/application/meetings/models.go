@@ -45,6 +45,7 @@ type SubmitterParticipant struct {
 	LastName string `json:"last_name"`
 	Department string `json:"department"`
 	Response string `json:"response"`
+	Attended *bool `json:"attended"`
 	ProposedStartAt *time.Time `json:"proposed_start_at,omitempty"`
 	ProposedEndAt *time.Time `json:"proposed_end_at,omitempty"`
 	ResponseComment string `json:"response_comment,omitempty"`
