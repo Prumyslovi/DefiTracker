@@ -1,4 +1,5 @@
 import {useEffect,useMemo,useState} from 'react'
+import {createPortal} from 'react-dom'
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query'
 import {Printer,Save} from 'lucide-react'
 import {api,fetchAllTasks} from '../../api'
@@ -40,7 +41,12 @@ function buildDirectorReport(month:string,completedTasks:MonthlyReportTask[],tas
       if(selected.length===0)lines.push('- Нет задач')
       for(const task of selected){
         lines.push('- '+task.title+(task.status==='testing'?' (работа выполнена, ожидается проверка и обратная связь)':''))
-        if(task.description.trim())lines.push('  '+task.description.trim().replace(/\n/g,'\n  '))
+        if(task.description.trim())lines.push('  '+task.description.trim().replace(/\n/g,'
+').replace(/
+?/g,'
+').replace(/
+/g,'
+  '))
       }
       lines.push('')
     }
@@ -51,7 +57,12 @@ function buildDirectorReport(month:string,completedTasks:MonthlyReportTask[],tas
     for(let index=0;index<groups.length;index++){
       lines.push('### '+groups[index].title)
       if(unassigned[index].length===0)lines.push('- Нет задач')
-      for(const task of unassigned[index]){lines.push('- '+task.title+(task.status==='testing'?' (работа выполнена, ожидается проверка и обратная связь)':''));if(task.description.trim())lines.push('  '+task.description.trim().replace(/\n/g,'\n  '))}
+      for(const task of unassigned[index]){lines.push('- '+task.title+(task.status==='testing'?' (работа выполнена, ожидается проверка и обратная связь)':''));if(task.description.trim())lines.push('  '+task.description.trim().replace(/\n/g,'
+').replace(/
+?/g,'
+').replace(/
+/g,'
+  '))}
       lines.push('')
     }
   }
@@ -105,6 +116,6 @@ export function DirectorReportPanel(){
     <div className="director-report-editor"><NotesRichEditor value={content} onChange={setContent}/></div>
     <p className={reportCharacterCount>MAX_REPORT_CHARACTERS?'director-report-character-count is-over-limit':'director-report-character-count'}>{reportCharacterCount.toLocaleString('ru-RU')} / {MAX_REPORT_CHARACTERS.toLocaleString('ru-RU')} символов</p>
     <p className={content===savedContent?'director-report-saved':'director-report-dirty'}>{content===savedContent?'Все изменения сохранены':'Есть несохранённые изменения'}</p>
-    <div className="director-report-print director-report-browser-print"><h1>Месячный отчёт деятельности команды</h1><p>За {new Date(month+'-01T00:00:00').toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</p><NoteBody content={content} onOpen={()=>{}}/></div>
+    {createPortal(<div className="director-report-print director-report-browser-print"><h1>Месячный отчёт деятельности команды</h1><p>За {new Date(month+'-01T00:00:00').toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</p><NoteBody content={content} onOpen={()=>{}}/></div>,document.body)}
   </section>
 }
