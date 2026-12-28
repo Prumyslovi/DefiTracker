@@ -2089,3 +2089,12 @@ button.task-calendar-more:hover{background:color-mix(in srgb,var(--accent) 21%,t
 .report-director-modal .director-report-editor .notes-rich-editor .tiptap{min-height:0;overflow-y:auto}
 @media(max-width:760px){.meeting-create-panel,.report-director-modal{height:calc(100dvh - 24px);max-height:calc(100dvh - 24px)}.meeting-modal-body,.report-director-modal>.director-report-panel{flex:1 1 0%;min-height:0}.report-director-modal .director-report-editor{flex-basis:260px;height:260px}}
 @media print{body *{visibility:hidden!important}.director-report-print,.director-report-print *{visibility:visible!important}.director-report-print.director-report-pdf-source{display:block!important;position:absolute!important;inset:0 auto auto 0!important;width:100%!important;min-height:0!important;padding:0!important;margin:0!important;background:#fff!important;color:#111!important;z-index:99999!important}.director-report-print.director-report-browser-print{display:none!important}.report-director-backdrop,.report-director-modal,.meeting-create-backdrop{display:none!important}}
+
+/* Native scrolling for report dialog; avoid wheel interception and nested scroll traps. */
+.report-director-modal>.director-report-dialog-body{display:flex;flex:1 1 0%;flex-direction:column;min-height:0;min-width:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-gutter:stable;-webkit-overflow-scrolling:touch}
+.report-director-dialog-body>.director-report-panel{flex:0 0 auto;min-height:0;overflow:visible}
+.public-collapsible-section{margin:12px auto;max-width:980px}
+.public-collapsible-section>summary{display:flex;align-items:center;gap:9px;cursor:pointer;list-style:none;font-weight:700;padding:4px}
+.public-collapsible-section>summary::-webkit-details-marker{display:none}
+.public-collapsible-section[open]>summary{padding-bottom:12px;border-bottom:1px solid var(--border)}
+.public-collapsible-section>.public-meetings,.public-collapsible-section>.public-notifications{padding-top:12px}
