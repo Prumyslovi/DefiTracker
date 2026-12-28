@@ -2193,3 +2193,6 @@ button.task-calendar-more:hover{background:color-mix(in srgb,var(--accent) 21%,t
 .action-toast button,.notification-toast>svg:last-child{flex:none}
 @media(hover:hover){.dashboard-work-row:hover b{color:var(--accent)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+.action-toast-success{border-color:color-mix(in srgb,var(--success,#35B58A) 48%,var(--border))}
+.action-toast-success>svg{color:var(--success,#35B58A)}
