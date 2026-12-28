@@ -45,6 +45,12 @@ func(h *MeetingHandler)AcceptProposal(c *gin.Context){
  if err:=h.service.AcceptProposal(c.Request.Context(),c.GetString("user_id"),c.Param("id"),c.Param("participant_type"),c.Param("participant_id"));err!=nil{meetingError(c,err);return}
  c.Status(http.StatusNoContent)
 }
+func(h *MeetingHandler)SaveAttendance(c *gin.Context){
+	var input meetingapp.AttendanceInput
+	if err:=c.ShouldBindJSON(&input);err!=nil{c.JSON(http.StatusBadRequest,gin.H{"error":"Проверьте отметку присутствия."});return}
+	if err:=h.service.SaveAttendance(c.Request.Context(),c.GetString("user_id"),c.Param("id"),input);err!=nil{meetingError(c,err);return}
+	c.Status(http.StatusNoContent)
+}
 func(h *MeetingHandler)SaveOutcome(c *gin.Context){
 	var input struct{Outcome string `json:"outcome"`}
 	if err:=c.ShouldBindJSON(&input);err!=nil{c.JSON(http.StatusBadRequest,gin.H{"error":"Проверьте текст итога встречи."});return}
