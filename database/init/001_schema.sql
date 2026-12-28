@@ -754,6 +754,7 @@ CREATE TABLE IF NOT EXISTS meeting_internal_participants (
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
     response VARCHAR(24) NOT NULL DEFAULT 'pending'
         CHECK (response IN ('pending','attending','not_attending','time_proposed')),
+    attended BOOLEAN,
     proposed_start_at TIMESTAMPTZ,
     proposed_end_at TIMESTAMPTZ,
     response_comment TEXT NOT NULL DEFAULT '',
