@@ -18,10 +18,14 @@ function NotesCodeBlockView({node}:NodeViewProps){
  return <NodeViewWrapper className="notes-editor-code-block"><header contentEditable={false}><span>{node.attrs.language||'Код'}</span><div><button type="button" onClick={()=>void copy()}>{copyLabel}</button>{lineCount>20&&<button type="button" onClick={()=>setExpanded(value=>!value)}>{expanded?'Свернуть':'Развернуть'}</button>}</div></header><pre className={lineCount>20&&!expanded?'is-folded':''}><NodeViewContent/></pre></NodeViewWrapper>
 }
 const NotesCodeBlock=CodeBlock.extend({addNodeView(){return ReactNodeViewRenderer(NotesCodeBlockView)}})
+function NotesTaskItemView({node,updateAttributes}:NodeViewProps){
+ return <NodeViewWrapper as="li" className="notes-task-item" data-checked={node.attrs.checked?'true':'false'}><label className="notes-task-checkbox" contentEditable={false}><input type="checkbox" checked={Boolean(node.attrs.checked)} aria-label={node.attrs.checked?'Отметить как невыполненное':'Отметить как выполненное'} onChange={event=>updateAttributes({checked:event.currentTarget.checked})}/></label><NodeViewContent as="div" className="notes-task-content"/></NodeViewWrapper>
+}
+const NotesTaskItem=TaskItem.extend({addNodeView(){return ReactNodeViewRenderer(NotesTaskItemView)}})
 
 type Props={value:string;onChange:(value:string)=>void;onOpen?:(kind:string,id:string)=>void;onReferenceTrigger?:(trigger:ReferenceTrigger|null)=>void;pendingReference?:PendingReference|null;onReferenceInserted?:(token:number)=>void}
 const referenceToken=/\[\[(task|person|request|note):([0-9a-f-]{36})\|([^\]]+)\]\]/gi
-function toEditorMarkdown(value:string){return value.replace(referenceToken,(_all,kind,id,label)=>'['+String(label).replaceAll(']','\\\\]')+'](#'+kind+':'+id+')')}
+function toEditorMarkdown(value:string){return value.replace(/\\\\n/g,'\n').replace(referenceToken,(_all,kind,id,label)=>'['+String(label).replaceAll(']','\\\\]')+'](#'+kind+':'+id+')')}
 function toStoredMarkdown(value:string){return value.replace(/\[([^\]]+)\]\(#(task|person|request|note):([0-9a-f-]{36})\)/gi,(_all,label,kind,id)=>'[['+kind+':'+id+'|'+String(label).replaceAll(']',' ')+']]')}
 function detectReference(editor:any,onTrigger?:Props['onReferenceTrigger']){
  if(!onTrigger)return
@@ -36,7 +40,7 @@ export function NotesRichEditor({value,onChange,onOpen,onReferenceTrigger,pendin
  const lastEmittedValue=useRef(value)
  const editor=useEditor({
   immediatelyRender:false,
-  extensions:[StarterKit.configure({link:{openOnClick:false},codeBlock:false}),NotesCodeBlock,TaskList,TaskItem.configure({nested:true,a11y:{checkboxLabel:(_node,checked)=>checked?'Отметить как невыполненное':'Отметить как выполненное'}}),Markdown],
+  extensions:[StarterKit.configure({link:{openOnClick:false},codeBlock:false}),NotesCodeBlock,TaskList,NotesTaskItem.configure({nested:true,a11y:{checkboxLabel:(_node,checked)=>checked?'Отметить как невыполненное':'Отметить как выполненное'}}),Markdown],
   content:toEditorMarkdown(value),
   contentType:'markdown',
   editorProps:{

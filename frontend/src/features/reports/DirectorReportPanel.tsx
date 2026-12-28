@@ -2,7 +2,7 @@ import {useEffect,useMemo,useRef,useState} from 'react'
 import html2canvas from 'html2canvas'
 import {jsPDF} from 'jspdf'
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query'
-import {Save} from 'lucide-react'
+import {Download,Printer,Save} from 'lucide-react'
 import {api,fetchAllTasks} from '../../api'
 import {type MonthlyReportTask,type Task,type TaskStatus} from '../../types'
 import {NotesRichEditor} from '../notes/NotesRichEditor'
@@ -59,7 +59,7 @@ function buildDirectorReport(month:string,completedTasks:MonthlyReportTask[],tas
   }
   return lines.join('\n').trim()
 }
-export function DirectorReportPanel(){
+export function DirectorReportPanel({onPrint}:{onPrint?:()=>void}={}){
   const queryClient=useQueryClient()
   const printContentRef=useRef<HTMLDivElement>(null)
   const [month,setMonth]=useState(()=>toLocalDate(new Date()).slice(0,7))
@@ -117,7 +117,7 @@ export function DirectorReportPanel(){
       <fieldset><legend>Участники</legend><label><input type="checkbox" checked={allUsersSelected} onChange={event=>setSelectedUserIds(event.target.checked?null:[])}/> Вся команда</label><div className="director-report-filter-list">{allUsers.map(user=><label key={user.id}><input type="checkbox" checked={selectedUserIds===null||selectedUserIds.includes(user.id)} onChange={event=>toggleUser(user.id,event.target.checked)}/>{user.last_name} {user.first_name}</label>)}</div></fieldset>
       <fieldset><legend>Статусы задач</legend><div className="director-report-filter-list">{REPORT_STATUSES.map(status=><label key={status}><input type="checkbox" checked={selectedStatuses.includes(status)} onChange={event=>toggleStatus(status,event.target.checked)}/>{REPORT_STATUS_TITLES[status]}</label>)}</div></fieldset>
     </div>
-    <div className="director-report-actions"><button type="button" className="button primary" onClick={()=>save.mutate()} disabled={save.isPending||report.isFetching||report.isError||report.data?.month!==month||reportCharacterCount>MAX_REPORT_CHARACTERS}><Save size={14}/> {save.isPending?'Сохраняем…':'Сохранить отчёт'}</button></div>
+    <div className="director-report-actions"><button type="button" className="button secondary" onClick={()=>onPrint?onPrint():window.print()} disabled={loading||report.isError}><Printer size={14}/>Печать</button><button type="button" className="button secondary" onClick={()=>void downloadPdf().catch(()=>window.dispatchEvent(new CustomEvent('defitracker:toast',{detail:{message:'Не удалось сформировать PDF отчёта.'}})))} disabled={loading||report.isError}><Download size={14}/>Скачать PDF</button><button type="button" className="button primary" onClick={()=>save.mutate()} disabled={save.isPending||report.isFetching||report.isError||report.data?.month!==month||reportCharacterCount>MAX_REPORT_CHARACTERS}><Save size={14}/> {save.isPending?'Сохраняем…':'Сохранить отчёт'}</button></div>
     {loading&&<p className="muted">Загружаем задачи и сохранённый отчёт…</p>}
     {(tasks.error||completedTasks.error||directory.error||report.error)&&<p className="form-error">Не удалось загрузить данные отчёта. Обновите страницу и повторите попытку.</p>}
     {save.error&&<p className="form-error">Не удалось сохранить отчёт.</p>}
@@ -126,5 +126,6 @@ export function DirectorReportPanel(){
     <p className={reportCharacterCount>MAX_REPORT_CHARACTERS?'director-report-character-count is-over-limit':'director-report-character-count'}>{reportCharacterCount.toLocaleString('ru-RU')} / {MAX_REPORT_CHARACTERS.toLocaleString('ru-RU')} символов</p>
     <p className={content===savedContent?'director-report-saved':'director-report-dirty'}>{content===savedContent?'Все изменения сохранены':'Есть несохранённые изменения'}</p>
     <div className="director-report-print director-report-pdf-source" ref={printContentRef}><h1>Месячный отчёт деятельности команды</h1><p>За {new Date(month+'-01T00:00:00').toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</p><NoteBody content={content} onOpen={()=>{}}/></div>
+    <div className="director-report-print director-report-browser-print"><h1>Месячный отчёт деятельности команды</h1><p>За {new Date(month+'-01T00:00:00').toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</p><NoteBody content={content} onOpen={()=>{}}/></div>
   </section>
 }

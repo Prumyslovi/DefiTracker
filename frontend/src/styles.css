@@ -1082,7 +1082,14 @@ input,textarea,select{font-size:14px}
 :root[data-theme=graphite] .sticky-note{color:#202124}
 .note-pin,.note-delete-icon{border:0;background:transparent;color:#333;display:grid;place-items:center;padding:5px;border-radius:6px;flex:none}.note-pin:hover,.note-delete-icon:hover{background:#00000012}.note-delete-icon{color:#c23d45}
 .sticky-note-body{flex:1;min-height:0;overflow:hidden;position:relative;text-align:left;border:0;background:var(--note-body,#fff9dc);color:#272727;padding:12px 13px 25px;display:block}
-.sticky-note-body .note-markdown{font-size:12px;line-height:1.5}.sticky-note-body .note-markdown p{margin:0 0 7px}.sticky-note-body .note-markdown pre{white-space:pre-wrap;max-height:60px;overflow:hidden}
+.sticky-note-body .note-markdown{font-size:12px;line-height:1.5;color:#202124}.sticky-note-body .note-markdown p{margin:0 0 7px}.sticky-note-body .note-markdown pre{white-space:pre-wrap;max-height:60px;overflow:hidden}
+.sticky-note-body .note-window-markdown,.sticky-note-body .note-window-markdown *{color:#202124}
+.sticky-note-body .note-window-markdown .note-md-checklist{display:grid;gap:5px;margin:0;padding:0;list-style:none}
+.sticky-note-body .note-window-markdown .note-md-check{display:grid;grid-template-columns:15px minmax(0,1fr);align-items:start;gap:7px;margin:0;padding:6px 7px;border:1px solid color-mix(in srgb,#202124 24%,var(--note-head));border-radius:8px;background:color-mix(in srgb,var(--note-body) 82%,#fff);box-shadow:0 1px 2px #20212418;line-height:1.4}
+.sticky-note-body .note-window-markdown .note-md-check>input[type="checkbox"]{grid-column:1;grid-row:1;margin:1px 0 0;border-color:#5b5b5b;background:#fff}
+.sticky-note-body .note-window-markdown .note-md-check>input[type="checkbox"]:checked{border-color:#168f83;background:#168f83}
+.sticky-note-body .note-window-markdown .note-md-check>span{grid-column:2;grid-row:1;color:#202124}
+.sticky-note-body .note-window-markdown .note-md-check>input:checked+span{color:#303030}
 .note-updated{position:absolute;bottom:7px;right:10px;font-size:9px;color:#686868}
 .notes-empty{min-height:250px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;color:var(--text-muted);border:1px dashed var(--border);border-radius:12px}
 .note-editor{width:min(760px,96vw);max-height:92vh;overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);position:relative}
@@ -1125,7 +1132,13 @@ input,textarea,select{font-size:14px}
 .note-floating-input{width:100%;height:43%;min-height:90px;flex:none;resize:none;border:0!important;border-radius:0!important;box-shadow:none!important;background:var(--surface)!important;color:var(--text)!important;padding:13px 15px;font:13px/1.55 "Segoe UI",sans-serif}
 .note-floating-preview{flex:1;min-height:55px;overflow:auto;padding:0 15px 10px;border-top:1px solid var(--border)}
 .note-window-markdown{font-size:13px;line-height:1.55;overflow-wrap:anywhere}
-.note-window-markdown p{margin:8px 0}.note-window-markdown ul{padding-left:22px;margin:6px 0}.note-window-markdown h3{font-size:14px;margin:10px 0 5px}
+.note-window-markdown p{margin:8px 0}.note-window-markdown ul:not(.note-md-checklist){padding-left:22px;margin:6px 0}.note-window-markdown h3{font-size:14px;margin:10px 0 5px}
+.note-window-markdown .note-md-checklist{display:grid;gap:6px;margin:7px 0 11px;padding:0;list-style:none}
+.note-window-markdown .note-md-check{display:grid;grid-template-columns:17px minmax(0,1fr);align-items:start;gap:8px;min-width:0;margin:0;padding:7px 9px;border:1px solid color-mix(in srgb,var(--border) 90%,transparent);border-radius:8px;background:color-mix(in srgb,var(--surface-2) 76%,transparent);line-height:1.5}
+.note-window-markdown .note-md-check>input[type="checkbox"]{appearance:auto;display:block;grid-column:1;grid-row:1;width:15px!important;height:15px;min-width:15px;margin:2px 0 0;padding:0;border:0;background:transparent;box-shadow:none;accent-color:var(--accent)}
+.note-window-markdown .note-md-check>span{grid-column:2;grid-row:1;min-width:0;overflow-wrap:anywhere}
+.note-window-markdown .note-md-check>input:checked+span{color:var(--text-muted);text-decoration:line-through}
+.note-window-markdown .note-md-check>input:disabled{opacity:1;cursor:default}
 .note-window-code{position:relative;margin:8px 0;padding:7px;border-radius:7px;background:#171c23;color:#e8edf2}
 .note-window-code summary{cursor:pointer;font-size:12px}.note-window-code>button{position:absolute;right:8px;top:6px;border:0;background:#ffffff16;color:#fff;border-radius:5px;padding:3px 7px;font-size:11px}
 .note-window-code pre{overflow:auto;max-height:180px;margin:7px 0 0;font:11px/1.5 Consolas,monospace}
@@ -1281,6 +1294,15 @@ input,textarea,select{font-size:14px}
 .notes-rich-editor .tiptap li{padding-left:3px;margin:3px 0}
 .notes-rich-editor .tiptap li p{margin:0}
 .notes-rich-editor .tiptap ul ul,.notes-rich-editor .tiptap ol ol,.notes-rich-editor .tiptap ul ol,.notes-rich-editor .tiptap ol ul{margin:3px 0}
+/* Explicit task-list layout prevents global input rules from stretching native checkboxes. */
+.notes-rich-editor .tiptap ul[data-type="taskList"]{display:grid;gap:6px;margin:9px 0 12px;padding:0;list-style:none}
+.notes-rich-editor .tiptap li[data-type="taskItem"]{display:grid;grid-template-columns:18px minmax(0,1fr);align-items:start;gap:9px;min-width:0;margin:0;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2)}
+.notes-rich-editor .tiptap li[data-type="taskItem"]>label{display:grid;place-items:center;width:18px;min-width:18px;height:22px;margin:0;padding:0;cursor:pointer}
+.notes-rich-editor .tiptap li[data-type="taskItem"]>label input[type="checkbox"]{appearance:auto;display:block;flex:none;width:16px!important;min-width:16px;height:16px;margin:0;padding:0;border:0;background:transparent;box-shadow:none;accent-color:var(--accent);cursor:pointer}
+.notes-rich-editor .tiptap li[data-type="taskItem"]>div{grid-column:2;grid-row:1;min-width:0;overflow-wrap:anywhere}
+.notes-rich-editor .tiptap li[data-type="taskItem"]>div>p{margin:0;line-height:1.5}
+.notes-rich-editor .tiptap li[data-type="taskItem"][data-checked="true"]>div{color:var(--text-muted);text-decoration:line-through}
+.notes-rich-editor .tiptap li[data-type="taskItem"] ul[data-type="taskList"]{grid-column:2;margin:6px 0 0 8px;padding-left:10px;border-left:1px solid var(--border)}
 .notes-rich-editor .tiptap strong{font-weight:750}
 .notes-rich-editor .tiptap u{text-decoration-thickness:1px;text-underline-offset:2px}
 .notes-rich-editor .tiptap:focus{outline:none}
@@ -1392,6 +1414,14 @@ input,textarea,select{font-size:14px}
 .public-helpdesk-shell[data-text-scale="115"]{--public-scale:1.15}
 .public-helpdesk-shell[data-text-scale="120"]{--public-scale:1.2}
 .public-helpdesk-shell .public-helpdesk-card{font-size:calc(14px * var(--public-scale,1))}
+.public-request-workspace{width:min(1100px,calc(100vw - 48px));max-width:1100px;margin-right:auto;margin-left:auto}
+.public-request-workspace .public-helpdesk-form{width:100%;max-width:none}
+.public-request-workspace .public-helpdesk-description{width:100%;min-width:0}
+.public-request-workspace .public-helpdesk-description .notes-rich-editor{width:100%;min-width:0}
+.public-request-workspace .public-helpdesk-description .notes-rich-editor .tiptap{min-width:0;overflow-wrap:anywhere}
+.public-request-workspace .helpdesk-impact-field,.public-request-workspace .public-attachment-field{width:100%;min-width:0}
+.public-request-workspace .public-submit{justify-self:end}
+@media(max-width:760px){.public-request-workspace{width:100%;max-width:760px;padding:20px}}
 .public-helpdesk-shell .public-helpdesk-card p,.public-helpdesk-shell .public-helpdesk-card label,.public-helpdesk-shell .public-helpdesk-card input,.public-helpdesk-shell .public-helpdesk-card textarea,.public-helpdesk-shell .public-helpdesk-card select,.public-helpdesk-shell .public-helpdesk-card button{font-size:calc(13px * var(--public-scale,1))}
 .public-form-settings-toggle{position:fixed;z-index:20;right:18px;top:50%;width:42px;height:42px;display:grid;place-items:center;border:1px solid var(--border);border-radius:50%;background:var(--surface);color:var(--text);box-shadow:var(--shadow);cursor:pointer}
 .public-form-settings{position:fixed;z-index:21;right:70px;top:50%;transform:translateY(-50%);width:min(260px,calc(100vw - 100px));display:grid;gap:12px;padding:15px;border:1px solid var(--border);border-radius:11px;background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
@@ -1463,7 +1493,7 @@ input,textarea,select{font-size:14px}
 .director-report-panel{display:grid;gap:14px}
 .director-report-month{display:grid;gap:5px;min-width:145px;color:var(--text-muted);font-size:11px}
 .director-report-month input{min-width:0}
-.director-report-actions{display:flex;flex-wrap:wrap;gap:8px}
+.director-report-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}
 .director-report-filters{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(220px,1fr);gap:12px}
 .director-report-filters fieldset{display:grid;gap:8px;min-width:0;margin:0;padding:10px 12px;border:1px solid var(--border);border-radius:8px}
 .director-report-filters legend{padding:0 5px;color:var(--text-muted);font-size:11px;font-weight:650}
@@ -1753,7 +1783,7 @@ input,textarea,select{font-size:14px}
 .task-calendar-item.status-label-not_relevant.segment-middle,.task-calendar-item.status-label-not_relevant.segment-end{background:color-mix(in srgb,#697386 25%,var(--surface-3))}
 @media(max-width:760px){.calendar-employee-row{grid-template-columns:1fr}.calendar-employee-row>header>small{margin-left:auto}}
 
-.report-director-modal{width:min(1100px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:18px}.report-director-modal>header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.report-director-modal>header h2{margin:0}.report-director-modal .director-report-panel{border:0;padding:0;box-shadow:none}
+.report-director-modal{width:min(1100px,calc(100vw - 48px));max-height:calc(100dvh - 48px);overflow:hidden;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:0;display:flex;flex-direction:column;min-height:0}.report-director-modal>header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex:none;margin:0;padding:16px 20px;background:var(--surface);border-bottom:1px solid var(--border)}.report-director-modal>header h2{margin:0}.report-director-modal .director-report-panel{min-height:0;overflow:auto;overscroll-behavior:contain;border:0;padding:18px 20px 24px;box-shadow:none}
 .director-report-print{line-height:1.35}.director-report-print p,.director-report-print li{margin-block:2px}.director-report-print h1,.director-report-print h2,.director-report-print h3{margin-block:8px 4px}.director-report-print strong{font-weight:700}.documentation-item p{max-width:none;width:100%}
 .file-attachment-duplicate{margin:4px 0;font-size:12px}
 @media print{.director-report-print{line-height:1.25!important}.director-report-print p,.director-report-print li{margin-block:0!important}.director-report-print h1,.director-report-print h2,.director-report-print h3{margin-block:5px 2px!important}.director-report-print em{font-style:normal!important}.director-report-saved,.director-report-dirty,.director-report-character-count{display:none!important}.director-report-print{padding-top:0!important;margin-top:0!important}}
@@ -1771,9 +1801,11 @@ input,textarea,select{font-size:14px}
 .app-datetime-picker .app-date-picker,.app-datetime-picker .app-date-trigger{width:100%;min-width:0}
 .app-time-picker{display:grid;gap:4px;color:var(--text-muted);font-size:10px;font-weight:650}
 .app-time-picker input{width:100%;min-width:0;min-height:38px;padding:8px 9px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);color:var(--text)}
-.meeting-create-panel{width:min(920px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:22px}
-.meeting-create-panel .panel-heading{position:sticky;top:-22px;z-index:3;padding:10px 0;background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(16px);border-bottom:1px solid var(--border)}
-.meeting-create-panel .dialog-footer{position:sticky;bottom:-22px;z-index:3;padding:12px 0 0;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(16px);border-top:1px solid var(--border)}
+.meeting-create-backdrop{place-items:center;align-items:center;overflow-y:auto;padding:24px}
+.meeting-create-panel{width:min(820px,calc(100vw - 48px));max-height:calc(100dvh - 48px);overflow:hidden;padding:22px;display:flex;flex-direction:column;gap:14px}
+.meeting-create-panel .panel-heading{position:static;z-index:3;flex:none;margin:0;padding:0 0 12px;background:var(--surface);backdrop-filter:none;border-bottom:1px solid var(--border)}
+.meeting-create-panel .meeting-form-grid{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 2px 6px}
+.meeting-create-panel .dialog-footer{position:static;z-index:3;flex:none;margin:0;padding:12px 0 0;background:var(--surface);backdrop-filter:none;border-top:1px solid var(--border)}
 .meeting-create-panel .meeting-participant-picker,.meeting-create-panel .meeting-external-editor{padding:14px;border:1px solid var(--border);border-radius:11px;background:var(--surface-2)}
 .meeting-create-panel .meeting-participant-picker{max-height:230px;overflow:auto}
 .meeting-create-panel .meeting-participant-picker label{display:flex;align-items:center;gap:9px;padding:7px 4px;border-bottom:1px solid color-mix(in srgb,var(--border) 65%,transparent)}
@@ -1792,6 +1824,60 @@ button.task-calendar-more:hover{background:color-mix(in srgb,var(--accent) 21%,t
 .director-report-pdf-source{display:block;position:fixed;left:-10000px;top:0;width:794px;min-height:1123px;padding:48px;background:#fff;color:#16181b;font:14px/1.55 Arial,sans-serif;z-index:-1;overflow:visible}
 .director-report-pdf-source h1{margin:0 0 12px;font-size:26px;color:#16181b}.director-report-pdf-source p{color:#333}.director-report-pdf-source h2,.director-report-pdf-source h3{color:#16181b}.director-report-pdf-source a{color:#176b62}
 @media(max-width:680px){.meeting-create-panel{padding:14px}.app-datetime-picker{grid-template-columns:minmax(0,1fr) 100px}}
+
+/* Meeting and director-report dialogs: centered shell, fixed chrome, single scroll region. */
+.meeting-create-backdrop,.report-director-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;align-items:center;overflow:auto;padding:24px;background:rgb(5 8 12 / 72%);backdrop-filter:blur(5px)}
+.meeting-create-panel{position:relative;display:flex;flex-direction:column;gap:0;width:min(820px,calc(100vw - 48px));height:min(820px,calc(100dvh - 48px));max-height:calc(100dvh - 48px);min-height:0;margin:auto;padding:0;overflow:hidden;border:1px solid color-mix(in srgb,var(--accent) 22%,var(--border));border-radius:18px;background:var(--surface);box-shadow:0 32px 100px #000b}
+.meeting-modal-header{display:flex;align-items:center;gap:14px;flex:none;padding:20px 24px;border-bottom:1px solid var(--border);background:var(--surface)}
+.meeting-modal-icon{display:grid;place-items:center;flex:none;width:42px;height:42px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--border));border-radius:12px;background:color-mix(in srgb,var(--accent) 12%,var(--surface-2));color:var(--accent)}
+.meeting-modal-header>div:nth-child(2){min-width:0;flex:1}.meeting-modal-header .eyebrow{display:block;margin-bottom:4px;color:var(--accent);font-size:9px}.meeting-modal-header h2{margin:0;font-size:20px;letter-spacing:-.3px}.meeting-modal-header p{margin:5px 0 0;color:var(--text-muted);font-size:12px;line-height:1.45}
+.meeting-modal-body{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:22px 24px;-webkit-overflow-scrolling:touch}
+.meeting-modal-body>.meeting-form-grid{min-height:min-content;overflow:visible;padding:0}
+.meeting-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px}
+.meeting-form-grid>label{display:grid;align-content:start;gap:7px;min-width:0;color:var(--text-muted);font-size:11px;font-weight:650}
+.meeting-form-grid>label input,.meeting-form-grid>label textarea{width:100%;min-width:0}.meeting-form-grid>label textarea{resize:vertical;min-height:94px}
+.meeting-form-grid .meeting-form-wide{grid-column:1/-1}
+.meeting-time-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;min-width:0}
+.meeting-time-fields>label{display:grid;gap:7px;min-width:0;color:var(--text-muted);font-size:11px;font-weight:650}
+.meeting-participant-picker,.meeting-external-editor{display:grid;align-content:start;gap:10px;min-width:0;max-height:245px;overflow:hidden;padding:13px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2)}
+.meeting-picker-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}.meeting-picker-heading>div{display:grid;gap:3px;min-width:0}.meeting-picker-heading b,.meeting-external-editor>.meeting-picker-heading b{color:var(--text);font-size:12px}.meeting-picker-heading small{color:var(--text-muted);font-size:10px}.meeting-picker-heading>svg{flex:none;color:var(--accent)}
+.meeting-picker-list{display:grid;gap:3px;min-height:0;overflow:auto;overscroll-behavior:contain;padding-right:3px}
+.meeting-person-option{display:flex!important;align-items:center;gap:9px;min-width:0;padding:7px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--text)!important;cursor:pointer}
+.meeting-person-option:hover{border-color:var(--border);background:var(--surface)}.meeting-person-option>input[type=checkbox]{flex:none;width:16px;height:16px;min-width:16px;margin:0;padding:0;accent-color:var(--accent)}
+.meeting-person-avatar{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:9px;background:var(--surface-3);color:var(--accent);font-size:10px;font-weight:750}.meeting-person-avatar.submitter{color:#8db7ff}
+.meeting-person-name{display:grid;gap:2px;min-width:0}.meeting-person-name b{overflow:hidden;color:var(--text);font-size:11px;text-overflow:ellipsis;white-space:nowrap}.meeting-person-name small{overflow:hidden;color:var(--text-muted);font-size:9px;text-overflow:ellipsis;white-space:nowrap}
+.meeting-picker-empty{margin:0;padding:10px 4px;color:var(--text-muted);font-size:11px}
+.meeting-external-editor{max-height:none}.meeting-external-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.meeting-external-fields label{display:grid;gap:6px;min-width:0;color:var(--text-muted);font-size:10px;font-weight:650}.meeting-external-fields input{min-width:0}.meeting-external-fields button{grid-column:1/-1;justify-self:start}
+.meeting-external-form{display:grid;gap:10px;padding:11px;border:1px solid var(--border);border-radius:9px;background:var(--surface)}
+.meeting-external-form-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}.meeting-add-external{justify-self:start}
+.meeting-external-chip{display:flex;align-items:center;justify-content:space-between;gap:9px;min-width:0;padding:7px 9px;border:1px solid var(--border);border-radius:8px;background:var(--surface);font-size:11px}.meeting-external-chip>span{min-width:0;overflow-wrap:anywhere}
+.meeting-create-error{flex:none;margin:0 24px;padding:9px 12px;border:1px solid color-mix(in srgb,var(--danger) 30%,var(--border));border-radius:8px;background:color-mix(in srgb,var(--danger) 8%,var(--surface-2))}
+.meeting-modal-footer{display:flex;align-items:center;justify-content:space-between;gap:14px;flex:none;padding:14px 24px;border-top:1px solid var(--border);background:var(--surface)}
+.meeting-modal-footer>span{color:var(--text-muted);font-size:11px}.meeting-modal-footer>div{display:flex;justify-content:flex-end;gap:8px}
+.report-director-backdrop{padding:24px}
+.report-director-modal{display:flex;flex-direction:column;width:min(1120px,calc(100vw - 48px));height:min(900px,calc(100dvh - 48px));max-height:calc(100dvh - 48px);min-height:0;margin:auto;overflow:hidden;border:1px solid color-mix(in srgb,var(--accent) 22%,var(--border));border-radius:18px;background:var(--surface);box-shadow:0 32px 100px #000b}
+.report-director-modal>header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none;margin:0;padding:16px 22px;border-bottom:1px solid var(--border);background:var(--surface)}
+.report-director-modal>header h2{margin:0;font-size:18px}.report-director-modal>.director-report-panel{display:flex;flex:1 1 auto;flex-direction:column;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:20px 22px 26px;border:0;background:var(--surface);box-shadow:none;-webkit-overflow-scrolling:touch}
+.report-director-modal .director-report-editor{flex:0 0 310px;min-height:310px}
+.report-director-modal .director-report-editor .notes-rich-editor{height:100%;min-height:0}
+.report-director-modal .director-report-editor .notes-rich-editor .tiptap{min-height:0;overflow:auto}
+.report-director-modal .director-report-panel>.panel-heading{align-items:flex-start;flex-wrap:wrap;gap:14px;margin-bottom:16px}.report-director-modal .director-report-panel>.panel-heading>div{flex:1 1 420px;min-width:0}.report-director-modal .director-report-panel>.panel-heading h2{font-size:15px}.report-director-modal .director-report-panel>.panel-heading p{max-width:720px;margin:5px 0 0;font-size:11px;line-height:1.55}
+.report-director-modal .director-report-month{flex:0 0 190px;min-width:160px}.report-director-modal .director-report-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.report-director-modal .director-report-filters fieldset{min-width:0;max-height:190px;overflow:auto;padding:12px}.report-director-modal .director-report-filter-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px 12px;max-height:115px;overflow:auto}.report-director-modal .director-report-filter-list label{align-items:flex-start;line-height:1.4}.report-director-modal .director-report-filter-list input,.report-director-modal .director-report-filters>fieldset>label input{flex:none;width:15px;height:15px;min-width:15px;margin:0;padding:0;accent-color:var(--accent)}
+.report-director-modal .director-report-actions{display:flex;justify-content:flex-end}.report-director-modal .director-report-editor{min-height:0}.report-director-modal .director-report-editor .notes-rich-editor-content{min-height:0}
+@media(max-width:760px){.meeting-create-backdrop,.report-director-backdrop{place-items:center;align-items:center;padding:12px}.meeting-create-panel,.report-director-modal{width:calc(100vw - 24px);height:calc(100dvh - 24px);max-height:calc(100dvh - 24px);border-radius:14px}.meeting-modal-header{padding:15px}.meeting-modal-body{padding:16px}.meeting-modal-footer{padding:12px 15px}.meeting-modal-footer>span{display:none}.meeting-modal-footer>div{width:100%}.meeting-modal-footer .button{flex:1}.meeting-form-grid{gap:12px}.meeting-participant-picker{max-height:200px}.report-director-modal>header{padding:13px 16px}.report-director-modal>.director-report-panel{padding:15px 16px 20px}.report-director-modal .director-report-filters{grid-template-columns:1fr}.report-director-modal .director-report-filters fieldset{max-height:180px}.report-director-modal .director-report-editor,.report-director-modal .director-report-editor .notes-rich-editor{min-height:230px}.report-director-modal .director-report-editor .notes-rich-editor-content{min-height:175px}}
+@media(max-width:520px){.meeting-form-grid{grid-template-columns:1fr}.meeting-form-grid .meeting-form-wide{grid-column:auto}.meeting-time-fields{grid-template-columns:1fr}.meeting-modal-header h2{font-size:17px}.meeting-modal-header p{font-size:11px}.meeting-modal-icon{width:36px;height:36px}.meeting-external-fields{grid-template-columns:1fr}.meeting-external-fields button{grid-column:auto}.report-director-modal .director-report-month{flex:1 1 100%}.report-director-modal .director-report-filter-list{grid-template-columns:1fr}.report-director-modal>.director-report-panel{padding:13px}.report-director-modal .director-report-editor .notes-rich-editor-content{padding:11px}}
+
+/* Compact, aligned Markdown checklists in rendered note and task content. */
+.note-window-markdown .note-md-check{display:flex;align-items:flex-start;gap:9px;min-width:0;margin:5px 0;padding:7px 9px;border:1px solid var(--border);border-radius:8px;background:color-mix(in srgb,var(--surface-2) 72%,transparent);line-height:1.5}
+.note-window-markdown .note-md-check>input[type="checkbox"]{flex:0 0 16px;width:16px!important;height:16px;min-width:16px;margin:2px 0 0;padding:0;accent-color:var(--accent)}
+.note-window-markdown .note-md-check>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.note-window-markdown .note-md-check>input:checked+span{color:var(--text-muted);text-decoration:line-through}
+.note-window-markdown .note-md-check>input:disabled{opacity:1;cursor:default}
+.task-description-rich .note-md-check{display:grid;grid-template-columns:16px minmax(0,1fr);align-items:start;gap:8px;min-width:0;margin:4px 0;padding:6px 8px;border:1px solid var(--border);border-radius:7px;background:color-mix(in srgb,var(--surface-2) 70%,transparent);line-height:1.5}
+.task-description-rich .note-md-check>input[type="checkbox"]{appearance:auto;grid-column:1;grid-row:1;width:15px!important;height:15px;min-width:15px;margin:2px 0 0;padding:0;border:0;background:transparent;box-shadow:none;accent-color:var(--accent)}
+.task-description-rich .note-md-check>span{grid-column:2;grid-row:1;min-width:0;overflow-wrap:anywhere}
+.task-description-rich .note-md-check>input:checked+span{color:var(--text-muted);text-decoration:line-through}
+.task-description-rich .note-md-check>input:disabled{opacity:1;cursor:default}
 
 
 /* Переработанные календарные представления */
@@ -1921,7 +2007,7 @@ button.task-calendar-more:hover{background:color-mix(in srgb,var(--accent) 21%,t
 .task-dialog .dialog-header-actions .button{white-space:nowrap}
 .task-edit-actions{justify-content:flex-end}
 .task-edit-actions .button.primary{display:none}
-@media(max-width:760px){.task-calendar-agenda>header{grid-template-columns:1fr 1fr}.task-calendar-agenda>header>div{grid-column:1/-1}.task-calendar-agenda>header>.button{width:100%}.report-director-modal{width:calc(100vw - 20px);max-height:calc(100dvh - 20px)}}
+@media(max-width:760px){.task-calendar-agenda>header{grid-template-columns:1fr 1fr}.task-calendar-agenda>header>div{grid-column:1/-1}.task-calendar-agenda>header>.button{width:100%}.report-director-modal{width:calc(100vw - 24px);max-height:calc(100dvh - 32px)}.report-director-backdrop,.meeting-create-backdrop{place-items:center;align-items:center;overflow-y:auto;padding:16px}.meeting-create-panel{width:min(820px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:16px}}
 
 .task-calendar-agenda-actions{grid-column:1/-1;display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;min-width:0}
 .task-calendar-agenda-actions>.button{min-width:0;white-space:normal;line-height:1.2;padding:8px 9px}
@@ -1932,3 +2018,74 @@ button.task-calendar-more:hover{background:color-mix(in srgb,var(--accent) 21%,t
 
 /* Иконки статусов задач — SVG без цветных квадратных маркеров */
 .calendar-task-status-icon{display:inline-block;flex:0 0 14px;width:14px;height:14px;padding:0;margin:0;background:transparent!important;border:0!important;border-radius:0!important;vertical-align:middle}
+
+/* Follow the task-create dialog sizing and single-scroll-body pattern. */
+.helpdesk-confirm-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;align-items:center;overflow:auto;padding:24px;background:#0009}
+.helpdesk-admin-create-dialog.create-dialog{display:flex;flex-direction:column;gap:0;width:min(720px,96vw);height:min(780px,calc(100dvh - 48px));max-height:calc(100dvh - 48px);min-height:0;margin:auto;padding:0;overflow:hidden;border:1px solid var(--border);border-radius:13px;background:var(--surface);box-shadow:var(--shadow)}
+.helpdesk-admin-create-dialog.create-dialog>.dialog-header{flex:none;margin:0;padding:19px 22px;border-bottom:1px solid var(--border)}
+.helpdesk-admin-create-dialog.create-dialog>.dialog-header h2{margin:6px 0 0;font-size:19px}
+.helpdesk-admin-create-dialog.create-dialog>.dialog-header p{margin:5px 0 0;font-size:11px}
+.helpdesk-admin-request-form{display:flex;flex:1;flex-direction:column;min-height:0;gap:0;overflow:hidden;padding:0}
+.helpdesk-request-form-body{display:grid;flex:1;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:15px;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:20px 22px 24px;scrollbar-gutter:stable;-webkit-overflow-scrolling:touch}
+.helpdesk-request-form-body>label{display:grid;align-content:start;gap:7px;min-width:0;color:var(--text-muted);font-size:11px;font-weight:700}
+.helpdesk-request-form-body>.helpdesk-admin-full{grid-column:1/-1;min-width:0}
+.helpdesk-request-form-body .notes-rich-editor{min-height:220px;height:260px;border:1px solid var(--border);border-radius:9px;background:var(--surface-2)}
+.helpdesk-request-form-body .notes-rich-editor .tiptap{min-height:0}
+.helpdesk-request-form-body textarea{width:100%;min-height:130px;resize:vertical}
+.helpdesk-request-form-footer{display:flex;flex:none;justify-content:flex-end;gap:9px;margin:0;padding:12px 22px 18px;border-top:1px solid var(--border);background:var(--surface)}
+.report-director-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;align-items:center;overflow:auto;padding:24px;background:#0009}
+.report-director-modal.create-dialog{display:flex;flex-direction:column;gap:0;width:min(1000px,96vw);height:min(900px,calc(100dvh - 48px));max-height:calc(100dvh - 48px);min-height:0;margin:auto;padding:0;overflow:hidden;border:1px solid var(--border);border-radius:13px;background:var(--surface);box-shadow:var(--shadow)}
+.report-director-modal.create-dialog>.dialog-header{flex:none;margin:0;padding:19px 22px;border-bottom:1px solid var(--border)}
+.report-director-dialog-body{display:flex;flex:1;flex-direction:column;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:18px 22px 24px;scrollbar-gutter:stable;-webkit-overflow-scrolling:touch}
+.report-director-dialog-body>.director-report-panel{display:grid;flex:none;gap:14px;min-height:0;width:100%;padding:0;border:0;background:transparent;box-shadow:none}
+.report-director-dialog-body .director-report-editor{height:340px;min-height:340px}
+.report-director-dialog-body .director-report-editor .notes-rich-editor{height:100%;min-height:0}
+.report-director-dialog-body .director-report-editor .notes-rich-editor .tiptap{min-height:0;overflow:auto}
+@media(max-width:760px){.helpdesk-confirm-backdrop,.report-director-backdrop{place-items:center;align-items:center;padding:12px}.helpdesk-admin-create-dialog.create-dialog,.report-director-modal.create-dialog{width:calc(100vw - 24px);height:calc(100dvh - 24px);max-height:calc(100dvh - 24px);border-radius:12px}.helpdesk-admin-create-dialog.create-dialog>.dialog-header,.report-director-modal.create-dialog>.dialog-header{padding:15px}.helpdesk-request-form-body,.report-director-dialog-body{padding:15px}.helpdesk-request-form-body{grid-template-columns:1fr}.helpdesk-request-form-body>*{grid-column:1/-1}.helpdesk-request-form-footer{padding:12px 15px}.helpdesk-request-form-footer .button{flex:1}.report-director-dialog-body .director-report-editor{height:300px;min-height:300px}}
+
+/* Markdown checklist: replace browser-black checkboxes and flex-generated control misalignment. */
+.notes-rich-editor .tiptap ul[data-type="taskList"]{display:grid;gap:6px;margin:9px 0 12px;padding:0;list-style:none}
+.notes-rich-editor .tiptap li.notes-task-item{display:grid;grid-template-columns:18px minmax(0,1fr);align-items:start;gap:9px;min-width:0;margin:0;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2)}
+.notes-rich-editor .tiptap li.notes-task-item>.notes-task-checkbox{grid-column:1;grid-row:1;display:grid;place-items:center;width:18px;min-width:18px;height:22px;margin:0;padding:0;cursor:pointer}
+.notes-rich-editor .tiptap li.notes-task-item>.notes-task-checkbox input[type="checkbox"],.note-window-markdown .note-md-check>input[type="checkbox"],.task-description-rich .note-md-check>input[type="checkbox"]{appearance:none;display:grid;place-items:center;flex:none;width:16px!important;height:16px;min-width:16px;margin:0;padding:0;border:1.5px solid #8993a1;border-radius:4px;background:var(--surface);box-shadow:none;accent-color:var(--accent);cursor:pointer}
+.notes-rich-editor .tiptap li.notes-task-item>.notes-task-checkbox input[type="checkbox"]:checked,.note-window-markdown .note-md-check>input[type="checkbox"]:checked,.task-description-rich .note-md-check>input[type="checkbox"]:checked{border-color:var(--accent);background:var(--accent)}
+.notes-rich-editor .tiptap li.notes-task-item>.notes-task-checkbox input[type="checkbox"]:checked:before,.note-window-markdown .note-md-check>input[type="checkbox"]:checked:before,.task-description-rich .note-md-check>input[type="checkbox"]:checked:before{content:"";width:7px;height:4px;margin-top:-2px;border-left:2px solid #09211e;border-bottom:2px solid #09211e;transform:rotate(-45deg)}
+.notes-rich-editor .tiptap li.notes-task-item>.notes-task-content{grid-column:2;grid-row:1;min-width:0;overflow-wrap:anywhere}
+.notes-rich-editor .tiptap li.notes-task-item>.notes-task-content>p{margin:0;line-height:1.5}
+.notes-rich-editor .tiptap li.notes-task-item[data-checked="true"]>.notes-task-content{color:var(--text-muted);text-decoration:line-through}
+.notes-rich-editor .tiptap li.notes-task-item>.notes-task-content ul[data-type="taskList"]{grid-column:1/-1;margin:7px 0 0;padding-left:10px;border-left:1px solid var(--border)}
+.note-window-markdown .note-md-checklist{display:grid;gap:6px;margin:7px 0 11px;padding:0;list-style:none}
+.note-window-markdown .note-md-check,.task-description-rich .note-md-check{display:grid;grid-template-columns:17px minmax(0,1fr);align-items:start;gap:8px;min-width:0;margin:0 0 5px;padding:7px 9px;border:1px solid var(--border);border-radius:8px;background:color-mix(in srgb,var(--surface-2) 76%,transparent);line-height:1.5}
+.note-window-markdown .note-md-check>input[type="checkbox"],.task-description-rich .note-md-check>input[type="checkbox"]{grid-column:1;grid-row:1;margin:2px 0 0}
+.note-window-markdown .note-md-check>span,.task-description-rich .note-md-check>span{grid-column:2;grid-row:1;min-width:0;overflow-wrap:anywhere}
+.note-window-markdown .note-md-check>input:checked+span,.task-description-rich .note-md-check>input:checked+span{color:var(--text-muted);text-decoration:line-through}
+.note-window-markdown .note-md-check>input:disabled,.task-description-rich .note-md-check>input:disabled{opacity:1;cursor:default}
+.director-report-browser-print{display:none}
+@media print{body *{visibility:hidden!important}.director-report-print,.director-report-print *{visibility:visible!important}.director-report-print.director-report-browser-print{display:block!important;position:absolute!important;inset:0 auto auto 0!important;width:100%!important;min-height:0!important;padding:0!important;margin:0!important;background:#fff!important;color:#111!important;font:11pt/1.45 Arial,sans-serif;z-index:99999!important}.director-report-browser-print .note-md-checklist{display:block;padding-left:18pt;list-style:disc}.director-report-browser-print .note-md-check{display:list-item;margin:2pt 0;padding:0;border:0;border-radius:0;background:transparent;break-inside:avoid}.director-report-browser-print .note-md-check>input{display:none!important}.director-report-browser-print button{display:none!important}.report-director-backdrop,.helpdesk-confirm-backdrop{display:none!important}}
+
+/* Consistent handcrafted checkbox controls for Markdown task lists. */
+.notes-rich-editor .tiptap li[data-type="taskItem"]>label input[type="checkbox"],
+.note-window-markdown .note-md-check>input[type="checkbox"],
+.task-description-rich .note-md-check>input[type="checkbox"]{appearance:none;position:relative;display:grid;place-items:center;flex:none;width:16px!important;height:16px;min-width:16px;margin:0;padding:0;border:1.5px solid #8993a1;border-radius:4px;background:var(--surface);box-shadow:none;accent-color:var(--accent);cursor:pointer}
+.notes-rich-editor .tiptap li[data-type="taskItem"]>label input[type="checkbox"]:checked,
+.note-window-markdown .note-md-check>input[type="checkbox"]:checked,
+.task-description-rich .note-md-check>input[type="checkbox"]:checked{border-color:var(--accent);background:var(--accent)}
+.notes-rich-editor .tiptap li[data-type="taskItem"]>label input[type="checkbox"]:checked:before,
+.note-window-markdown .note-md-check>input[type="checkbox"]:checked:before,
+.task-description-rich .note-md-check>input[type="checkbox"]:checked:before{content:"";width:7px;height:4px;margin-top:-2px;border-left:2px solid #09211e;border-bottom:2px solid #09211e;transform:rotate(-45deg)}
+.notes-rich-editor .tiptap li[data-type="taskItem"]>label input[type="checkbox"]:disabled,
+.note-window-markdown .note-md-check>input[type="checkbox"]:disabled,
+.task-description-rich .note-md-check>input[type="checkbox"]:disabled{opacity:1;cursor:default}
+.notes-rich-editor .tiptap li[data-type="taskItem"]>label{grid-column:1;grid-row:1;display:grid;place-items:center;width:18px;height:22px;min-width:18px;margin:0;padding:0}
+.notes-rich-editor .tiptap li[data-type="taskItem"]>div{grid-column:2;grid-row:1}
+
+.meeting-modal-body{flex:1 1 0%;min-height:0;overflow-y:auto;touch-action:pan-y;overscroll-behavior-y:contain;scrollbar-gutter:stable;-webkit-overflow-scrolling:touch}
+.meeting-create-panel{height:min(820px,calc(100dvh - 48px));max-height:calc(100dvh - 48px)}
+.meeting-external-editor{max-height:none}
+.meeting-external-form{flex:none}
+.report-director-modal>.director-report-panel{flex:1 1 0%;min-height:0;overflow-y:auto;touch-action:pan-y;overscroll-behavior-y:contain;scrollbar-gutter:stable;-webkit-overflow-scrolling:touch}
+.report-director-modal .director-report-editor{flex:0 0 310px;height:310px;min-height:0}
+.report-director-modal .director-report-editor .notes-rich-editor{height:100%;min-height:0}
+.report-director-modal .director-report-editor .notes-rich-editor .tiptap{min-height:0;overflow-y:auto}
+@media(max-width:760px){.meeting-create-panel,.report-director-modal{height:calc(100dvh - 24px);max-height:calc(100dvh - 24px)}.meeting-modal-body,.report-director-modal>.director-report-panel{flex:1 1 0%;min-height:0}.report-director-modal .director-report-editor{flex-basis:260px;height:260px}}
+@media print{body *{visibility:hidden!important}.director-report-print,.director-report-print *{visibility:visible!important}.director-report-print.director-report-pdf-source{display:block!important;position:absolute!important;inset:0 auto auto 0!important;width:100%!important;min-height:0!important;padding:0!important;margin:0!important;background:#fff!important;color:#111!important;z-index:99999!important}.director-report-print.director-report-browser-print{display:none!important}.report-director-backdrop,.report-director-modal,.meeting-create-backdrop{display:none!important}}
