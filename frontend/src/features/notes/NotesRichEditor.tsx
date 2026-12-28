@@ -23,7 +23,7 @@ function NotesTaskItemView({node,updateAttributes}:NodeViewProps){
 }
 const NotesTaskItem=TaskItem.extend({addNodeView(){return ReactNodeViewRenderer(NotesTaskItemView)}})
 
-type Props={value:string;onChange:(value:string)=>void;onOpen?:(kind:string,id:string)=>void;onReferenceTrigger?:(trigger:ReferenceTrigger|null)=>void;pendingReference?:PendingReference|null;onReferenceInserted?:(token:number)=>void}
+type Props={value:string;onChange:(value:string)=>void;className?:string;onOpen?:(kind:string,id:string)=>void;onReferenceTrigger?:(trigger:ReferenceTrigger|null)=>void;pendingReference?:PendingReference|null;onReferenceInserted?:(token:number)=>void}
 const referenceToken=/\[\[(task|person|request|note):([0-9a-f-]{36})\|([^\]]+)\]\]/gi
 function toEditorMarkdown(value:string){return value.replace(/\\\\n/g,'\n').replace(referenceToken,(_all,kind,id,label)=>'['+String(label).replaceAll(']','\\\\]')+'](#'+kind+':'+id+')')}
 function toStoredMarkdown(value:string){return value.replace(/\[([^\]]+)\]\(#(task|person|request|note):([0-9a-f-]{36})\)/gi,(_all,label,kind,id)=>'[['+kind+':'+id+'|'+String(label).replaceAll(']',' ')+']]')}
@@ -36,7 +36,7 @@ function detectReference(editor:any,onTrigger?:Props['onReferenceTrigger']){
  const kind:ReferenceKind=match[1].toLowerCase()==='задачи'?'task':match[1].toLowerCase()==='сотрудники'?'person':'request'
  onTrigger({kind,query:match[2]??'',from:$from.pos-match[0].length,to:$from.pos})
 }
-export function NotesRichEditor({value,onChange,onOpen,onReferenceTrigger,pendingReference,onReferenceInserted}:Props){
+export function NotesRichEditor({value,onChange,className,onOpen,onReferenceTrigger,pendingReference,onReferenceInserted}:Props){
  const lastEmittedValue=useRef(value)
  const editor=useEditor({
   immediatelyRender:false,
@@ -64,7 +64,7 @@ export function NotesRichEditor({value,onChange,onOpen,onReferenceTrigger,pendin
   onReferenceInserted?.(pendingReference.token)
  },[editor,pendingReference?.token])
  if(!editor)return <div className="notes-rich-editor-loading">Загрузка редактора…</div>
- return <div className="notes-rich-editor">
+ return <div className={["notes-rich-editor",className].filter(Boolean).join(" ")}>
   <div className="notes-rich-toolbar" role="toolbar" aria-label="Форматирование заметки">
    <button type="button" title="Полужирный" aria-label="Полужирный" className={editor.isActive('bold')?'active':''} onClick={()=>editor.chain().focus().toggleBold().run()}><Bold size={15}/></button>
    <button type="button" title="Подчёркивание" aria-label="Подчёркивание" className={editor.isActive('underline')?'active':''} onClick={()=>editor.chain().focus().toggleUnderline().run()}><UnderlineIcon size={15}/></button>
