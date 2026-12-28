@@ -770,6 +770,7 @@ CREATE TABLE IF NOT EXISTS meeting_submitter_participants (
     submitter_id UUID NOT NULL REFERENCES helpdesk_submitters(id) ON DELETE RESTRICT,
     response VARCHAR(24) NOT NULL DEFAULT 'pending'
         CHECK (response IN ('pending','attending','not_attending','time_proposed')),
+    attended BOOLEAN,
     proposed_start_at TIMESTAMPTZ,
     proposed_end_at TIMESTAMPTZ,
     response_comment TEXT NOT NULL DEFAULT '',
@@ -787,6 +788,7 @@ CREATE TABLE IF NOT EXISTS meeting_external_participants (
     first_name VARCHAR(100) NOT NULL,
     last_name VARCHAR(100) NOT NULL,
     contact VARCHAR(500) NOT NULL DEFAULT '',
+    attended BOOLEAN,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_meeting_external_meeting ON meeting_external_participants(meeting_id,created_at);
