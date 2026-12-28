@@ -154,6 +154,7 @@ function TaskWidget({ title, description, tasks, loading, error, onOpen }: {
   title: string; description: string; tasks: Task[]; loading: boolean; error: boolean; empty: string; onOpen: (id: string) => void
 }) {
   const [expanded, setExpanded] = useState(false)
+  if (!loading && !error && tasks.length === 0) return null
   const rows = (items: Task[]) => items.map(task => <button type="button" className="dashboard-work-row" key={task.id} onClick={() => { setExpanded(false); onOpen(task.id) }}>
     <span><b><DashboardTaskStatusIcon status={task.status}/>{task.title}</b><small>{STATUS_LABELS[task.status]} · {PRIORITY_LABELS[task.priority]}{task.planned_due_date ? ' · срок ' + String(task.planned_due_date).slice(0, 10) : ' · без срока'}</small></span>
     <i className={`priority-dot priority-${task.priority}`}/>
@@ -170,6 +171,7 @@ function MeetingWidget({ title, description, meetings, loading, error, onOpen }:
   loading: boolean; error: boolean; empty: string; onOpen: (id: string) => void
 }) {
   const [expanded, setExpanded] = useState(false)
+  if (!loading && !error && meetings.length === 0) return null
   const rows = (items: Meeting[]) => items.map(meeting => <button type="button" className="dashboard-work-row" key={meeting.id} onClick={() => { setExpanded(false); onOpen(meeting.id) }}>
     <span><b><CalendarClock size={13}/>{meeting.title}</b><small>{new Date(meeting.starts_at).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })} · {Math.round((new Date(meeting.ends_at).getTime() - new Date(meeting.starts_at).getTime()) / 60000)} мин.</small></span>
   </button>)
@@ -184,6 +186,7 @@ function HelpdeskWidget({ requests, loading, error, onOpen }: {
   requests: HelpdeskRequest[]; loading: boolean; error: boolean; onOpen: (id: string) => void
 }) {
   const [expanded, setExpanded] = useState(false)
+  if (!loading && !error && requests.length === 0) return null
   const rows = (items: HelpdeskRequest[]) => items.map(request => <button type="button" className="dashboard-work-row" key={request.id} onClick={() => { setExpanded(false); onOpen(request.id) }}>
     <span><b>{request.title}</b><small>{request.first_name} {request.last_name} · {HELPDESK_STATUS_LABELS[request.status] ?? request.status} · {request.impact}{(request.next_reminder_at || request.deferred_until) ? ' · напомнить ' + String(request.next_reminder_at || request.deferred_until).slice(0, 10) : ''}</small></span>
   </button>)
