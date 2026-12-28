@@ -284,7 +284,7 @@ export function TasksPage(p: {
               const combinedItems=[
                 ...assigned.map(task=>({type:'task' as const,date:calendarTaskStart(task),task})),
                 ...meetings.map(meeting=>({type:'meeting' as const,date:calendarDateKey(new Date(meeting.starts_at)),meeting})),
-              ].sort((a,b)=>a.date.localeCompare(b.date)||(a.type==='meeting'?-1:1));
+              ].sort((a,b)=>a.date.localeCompare(b.date)||(a.type===b.type?0:a.type==='meeting'?-1:1));
               const visibleItems=combinedItems.slice(0,3);
               const visibleAssigned=visibleItems.flatMap(item=>item.type==='task'?[item.task]:[]);
               const visibleMeetings=visibleItems.flatMap(item=>item.type==='meeting'?[item.meeting]:[]);
