@@ -116,7 +116,7 @@ export function TasksPage(p: {
   const [hoveredCalendarTask,setHoveredCalendarTask]=useState<string|null>(null)
   const [selectedCalendarDate,setSelectedCalendarDate]=useState(()=>localDateKey())
   const [calendarOverflow,setCalendarOverflow]=useState<{date:string;tasks:Task[];meetings:import('../../types').Meeting[]}|null>(null)
-  const [calendarResourceOverflow,setCalendarResourceOverflow]=useState<{person:User;tasks:Task[];meetings:import('../../types').Meeting[]}|null>(null)
+  const [calendarResourceOverflow,setCalendarResourceOverflow]=useState<{person:Pick<User,'id'|'first_name'|'last_name'>;tasks:Task[];meetings:import('../../types').Meeting[]}|null>(null)
   useEffect(()=>{if(!calendarResourceOverflow)return;const previousOverflow=document.body.style.overflow;document.body.style.overflow='hidden';const closeOnEscape=(event:KeyboardEvent)=>{if(event.key==='Escape')setCalendarResourceOverflow(null)};document.addEventListener('keydown',closeOnEscape);return()=>{document.removeEventListener('keydown',closeOnEscape);document.body.style.overflow=previousOverflow}},[calendarResourceOverflow])
   const [columnMenu,setColumnMenu]=useState<{status:TaskStatus;x:number;y:number}|null>(null)
   useEffect(()=>{if(!todayPulse)return;const timer=window.setTimeout(()=>setTodayPulse(false),2700);return()=>window.clearTimeout(timer)},[todayPulse])
