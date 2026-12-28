@@ -2098,3 +2098,11 @@ button.task-calendar-more:hover{background:color-mix(in srgb,var(--accent) 21%,t
 .public-collapsible-section>summary::-webkit-details-marker{display:none}
 .public-collapsible-section[open]>summary{padding-bottom:12px;border-bottom:1px solid var(--border)}
 .public-collapsible-section>.public-meetings,.public-collapsible-section>.public-notifications{padding-top:12px}
+
+
+/* Чек-лист фактического присутствия на встрече. */
+.meeting-attendance-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.meeting-attendance-heading>span{font-size:12px;color:var(--text-muted)}
+.meeting-attendance-row{gap:12px}
+.meeting-attendance-control{display:inline-flex;align-items:center;gap:6px;flex-shrink:0}
+@media(max-width:640px){.meeting-attendance-row{align-items:flex-start;flex-direction:column}.meeting-attendance-control{width:100%}.meeting-attendance-control .button{flex:1}}
