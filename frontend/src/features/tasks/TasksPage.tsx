@@ -178,7 +178,7 @@ export function TasksPage(p: {
   })()
   const calendarDays:Date[]=[]
   for(let day=new Date(calendarRange.gridStart);day<=calendarRange.gridEnd;day=calendarAddDays(day,1))calendarDays.push(day)
-  const calendarTasks=useMemo(()=>visibleTasks.filter(task=>Boolean(task.planned_start_date||task.planned_due_date)),[visibleTasks])
+  const calendarTasks=useMemo(()=>visibleTasks.filter(task=>(!p.assignee||task.assignee_ids.includes(p.assignee))&&(!p.creator||task.created_by===p.creator)&&Boolean(task.planned_start_date||task.planned_due_date)),[visibleTasks,p.assignee,p.creator])
   const calendarTaskStart=(task:Task)=>dateValue(task.planned_start_date)||dateValue(task.planned_due_date)
   const calendarTaskEnd=(task:Task)=>dateValue(task.planned_due_date)||dateValue(task.planned_start_date)
   const calendarRangeStart=calendarDateKey(calendarRange.start)
