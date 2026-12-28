@@ -2251,3 +2251,68 @@ button.task-calendar-more:hover{background:color-mix(in srgb,var(--accent) 21%,t
   .meeting-attendance-person .meeting-attendance-control{grid-column:1/-1;justify-self:stretch}
   .meeting-attendance-person .meeting-attendance-control .button{flex:1}
 }
+
+
+/* Исправления по результатам проверки интерфейса. */
+/* Поле месячного отчёта прокручивается независимо от панели инструментов. */
+.report-director-modal .director-report-editor{display:flex;flex:0 0 320px;flex-direction:column;height:320px;min-height:0;overflow:hidden}
+.report-director-modal .director-report-editor>.notes-rich-editor{display:flex;flex:1 1 0%;flex-direction:column;width:100%;height:100%;min-height:0;overflow:hidden}
+.report-director-modal .director-report-editor .notes-rich-toolbar{flex:0 0 auto}
+.report-director-modal .director-report-editor .notes-rich-editor-content,
+.report-director-modal .director-report-editor .tiptap{display:block;flex:1 1 0%;width:100%;min-height:0;max-height:100%;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-gutter:stable;-webkit-overflow-scrolling:touch}
+@media(max-width:760px){.report-director-modal .director-report-editor{flex-basis:260px;height:260px}}
+
+/* Заявка сотрудника открывается одним широким окном с одной областью прокрутки. */
+.helpdesk-admin-create-dialog.create-dialog{width:min(920px,calc(100vw - 48px));height:min(880px,calc(100dvh - 48px));max-width:920px;max-height:calc(100dvh - 48px);min-width:0;min-height:0;overflow:hidden}
+.helpdesk-admin-create-dialog.create-dialog>.helpdesk-admin-request-form{display:flex;flex:1 1 0%;flex-direction:column;align-items:stretch;width:100%;min-width:0;min-height:0;overflow:hidden}
+.helpdesk-admin-create-dialog.create-dialog .helpdesk-request-form-body{display:grid;grid-template-columns:minmax(0,1fr)!important;align-content:start;align-items:stretch;gap:16px;width:100%;min-width:0;min-height:0;flex:1 1 0%;overflow-x:hidden;overflow-y:auto;padding:20px 24px 24px}
+.helpdesk-admin-create-dialog.create-dialog .helpdesk-request-form-body>*,
+.helpdesk-admin-create-dialog.create-dialog .helpdesk-request-form-body>label,
+.helpdesk-admin-create-dialog.create-dialog .helpdesk-request-form-body>.helpdesk-admin-full{grid-column:1/-1;width:100%;min-width:0}
+.helpdesk-admin-create-dialog.create-dialog .helpdesk-request-form-body>label{display:grid;grid-template-columns:minmax(0,1fr);align-content:start}
+.helpdesk-admin-create-dialog.create-dialog .helpdesk-request-form-body input,
+.helpdesk-admin-create-dialog.create-dialog .helpdesk-request-form-body select,
+.helpdesk-admin-create-dialog.create-dialog .helpdesk-request-form-body .notes-rich-editor,
+.helpdesk-admin-create-dialog.create-dialog .helpdesk-request-form-body .file-attachment-manager{width:100%;max-width:none;min-width:0}
+.helpdesk-admin-create-dialog.create-dialog .helpdesk-request-form-body .notes-rich-editor{height:260px;min-height:220px}
+.helpdesk-admin-create-dialog.create-dialog .helpdesk-request-form-footer{flex:none;width:100%;padding:13px 24px 18px}
+.helpdesk-confirm-backdrop:has(.helpdesk-admin-create-dialog){overscroll-behavior:contain}
+.helpdesk-admin-create-dialog.create-dialog{animation:helpdesk-modal-in .2s cubic-bezier(.2,.75,.25,1) both}
+@keyframes helpdesk-modal-in{from{opacity:0;transform:translateY(9px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:760px){.helpdesk-admin-create-dialog.create-dialog{width:calc(100vw - 24px);height:calc(100dvh - 24px);max-height:calc(100dvh - 24px)}.helpdesk-admin-create-dialog.create-dialog .helpdesk-request-form-body{padding:15px}.helpdesk-admin-create-dialog.create-dialog .helpdesk-request-form-footer{padding:12px 15px}.helpdesk-admin-create-dialog.create-dialog .helpdesk-request-form-footer .button{flex:1}}
+
+/* Ссылки на заметки в карточках задач отображаются как ссылки, а не как исходный код. */
+.task-card-description{max-height:3.1em;min-width:0;overflow:hidden;color:var(--text-muted);font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+.task-card-description .task-description-rich{display:block;min-width:0}
+.task-card-description .task-description-rich .note-window-markdown{display:block}
+.task-card-description .task-description-rich .note-window-markdown>p{display:inline;margin:0;color:inherit;font-size:inherit;line-height:inherit}
+.task-card-description .task-description-rich .note-object-link{display:inline-flex;vertical-align:baseline;align-items:center;gap:3px;margin:0 2px;padding:1px 4px;border:1px solid color-mix(in srgb,var(--accent) 28%,var(--border));border-radius:4px;background:color-mix(in srgb,var(--accent) 9%,transparent);color:var(--accent);font:inherit;line-height:1.35;cursor:pointer}
+.task-card-description .task-description-rich .note-object-link:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.task-card-description .task-description-rich .note-window-markdown>h3,
+.task-card-description .task-description-rich .note-window-markdown>ul,
+.task-card-description .task-description-rich .note-window-markdown>ol,
+.task-card-description .task-description-rich .note-window-markdown>.note-md-checklist{display:none}
+
+/* Кнопка раскрытия в недельном календаре использует ту же палитру, что и месячный. */
+.calendar-resource-more.task-calendar-more{display:inline-flex;align-items:center;justify-content:center;width:calc(100% - 16px);min-height:25px;margin:5px 8px 8px;padding:4px 9px;border:1px solid color-mix(in srgb,var(--accent) 38%,var(--border));border-radius:8px;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent);font-size:10px;font-weight:700;letter-spacing:.01em;backdrop-filter:blur(10px)}
+.calendar-resource-more.task-calendar-more:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 21%,transparent);color:var(--accent);transform:translateY(-1px)}
+
+/* Печать месячного отчёта: один документ и увеличенное левое поле. */
+@media print{
+  @page{size:A4;margin:12mm 12mm 12mm 20mm}
+  html,body{background:#fff!important}
+  body *{visibility:hidden!important}
+  .director-report-browser-print,.director-report-browser-print *{visibility:visible!important}
+  .director-report-browser-print{display:block!important;position:static!important;width:100%!important;min-height:0!important;margin:0!important;padding:0!important;background:#fff!important;color:#111!important;font:10.5pt/1.35 Arial,sans-serif!important}
+  .director-report-browser-print h1{margin:0 0 8mm!important;font-size:17pt!important}
+  .director-report-browser-print h2{margin:5mm 0 2mm!important;font-size:13pt!important}
+  .director-report-browser-print h3{margin:3mm 0 1mm!important;font-size:11pt!important}
+  .director-report-browser-print p,.director-report-browser-print li{margin-block:1mm!important;line-height:1.3!important}
+  .director-report-browser-print ul,.director-report-browser-print ol{padding-left:6mm!important}
+  .director-report-browser-print button,.director-report-browser-print input{display:none!important}
+  .director-report-pdf-source{display:none!important}
+  .report-director-backdrop,.report-director-modal,.meeting-create-backdrop{display:block!important;position:static!important;width:auto!important;height:auto!important;max-height:none!important;overflow:visible!important;padding:0!important;margin:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+  .report-director-modal>header,.director-report-dialog-body>.director-report-panel>*:not(.director-report-browser-print){display:none!important}
+  .director-report-dialog-body,.director-report-dialog-body>.director-report-panel{display:block!important;position:static!important;width:auto!important;height:auto!important;max-height:none!important;overflow:visible!important;padding:0!important;margin:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+}
+@media(prefers-reduced-motion:reduce){.helpdesk-admin-create-dialog.create-dialog{animation:none}}
