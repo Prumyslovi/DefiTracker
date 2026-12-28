@@ -175,6 +175,7 @@ func(r *MeetingRepository)AcceptProposal(ctx context.Context,actorID,meetingID,p
 
 func(r *MeetingRepository)SaveOutcome(ctx context.Context,actorID,meetingID,outcome string)error{
 	tx,err:=r.pool.Begin(ctx);if err!=nil{return err};defer tx.Rollback(ctx)
+	if _,err=tx.Exec(ctx,`UPDATE meetings SET status='completed',updated_at=NOW() WHERE id=$1 AND status='scheduled' AND ends_at<=NOW()`,meetingID);err!=nil{return fmt.Errorf("обновление статуса завершения встречи: %w",err)}
 	var organizerID,status string
 	var finished bool
 	err=tx.QueryRow(ctx,"SELECT created_by::text,status,ends_at<=NOW() FROM meetings WHERE id=$1 FOR UPDATE",meetingID).Scan(&organizerID,&status,&finished)
