@@ -71,9 +71,8 @@ func(r *MeetingRepository)Create(ctx context.Context,actor string,in meetingapp.
 }
 
 func(r *MeetingRepository)List(ctx context.Context,userID string)([]meetingapp.Meeting,error){
-	// По окончании времени встречи фиксируем завершённый статус. Неответившие приглашённые считаются участвовавшими с момента начала.
+	// По окончании времени встречи фиксируем завершённый статус. Предварительные ответы участников не меняем.
 	if _,err:=r.pool.Exec(ctx,`UPDATE meetings SET status='completed',updated_at=NOW() WHERE status='scheduled' AND ends_at<=NOW()`);err!=nil{return nil,fmt.Errorf("завершение прошедших встреч: %w",err)}
-	if _,err:=r.pool.Exec(ctx,`UPDATE meeting_internal_participants p SET response='attending',responded_at=COALESCE(p.responded_at,NOW()) FROM meetings m WHERE m.id=p.meeting_id AND m.starts_at<=NOW() AND m.status IN ('scheduled','completed') AND p.response='pending'`);err!=nil{return nil,fmt.Errorf("автоматическое подтверждение участников начавшихся встреч: %w",err)}
 	rows,err:=r.pool.Query(ctx,`SELECT m.id::text FROM meetings m ORDER BY m.starts_at ASC,m.id`)
 	if err!=nil{return nil,err}
 	ids:=make([]string,0)
