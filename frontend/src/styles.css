@@ -2641,9 +2641,7 @@ button.task-calendar-more:hover{background:color-mix(in srgb,var(--accent) 21%,t
 .dashboard-primary-grid>.dashboard-work-widget.is-empty{min-height:0;align-content:start;gap:0}
 .dashboard-primary-grid>.dashboard-work-widget.is-empty>header{margin:0}
 
-/* Прокрутка редактора месячного отчёта.
-   EditorContent — это сам редактируемый элемент ProseMirror (.notes-rich-editor-content),
-   отдельного вложенного .tiptap в DOM нет. */
+/* Область редактора месячного отчёта: отдельная обёртка TipTap и редактируемый текст. */
 .report-director-modal.create-dialog .director-report-editor{
   display:flex!important;
   flex:0 0 310px!important;
@@ -2652,10 +2650,22 @@ button.task-calendar-more:hover{background:color-mix(in srgb,var(--accent) 21%,t
   height:310px!important;
   min-width:0!important;
   min-height:0!important;
-  max-height:none!important;
   overflow:hidden!important;
 }
 .report-director-modal.create-dialog .director-report-editor>.notes-rich-editor{
+  display:flex!important;
+  flex:1 1 auto!important;
+  flex-direction:column!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  overflow:hidden!important;
+}
+.report-director-modal.create-dialog .director-report-editor .notes-rich-toolbar{
+  flex:0 0 auto!important;
+}
+.report-director-modal.create-dialog .director-report-editor .notes-rich-editor-content-wrapper{
   display:flex!important;
   flex:1 1 0!important;
   flex-direction:column!important;
@@ -2663,18 +2673,13 @@ button.task-calendar-more:hover{background:color-mix(in srgb,var(--accent) 21%,t
   height:auto!important;
   min-width:0!important;
   min-height:0!important;
-  max-height:none!important;
   overflow:hidden!important;
 }
-.report-director-modal.create-dialog .director-report-editor>.notes-rich-editor>.notes-rich-toolbar{
-  display:flex!important;
-  flex:0 0 auto!important;
-}
-.report-director-modal.create-dialog .director-report-editor>.notes-rich-editor>.notes-rich-editor-content{
+.report-director-modal.create-dialog .director-report-editor .notes-rich-editor-content{
   display:block!important;
-  flex:1 1 0!important;
+  flex:1 1 auto!important;
   width:100%!important;
-  height:0!important;
+  height:100%!important;
   min-width:0!important;
   min-height:0!important;
   max-height:none!important;
