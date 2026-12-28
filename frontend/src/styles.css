@@ -2316,3 +2316,168 @@ button.task-calendar-more:hover{background:color-mix(in srgb,var(--accent) 21%,t
   .director-report-dialog-body,.director-report-dialog-body>.director-report-panel{display:block!important;position:static!important;width:auto!important;height:auto!important;max-height:none!important;overflow:visible!important;padding:0!important;margin:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
 }
 @media(prefers-reduced-motion:reduce){.helpdesk-admin-create-dialog.create-dialog{animation:none}}
+
+
+/* Основная компоновка месячного отчёта: окно прокручивается целиком, текст — внутри редактора. */
+.report-director-modal{
+  display:flex;
+  flex-direction:column;
+  width:min(1120px,calc(100vw - 32px));
+  height:min(920px,calc(100dvh - 32px));
+  max-width:1120px;
+  max-height:calc(100dvh - 32px);
+  min-width:0;
+  min-height:0;
+  overflow:hidden;
+}
+.report-director-dialog-body{
+  flex:1 1 0%;
+  min-width:0;
+  min-height:0;
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+}
+.report-director-dialog-body>.director-report-panel{
+  display:block;
+  min-width:0;
+  min-height:0;
+  overflow:visible;
+  padding:20px;
+}
+.report-director-modal .director-report-editor{
+  display:flex;
+  flex-direction:column;
+  flex:none;
+  width:100%;
+  height:360px;
+  min-height:240px;
+  overflow:hidden;
+}
+.report-director-modal .director-report-editor>.notes-rich-editor{
+  display:flex;
+  flex:1 1 0%;
+  flex-direction:column;
+  width:100%;
+  height:100%;
+  min-width:0;
+  min-height:0;
+  overflow:hidden;
+}
+.report-director-modal .director-report-editor .notes-rich-editor-content{
+  flex:1 1 0%;
+  width:100%;
+  height:auto;
+  min-height:0;
+  max-height:none;
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+}
+@media(max-width:760px){
+  .report-director-modal{width:calc(100vw - 16px);height:calc(100dvh - 16px);max-height:calc(100dvh - 16px)}
+  .report-director-dialog-body>.director-report-panel{padding:14px}
+  .report-director-modal .director-report-editor{height:320px}
+}
+
+/* Форма регистрации заявки — одно окно, одна колонка и одна прокручиваемая область. */
+.helpdesk-admin-create-dialog{
+  display:flex;
+  flex-direction:column;
+  width:min(920px,calc(100vw - 32px));
+  height:min(880px,calc(100dvh - 32px));
+  max-width:920px;
+  max-height:calc(100dvh - 32px);
+  min-width:0;
+  min-height:0;
+  overflow:hidden;
+  border:1px solid var(--border);
+  border-radius:13px;
+  background:var(--surface);
+  box-shadow:var(--shadow);
+  animation:ui-dialog-in var(--motion-normal) var(--motion-emphasis) both;
+}
+.helpdesk-admin-create-dialog>.dialog-header{flex:none;margin:0}
+.helpdesk-admin-create-dialog>.helpdesk-admin-request-form{
+  display:flex;
+  flex:1 1 0%;
+  flex-direction:column;
+  width:100%;
+  min-width:0;
+  min-height:0;
+  overflow:hidden;
+}
+.helpdesk-admin-create-dialog .helpdesk-request-form-body{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  align-content:start;
+  align-items:stretch;
+  flex:1 1 0%;
+  gap:16px;
+  width:100%;
+  min-width:0;
+  min-height:0;
+  padding:20px 24px;
+  overflow-x:hidden;
+  overflow-y:auto;
+}
+.helpdesk-admin-create-dialog .helpdesk-request-form-body>*{grid-column:1;min-width:0;width:100%}
+.helpdesk-admin-create-dialog .helpdesk-request-form-body>label{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+.helpdesk-admin-create-dialog .helpdesk-request-form-body input,
+.helpdesk-admin-create-dialog .helpdesk-request-form-body select,
+.helpdesk-admin-create-dialog .helpdesk-request-form-body .notes-rich-editor,
+.helpdesk-admin-create-dialog .helpdesk-request-form-body .file-attachment-manager{width:100%;max-width:none;min-width:0}
+.helpdesk-admin-create-dialog .helpdesk-request-form-body .notes-rich-editor{display:flex;flex-direction:column;height:280px;min-height:220px;overflow:hidden}
+.helpdesk-admin-create-dialog .helpdesk-request-form-body .notes-rich-editor-content{flex:1 1 0%;min-height:0;overflow-y:auto}
+.helpdesk-admin-create-dialog .helpdesk-request-form-footer{display:flex;flex:none;justify-content:flex-end;gap:9px;width:100%;margin:0;padding:14px 24px 18px;border-top:1px solid var(--border)}
+@media(max-width:760px){
+  .helpdesk-admin-create-dialog{width:calc(100vw - 16px);height:calc(100dvh - 16px);max-height:calc(100dvh - 16px)}
+  .helpdesk-admin-create-dialog .helpdesk-request-form-body{padding:14px}
+  .helpdesk-admin-create-dialog .helpdesk-request-form-footer{padding:12px 14px}
+  .helpdesk-admin-create-dialog .helpdesk-request-form-footer .button{flex:1}
+}
+
+/* Печать запускается в текущей вкладке; печатается только подготовленный документ. */
+@media print{
+  @page{size:A4;margin:12mm 12mm 12mm 20mm}
+  html,body{width:auto!important;height:auto!important;overflow:visible!important;background:#fff!important}
+  body *{visibility:hidden!important}
+  .director-report-browser-print,
+  .director-report-browser-print *{visibility:visible!important}
+  .director-report-browser-print{
+    display:block!important;
+    position:static!important;
+    width:100%!important;
+    min-height:0!important;
+    margin:0!important;
+    padding:0!important;
+    overflow:visible!important;
+    background:#fff!important;
+    color:#111!important;
+    font:10.5pt/1.35 Arial,sans-serif!important;
+  }
+  .director-report-browser-print h1{margin:0 0 8mm!important;font-size:17pt!important}
+  .director-report-browser-print h2{margin:5mm 0 2mm!important;font-size:13pt!important}
+  .director-report-browser-print h3{margin:3mm 0 1mm!important;font-size:11pt!important}
+  .director-report-browser-print p,.director-report-browser-print li{margin-block:1mm!important;line-height:1.3!important}
+  .director-report-browser-print ul,.director-report-browser-print ol{padding-left:6mm!important}
+  .director-report-browser-print button,.director-report-browser-print input{display:none!important}
+  .report-director-backdrop,.report-director-modal,.director-report-dialog-body,.director-report-dialog-body>.director-report-panel{
+    display:block!important;
+    position:static!important;
+    width:auto!important;
+    height:auto!important;
+    max-height:none!important;
+    min-height:0!important;
+    overflow:visible!important;
+    padding:0!important;
+    margin:0!important;
+    border:0!important;
+    border-radius:0!important;
+    background:transparent!important;
+    box-shadow:none!important;
+  }
+  .report-director-modal>.dialog-header,
+  .director-report-dialog-body>.director-report-panel>*:not(.director-report-browser-print){display:none!important}
+}
