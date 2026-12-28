@@ -151,7 +151,7 @@ function ExpandedWidgetDialog({ title, children, onClose }: { title: string; chi
 }
 
 function TaskWidget({ title, description, tasks, loading, error, onOpen }: {
-  title: string; description: string; tasks: Task[]; loading: boolean; error: boolean; empty: string; onOpen: (id: string) => void
+  title: string; description: string; tasks: Task[]; loading: boolean; error: boolean; onOpen: (id: string) => void
 }) {
   const [expanded, setExpanded] = useState(false)
   if (!loading && !error && tasks.length === 0) return null
@@ -306,12 +306,12 @@ export function AnalyticsPage() {
       </section>
 
       <div className="dashboard-primary-grid">
-        <TaskWidget title="Горячие задачи" description="Просроченные, критические и высокого приоритета" tasks={hotTasks} loading={dashboardTasksQuery.isLoading} error={dashboardTasksQuery.isError} empty="Срочных задач нет." onOpen={openTask}/>
+        <TaskWidget title="Горячие задачи" description="Просроченные, критические и высокого приоритета" tasks={hotTasks} loading={dashboardTasksQuery.isLoading} error={dashboardTasksQuery.isError} onOpen={openTask}/>
         <DeadlineChart tasks={upcomingDeadlines} loading={dashboardTasksQuery.isLoading} error={dashboardTasksQuery.isError}/>
-        <TaskWidget title={employee ? 'Задачи сотрудника' : 'Задачи команды'} description={employee && selectedEmployee ? 'Открытые задачи: ' + selectedEmployee.last_name + ' ' + selectedEmployee.first_name : 'Все открытые задачи команды'} tasks={focusTasks} loading={dashboardTasksQuery.isLoading} error={dashboardTasksQuery.isError} empty="Открытых задач нет." onOpen={openTask}/>
-        <TaskWidget title="Планирование" description="Задачи в статусе «Запланировано»" tasks={planningTasks} loading={dashboardTasksQuery.isLoading} error={dashboardTasksQuery.isError} empty="Запланированных задач нет." onOpen={openTask}/>
-        <TaskWidget title="Без исполнителя" description="По всей команде · активные задачи без назначенного исполнителя" tasks={unassignedTasks} loading={dashboardTasksQuery.isLoading} error={dashboardTasksQuery.isError} empty="Все активные задачи назначены." onOpen={openTask}/>
-        <MeetingWidget title="Ближайшие встречи" description="Встречи команды на следующие 14 дней" meetings={upcomingMeetings} loading={meetingsQuery.isLoading} error={meetingsQuery.isError} empty="Предстоящих встреч нет." onOpen={openMeeting}/>
+        <TaskWidget title={employee ? 'Задачи сотрудника' : 'Задачи команды'} description={employee && selectedEmployee ? 'Открытые задачи: ' + selectedEmployee.last_name + ' ' + selectedEmployee.first_name : 'Все открытые задачи команды'} tasks={focusTasks} loading={dashboardTasksQuery.isLoading} error={dashboardTasksQuery.isError} onOpen={openTask}/>
+        <TaskWidget title="Планирование" description="Задачи в статусе «Запланировано»" tasks={planningTasks} loading={dashboardTasksQuery.isLoading} error={dashboardTasksQuery.isError} onOpen={openTask}/>
+        <TaskWidget title="Без исполнителя" description="По всей команде · активные задачи без назначенного исполнителя" tasks={unassignedTasks} loading={dashboardTasksQuery.isLoading} error={dashboardTasksQuery.isError} onOpen={openTask}/>
+        <MeetingWidget title="Ближайшие встречи" description="Встречи команды на следующие 14 дней" meetings={upcomingMeetings} loading={meetingsQuery.isLoading} error={meetingsQuery.isError} onOpen={openMeeting}/>
         {currentUser?.role === 'admin' && <HelpdeskWidget requests={requestsNeedingAttention} loading={helpdeskQuery.isLoading} error={helpdeskQuery.isError} onOpen={openRequest}/>}
       </div>
 
