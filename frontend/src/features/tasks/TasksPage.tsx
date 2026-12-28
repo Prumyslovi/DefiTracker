@@ -149,7 +149,7 @@ export function TasksPage(p: {
       return b.created_at.localeCompare(a.created_at)
     })
     return items
-  }, [p.tasks, dueFrom, dueTo, sort])
+  }, [p.tasks, p.assignee, p.creator, dueFrom, dueTo, sort])
   const overdueCount = visibleTasks.filter(isOverdue).length
   const activeCount = visibleTasks.filter(task => !['successful', 'not_relevant'].includes(task.status)).length
   const activeFilters = [p.status, p.priority, p.assignee, p.creator, p.createdFrom, p.createdTo, dueFrom, dueTo, p.overdueOnly ? 'overdue' : ''].filter(Boolean).length
