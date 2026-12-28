@@ -1,12 +1,11 @@
-import {useEffect,useMemo,useRef,useState} from 'react'
-import html2canvas from 'html2canvas'
-import {jsPDF} from 'jspdf'
+import {useEffect,useMemo,useState} from 'react'
+import './DirectorReportPanel.css'
+import {createPortal} from 'react-dom'
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query'
-import {Download,Printer,Save} from 'lucide-react'
+import {Printer,Save} from 'lucide-react'
 import {api,fetchAllTasks} from '../../api'
 import {type MonthlyReportTask,type Task,type TaskStatus} from '../../types'
 import {NotesRichEditor} from '../notes/NotesRichEditor'
-import {NoteBody} from '../notes/NotesWindowHost'
 import {toLocalDate} from '../../shared/lib/date'
 
 const MAX_REPORT_CHARACTERS=100000
@@ -42,7 +41,7 @@ function buildDirectorReport(month:string,completedTasks:MonthlyReportTask[],tas
       if(selected.length===0)lines.push('- Нет задач')
       for(const task of selected){
         lines.push('- '+task.title+(task.status==='testing'?' (работа выполнена, ожидается проверка и обратная связь)':''))
-        if(task.description.trim())lines.push('  '+task.description.trim().replace(/\n/g,'\n  '))
+        if(task.description.trim())lines.push('  '+task.description.trim().replace(/\\n/g,'\n').replace(/\r\n?/g,'\n').replace(/\n/g,'\n  '))
       }
       lines.push('')
     }
@@ -53,15 +52,41 @@ function buildDirectorReport(month:string,completedTasks:MonthlyReportTask[],tas
     for(let index=0;index<groups.length;index++){
       lines.push('### '+groups[index].title)
       if(unassigned[index].length===0)lines.push('- Нет задач')
-      for(const task of unassigned[index]){lines.push('- '+task.title+(task.status==='testing'?' (работа выполнена, ожидается проверка и обратная связь)':''));if(task.description.trim())lines.push('  '+task.description.trim().replace(/\n/g,'\n  '))}
+      for(const task of unassigned[index]){lines.push('- '+task.title+(task.status==='testing'?' (работа выполнена, ожидается проверка и обратная связь)':''));if(task.description.trim())lines.push('  '+task.description.trim().replace(/\\n/g,'\n').replace(/\r\n?/g,'\n').replace(/\n/g,'\n  '))}
       lines.push('')
     }
   }
   return lines.join('\n').trim()
 }
-export function DirectorReportPanel({onPrint}:{onPrint?:()=>void}={}){
+type PrintTask={title:string;description:string}
+type PrintGroup={title:string;tasks:PrintTask[]}
+type PrintParticipant={name:string;groups:PrintGroup[]}
+function DirectorReportPrintBody({content}:{content:string}){
+  const lines=content.replace(/\r\n?/g,'\n').split('\n').slice(2)
+  const participants:PrintParticipant[]=[]
+  let participant:PrintParticipant|undefined
+  let group:PrintGroup|undefined
+  let task:PrintTask|undefined
+  for(const rawLine of lines){
+    const line=rawLine.trimEnd()
+    if(line.startsWith('## ')){
+      participant={name:line.slice(3).trim(),groups:[]}
+      participants.push(participant);group=undefined;task=undefined
+    }else if(line.startsWith('### ')){
+      if(!participant){participant={name:'Без исполнителя',groups:[]};participants.push(participant)}
+      group={title:line.slice(4).trim(),tasks:[]};participant.groups.push(group);task=undefined
+    }else if(/^\s*-\s+/.test(line)){
+      if(!participant){participant={name:'Без исполнителя',groups:[]};participants.push(participant)}
+      if(!group){group={title:'Задачи',tasks:[]};participant.groups.push(group)}
+      task={title:line.replace(/^\s*-\s+/,'').trim(),description:''};group.tasks.push(task)
+    }else if(task&&line.trim()){
+      task.description+=(task.description?'\n':'')+line.trim()
+    }
+  }
+  return <div className="director-report-print-content">{participants.map((person,index)=><section className="director-report-print-person" key={person.name+'-'+index}><h2>{person.name}</h2>{person.groups.map((section,groupIndex)=><div className="director-report-print-group" key={section.title+'-'+groupIndex}><h3>{section.title}</h3><ul>{section.tasks.map((item,itemIndex)=><li key={item.title+'-'+itemIndex}><strong className="director-report-print-task-title">{item.title}</strong>{item.description&&<div className="director-report-print-task-description">{item.description.split('\n').map((paragraph,pIndex)=><p key={pIndex}>{paragraph}</p>)}</div>}</li>)}</ul></div>)}</section>)}</div>
+}
+export function DirectorReportPanel(){
   const queryClient=useQueryClient()
-  const printContentRef=useRef<HTMLDivElement>(null)
   const [month,setMonth]=useState(()=>toLocalDate(new Date()).slice(0,7))
   const [content,setContent]=useState('')
   const [savedContent,setSavedContent]=useState('')
@@ -73,24 +98,7 @@ export function DirectorReportPanel({onPrint}:{onPrint?:()=>void}={}){
   const directory=useQuery({queryKey:['directory'],queryFn:api.directory})
   const report=useQuery({queryKey:['director-report',month],queryFn:()=>api.directorReport(month)})
   useEffect(()=>{if(report.data?.month===month){setContent(report.data.content);setSavedContent(report.data.content)}},[month,report.data?.month,report.data?.content])
-  async function downloadPdf(){
-    const node=printContentRef.current
-    if(!node)throw new Error('Не удалось подготовить документ для PDF.')
-    const canvas=await html2canvas(node,{scale:2,backgroundColor:getComputedStyle(document.documentElement).getPropertyValue('--surface').trim()||'#fff',useCORS:true,logging:false})
-    const pdf=new jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true})
-    const pageWidth=210,pageHeight=297,margin=12
-    const imageWidth=pageWidth-margin*2
-    const imageHeight=canvas.height*imageWidth/canvas.width
-    const pageContentHeight=pageHeight-margin*2
-    const pageCount=Math.max(1,Math.ceil(imageHeight/pageContentHeight))
-    const image=canvas.toDataURL('image/jpeg',0.94)
-    for(let page=0;page<pageCount;page++){
-      if(page>0)pdf.addPage()
-      pdf.addImage(image,'JPEG',margin,margin-page*pageContentHeight,imageWidth,imageHeight,undefined,'FAST')
-    }
-    pdf.save('Отчёт-команды-'+month+'.pdf')
-  }
-  const save=useMutation({mutationFn:()=>api.saveDirectorReport(month,content),onSuccess:async result=>{setContent(result.content);setSavedContent(result.content);queryClient.invalidateQueries({queryKey:['director-report',month]});try{await downloadPdf()}catch{window.dispatchEvent(new CustomEvent('defitracker:toast',{detail:{message:'Отчёт сохранён, но PDF сформировать не удалось.'}}))}}})
+  const save=useMutation({mutationFn:()=>api.saveDirectorReport(month,content),onSuccess:result=>{setContent(result.content);setSavedContent(result.content);queryClient.invalidateQueries({queryKey:['director-report',month]});window.dispatchEvent(new CustomEvent('defitracker:toast',{detail:{kind:'success',message:'Месячный отчёт сохранён.'}}))}})
   function toggleUser(id:string,checked:boolean){
     const all=directory.data?.items.map(user=>user.id)??[]
     setSelectedUserIds(current=>{
@@ -117,15 +125,14 @@ export function DirectorReportPanel({onPrint}:{onPrint?:()=>void}={}){
       <fieldset><legend>Участники</legend><label><input type="checkbox" checked={allUsersSelected} onChange={event=>setSelectedUserIds(event.target.checked?null:[])}/> Вся команда</label><div className="director-report-filter-list">{allUsers.map(user=><label key={user.id}><input type="checkbox" checked={selectedUserIds===null||selectedUserIds.includes(user.id)} onChange={event=>toggleUser(user.id,event.target.checked)}/>{user.last_name} {user.first_name}</label>)}</div></fieldset>
       <fieldset><legend>Статусы задач</legend><div className="director-report-filter-list">{REPORT_STATUSES.map(status=><label key={status}><input type="checkbox" checked={selectedStatuses.includes(status)} onChange={event=>toggleStatus(status,event.target.checked)}/>{REPORT_STATUS_TITLES[status]}</label>)}</div></fieldset>
     </div>
-    <div className="director-report-actions"><button type="button" className="button secondary" onClick={()=>onPrint?onPrint():window.print()} disabled={loading||report.isError}><Printer size={14}/>Печать</button><button type="button" className="button secondary" onClick={()=>void downloadPdf().catch(()=>window.dispatchEvent(new CustomEvent('defitracker:toast',{detail:{message:'Не удалось сформировать PDF отчёта.'}})))} disabled={loading||report.isError}><Download size={14}/>Скачать PDF</button><button type="button" className="button primary" onClick={()=>save.mutate()} disabled={save.isPending||report.isFetching||report.isError||report.data?.month!==month||reportCharacterCount>MAX_REPORT_CHARACTERS}><Save size={14}/> {save.isPending?'Сохраняем…':'Сохранить отчёт'}</button></div>
+    <div className="director-report-actions"><button type="button" className="button secondary" onClick={()=>window.print()} disabled={loading||report.isError}><Printer size={14}/>Печать</button><button type="button" className="button primary" onClick={()=>save.mutate()} disabled={save.isPending||report.isFetching||report.isError||report.data?.month!==month||reportCharacterCount>MAX_REPORT_CHARACTERS}><Save size={14}/> {save.isPending?'Сохраняем…':'Сохранить отчёт'}</button></div>
     {loading&&<p className="muted">Загружаем задачи и сохранённый отчёт…</p>}
     {(tasks.error||completedTasks.error||directory.error||report.error)&&<p className="form-error">Не удалось загрузить данные отчёта. Обновите страницу и повторите попытку.</p>}
     {save.error&&<p className="form-error">Не удалось сохранить отчёт.</p>}
     {report.data?.updated_at&&<p className="director-report-saved">Последнее сохранение: {new Date(report.data.updated_at).toLocaleString('ru-RU')}</p>}
-    <div className="director-report-editor"><NotesRichEditor value={content} onChange={setContent}/></div>
+    <div className="director-report-editor"><NotesRichEditor className="director-report-rich-editor" value={content} onChange={setContent}/></div>
     <p className={reportCharacterCount>MAX_REPORT_CHARACTERS?'director-report-character-count is-over-limit':'director-report-character-count'}>{reportCharacterCount.toLocaleString('ru-RU')} / {MAX_REPORT_CHARACTERS.toLocaleString('ru-RU')} символов</p>
     <p className={content===savedContent?'director-report-saved':'director-report-dirty'}>{content===savedContent?'Все изменения сохранены':'Есть несохранённые изменения'}</p>
-    <div className="director-report-print director-report-pdf-source" ref={printContentRef}><h1>Месячный отчёт деятельности команды</h1><p>За {new Date(month+'-01T00:00:00').toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</p><NoteBody content={content} onOpen={()=>{}}/></div>
-    <div className="director-report-print director-report-browser-print"><h1>Месячный отчёт деятельности команды</h1><p>За {new Date(month+'-01T00:00:00').toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</p><NoteBody content={content} onOpen={()=>{}}/></div>
+    {createPortal(<div className="director-report-print director-report-browser-print"><h1>Месячный отчёт деятельности команды</h1><p className="director-report-print-period">За {new Date(month+'-01T00:00:00').toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</p><DirectorReportPrintBody content={content}/></div>,document.body)}
   </section>
 }

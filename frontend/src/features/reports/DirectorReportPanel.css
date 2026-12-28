@@ -1,0 +1,29 @@
+/* Месячный отчёт: Tiptap — блочная раскладка, прокрутка внутри поля. */
+.report-director-modal .director-report-editor .notes-rich-editor-content{
+  display:block!important;flex:1 1 0%!important;width:100%!important;min-width:0!important;
+  min-height:0!important;height:0!important;max-height:none!important;
+  overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior-y:contain;
+  touch-action:pan-y;-webkit-overflow-scrolling:touch;
+}
+.report-director-modal .director-report-editor .notes-rich-editor-content>*{display:block;max-width:100%}
+.report-director-modal .director-report-editor .notes-rich-editor-content p,
+.report-director-modal .director-report-editor .notes-rich-editor-content h1,
+.report-director-modal .director-report-editor .notes-rich-editor-content h2,
+.report-director-modal .director-report-editor .notes-rich-editor-content h3,
+.report-director-modal .director-report-editor .notes-rich-editor-content ul,
+.report-director-modal .director-report-editor .notes-rich-editor-content ol{width:100%}
+@media print{
+  @page{size:A4;margin:18mm 18mm 18mm 22mm}
+  body>.director-report-browser-print{box-sizing:border-box!important;padding:0!important;color:#111!important;background:#fff!important;font:10.5pt/1.4 Arial,sans-serif!important}
+  .director-report-browser-print h1{margin:0 0 3mm!important;font-size:18pt!important;line-height:1.2!important}
+  .director-report-browser-print .director-report-print-period{margin:0 0 9mm!important;color:#374151!important;font-size:11pt!important}
+  .director-report-print-person+.director-report-print-person{margin-top:7mm;padding-top:5mm;border-top:1px solid #d1d5db}
+  .director-report-print-person>h2{margin:0 0 3mm!important;font-size:15pt!important;font-weight:700!important;break-after:avoid}
+  .director-report-print-group>h3{margin:3mm 0 2mm!important;font-size:11.5pt!important;font-weight:700!important;break-after:avoid}
+  .director-report-print-group ul{margin:0 0 3mm!important;padding-left:7mm!important;list-style:disc}
+  .director-report-print-group li{margin:0 0 2.5mm!important;padding-left:1mm;break-inside:avoid;line-height:1.35!important}
+  .director-report-print-task-title{display:block;font-size:10.5pt!important;color:#111!important}
+  .director-report-print-task-description{margin:1mm 0 0!important;padding:0!important;color:#4b5563!important;font-size:9.5pt!important}
+  .director-report-print-task-description p{margin:0 0 1mm!important;padding:0!important;color:#4b5563!important;font-size:9.5pt!important;line-height:1.35!important}
+  .director-report-print button,.director-report-print input{display:none!important}
+}
