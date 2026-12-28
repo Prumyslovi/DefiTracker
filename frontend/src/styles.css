@@ -2445,7 +2445,7 @@ button.task-calendar-more:hover{background:color-mix(in srgb,var(--accent) 21%,t
   body *{visibility:hidden!important}
   .director-report-browser-print,
   .director-report-browser-print *{visibility:visible!important}
-  .director-report-browser-print{
+  .director-report-print.director-report-browser-print{
     display:block!important;
     position:static!important;
     width:100%!important;
