@@ -612,7 +612,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
   </div>
 }
 
-export function CreateTask({ onClose, onCreated, initialStatus='planned', initialHelpdeskRequestIds=[], initialAssigneeId='', initialStartDate='' }: { onClose: () => void; onCreated: () => void; userIdForCreate: string; initialStatus?:TaskStatus; initialHelpdeskRequestIds?:string[]; initialAssigneeId?:string; initialStartDate?:string }) {
+export function CreateTask({ onClose, onCreated, initialStatus='planned', initialHelpdeskRequestIds=[], initialAssigneeId='', initialStartDate='' }: { onClose: () => void; onCreated: () => void; initialStatus?:TaskStatus; initialHelpdeskRequestIds?:string[]; initialAssigneeId?:string; initialStartDate?:string }) {
   const queryClient = useQueryClient()
   // Escape закрывает окно даже тогда, когда курсор находится в поле ввода.
   useEffect(() => {
