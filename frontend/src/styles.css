@@ -1516,8 +1516,10 @@ input,textarea,select{font-size:14px}
  .director-report-print{display:block!important;position:absolute;inset:0;width:100%;padding:0;background:#fff!important;color:#111!important;font:11pt/1.45 Arial,sans-serif}
  .director-report-print h1{margin:0 0 16pt;font-size:18pt}
  .director-report-print h2{margin:14pt 0 6pt;font-size:14pt}
- .director-report-print h3{margin:10pt 0 4pt;font-size:11pt}
- .director-report-print p,.director-report-print li{break-inside:avoid}
+ .director-report-print h3{margin:6pt 0 2pt;font-size:11pt}
+ .director-report-print p{margin:0 0 3pt;line-height:1.25;break-inside:avoid}
+ .director-report-print li{margin:0 0 1pt;line-height:1.2;break-inside:avoid}
+ .director-report-print ul,.director-report-print ol{margin:2pt 0 4pt;padding-left:18pt}
  .director-report-print ul,.director-report-print ol{padding-left:18pt}
  .director-report-print button{display:none!important}
 }
