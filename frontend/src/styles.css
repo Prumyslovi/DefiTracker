@@ -2853,3 +2853,27 @@ input[type=checkbox]:disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:850px){.meeting-calendar-scroll-hint{display:block}}
 
 .meeting-create-panel>.meeting-create-error{flex:none;max-height:25vh;overflow:auto;margin:8px 16px;overflow-wrap:anywhere}
+
+
+/* Кабинет сотрудника: общие темы и список вложений, отдельные разделы. */
+.public-helpdesk-shell:has(.public-portal-sidebar){display:grid;grid-template-columns:230px minmax(0,1fr);padding:0}
+.public-portal-sidebar{position:sticky;top:0;align-self:start;min-height:100vh;padding:24px 14px;background:var(--surface);border-right:1px solid var(--border)}
+.public-portal-brand{display:flex;align-items:center;gap:12px;padding:0 10px 24px}
+.public-portal-user{display:grid;gap:4px;padding:10px;color:var(--text);font-weight:600;overflow-wrap:anywhere}
+.public-portal-user small{font-weight:400;color:var(--text-muted)}
+.public-portal-sidebar nav{display:grid;gap:5px;margin-top:12px}
+.public-portal-sidebar nav button{min-height:42px;width:100%;text-align:left;padding:9px 12px;border:0;border-radius:8px;background:transparent;color:var(--text);transition:background .3s ease,color .3s ease}
+.public-portal-sidebar nav button:hover,.public-portal-sidebar nav button.is-active{background:var(--surface-3);color:var(--accent)}
+.public-portal-content{min-width:0;padding:24px}
+.public-portal-content .public-request-workspace{width:100%;max-width:1100px}
+.public-portal-section[hidden],.public-portal-settings[hidden]{display:none!important}
+.public-portal-settings .public-form-settings{position:static;transform:none;width:100%;padding:0;border:0;box-shadow:none;background:transparent}
+.public-portal-settings .public-form-settings label{max-width:420px}
+.public-portal-content .file-attachment-manager,.public-portal-content .file-attachment-row{width:100%;min-width:0}
+@media(max-width:700px){.public-helpdesk-shell:has(.public-portal-sidebar){display:block}.public-portal-sidebar{position:static;min-height:0;padding:12px;border-right:0;border-bottom:1px solid var(--border)}.public-portal-brand{padding:0 0 8px}.public-portal-user{padding:4px 0}.public-portal-sidebar nav{display:flex;overflow-x:auto;margin-top:8px}.public-portal-sidebar nav button{flex:1 0 auto;width:auto}.public-portal-content{padding:12px}.public-portal-content .public-helpdesk-card{padding:16px}}
+@media(prefers-reduced-motion:reduce){.public-portal-sidebar nav button{transition:none}}
+.public-helpdesk-description .notes-rich-editor{min-width:0;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);overflow:hidden}
+.public-helpdesk-description .notes-rich-editor-content{min-height:110px;padding:12px}
+.public-portal-section:not([hidden]),.public-portal-settings:not([hidden]){animation:portal-section-enter .35s ease both}
+@keyframes portal-section-enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.public-portal-section:not([hidden]),.public-portal-settings:not([hidden]){animation:none}}

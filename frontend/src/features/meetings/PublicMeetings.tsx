@@ -15,7 +15,7 @@ export function PublicMeetings({token,submitterId}:{token:string;submitterId:str
  const meetings=useQuery({queryKey:['public-helpdesk-meetings',token],queryFn:()=>api.publicHelpdeskMeetings(token),refetchInterval:30000})
  const directory=useQuery({queryKey:['public-meeting-directory',token],queryFn:()=>api.publicMeetingDirectory(token),enabled:showCreate})
  const refresh=()=>{qc.invalidateQueries({queryKey:['public-helpdesk-meetings',token]});qc.invalidateQueries({queryKey:['public-helpdesk-notifications',token]})}
- return <details className="public-helpdesk-card public-collapsible-section">
+ return <details className="public-helpdesk-card public-collapsible-section" open>
   <summary><CalendarClock size={17}/> Встречи</summary>
   <section className="public-meetings">
    <button type="button" className="button primary" onClick={()=>setShowCreate(true)}><Plus size={16}/> Создать встречу</button>
