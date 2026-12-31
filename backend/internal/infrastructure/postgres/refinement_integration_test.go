@@ -86,6 +86,15 @@ func TestPublicMeetingOrganizerAndRevocationPostgres(t *testing.T) {
 	if _, err = pool.Exec(ctx, `UPDATE meetings SET starts_at=NOW()-INTERVAL '2 hour',ends_at=NOW()-INTERVAL '1 hour' WHERE id=$1`, item.ID); err != nil {
 		t.Fatal(err)
 	}
+	resultText := "Атомарный итог"
+ result := meetingapp.MeetingResultInput{Outcome:&resultText,Attendance:[]meetingapp.AttendanceInput{{ParticipantType:"internal",ParticipantID:invitee,Attended:true},{ParticipantType:"internal",ParticipantID:outsider,Attended:true}}}
+ if err=service.PublicResult(ctx,otherToken,item.ID,result);err!=meetingapp.ErrForbidden{t.Fatalf("чужой итог: %v",err)}
+ if err=service.PublicResult(ctx,token,item.ID,result);err!=meetingapp.ErrNotFound{t.Fatalf("несуществующий участник: %v",err)}
+ var storedOutcome string;var storedAttendance *bool
+ if err=pool.QueryRow(ctx,`SELECT m.outcome,p.attended FROM meetings m JOIN meeting_internal_participants p ON p.meeting_id=m.id WHERE m.id=$1 AND p.user_id=$2`,item.ID,invitee).Scan(&storedOutcome,&storedAttendance);err!=nil{t.Fatal(err)}
+ if storedOutcome!=""||storedAttendance!=nil{t.Fatalf("транзакция частично сохранилась: %q %+v",storedOutcome,storedAttendance)}
+ result.Attendance=result.Attendance[:1]
+ if err=service.PublicResult(ctx,token,item.ID,result);err!=nil{t.Fatalf("сохранение результата: %v",err)}
 	input := meetingapp.AttendanceInput{ParticipantType: "internal", ParticipantID: invitee, Attended: true}
 	if err = service.PublicAttendance(ctx, otherToken, item.ID, input); err != meetingapp.ErrForbidden {
 		t.Fatalf("отметка чужой встречи: %v", err)
