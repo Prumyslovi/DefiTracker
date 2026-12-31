@@ -11,6 +11,7 @@ import {MeetingLocation} from './MeetingLocation'
 import {MeetingResultEditor} from './MeetingResultEditor'
 import {NoteBody} from '../notes/NotesWindowHost'
 import {MeetingsCalendar} from './MeetingsCalendar'
+import {AnimatedCollapse} from '../../shared/ui/AnimatedCollapse'
 
 function formatMeetingTime(value:string){return new Date(value).toLocaleString('ru-RU',{dateStyle:'medium',timeStyle:'short'})}
 
@@ -59,7 +60,7 @@ export function MeetingsPage({user}:{user:User}){
     {meetings.isLoading?<p className="muted">Загружаем встречи…</p>:meetings.error?<p className="form-error">Не удалось загрузить встречи.</p>:(meetings.data?.items??[]).length===0?<p className="muted">Пока нет встреч.</p>:(meetings.data?.items??[]).map(meeting=><button type="button" className={'meeting-list-item'+(selectedId===meeting.id?' active':'')+(new Date(meeting.starts_at)<=new Date()&&new Date(meeting.ends_at)>new Date()?' is-started':new Date(meeting.starts_at)>new Date()&&new Date(meeting.starts_at).getTime()-Date.now()<=2*60*60*1000?' is-soon':'')} key={meeting.id} onClick={()=>setSearchParams(selectedId===meeting.id?{}:{meeting:meeting.id})}><b><CalendarClock size={14}/>{meeting.is_participant?meeting.title:'Встреча'}</b><span><CalendarClock size={13}/>{formatMeetingTime(meeting.starts_at)}</span><small>{meeting.internal_participants.length+meeting.submitter_participants.length+meeting.external_participants.length} участников</small></button>)}
    </section>
    <section className="panel meeting-detail-panel">
-    {!selected?<div className="meeting-empty"><CalendarClock size={26}/><b>Выберите встречу</b><span>Или создайте новую, чтобы отправить приглашения.</span></div>:<>
+    {!selected&&<div className="meeting-empty"><CalendarClock size={26}/><b>Выберите встречу</b><span>Или создайте новую, чтобы отправить приглашения.</span></div>}<AnimatedCollapse active={Boolean(selected)}>{selected&&<>
      <div className="panel-heading"><div><h2>{selected.is_participant?selected.title:'Встреча'}</h2>{selected.is_participant&&selected.purpose&&<p className="muted">{selected.purpose}</p>}</div>{selected.is_participant&&<span className="meeting-status">{new Date(selected.starts_at)<=new Date()&&new Date(selected.ends_at)>new Date()?'Идёт':new Date(selected.ends_at)<=new Date()?'Завершена':selected.status==='scheduled'?'Запланирована':'Отменена'}</span>}</div>
      <div className="meeting-time-card"><Clock size={16}/><div><b>{formatMeetingTime(selected.starts_at)} — {formatMeetingTime(selected.ends_at)}</b><small>{Math.round((new Date(selected.ends_at).getTime()-new Date(selected.starts_at).getTime())/60000)} мин.</small></div></div>
      {selected.is_participant&&<MeetingLocation meeting={selected}/>}
@@ -70,7 +71,7 @@ export function MeetingsPage({user}:{user:User}){
      {canRespond(selected)&&<div className="meeting-response-actions"><b>Ваш ответ</b><div><button className="button primary" disabled={respond.isPending} onClick={()=>sendResponse(selected,'attending')}><Check size={14}/> Буду</button><button className="button secondary" disabled={respond.isPending} onClick={()=>sendResponse(selected,'not_attending')}>Не буду</button><button className="button secondary" onClick={()=>beginProposal(selected)}>Предложить другое время</button></div></div>}
      {canRespond(selected)&&responseMeeting===selected.id&&<div className="meeting-proposal-form"><label>Предлагаемое начало<DateTimePicker value={proposedStart} onChange={setProposedStart}/></label><label>Предлагаемое окончание<DateTimePicker value={proposedEnd} min={proposedStart} onChange={setProposedEnd}/></label><label>Комментарий<input value={responseComment} onChange={e=>setResponseComment(e.target.value)} maxLength={2000}/></label><div><button className="button secondary" onClick={()=>setResponseMeeting('')}>Отмена</button><button className="button primary" disabled={!proposedStart||!proposedEnd||new Date(proposedStart).getTime()<=Date.now()||new Date(proposedEnd)<=new Date(proposedStart)||respond.isPending} onClick={()=>sendResponse(selected,'time_proposed')}>Отправить предложение</button></div></div>}
      {(respond.error||acceptProposal.error||reschedule.error)&&<p className="form-error">{(respond.error||acceptProposal.error||reschedule.error)?.message}</p>}
-    </>}
+    </>}</AnimatedCollapse>
    </section>
   </div>
  </div>

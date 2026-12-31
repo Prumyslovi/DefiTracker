@@ -7,6 +7,7 @@ import {DateTimePicker} from '../../shared/ui/DateTimePicker'
 import {MeetingLocation} from './MeetingLocation'
 import {responseLabels} from './MeetingParticipants'
 import {MeetingResultEditor} from './MeetingResultEditor'
+import {AnimatedCollapse} from '../../shared/ui/AnimatedCollapse'
 import {NoteBody} from '../notes/NotesWindowHost'
 import {MeetingCreateDialog,localDateTime} from './MeetingCreateDialog'
 
@@ -47,7 +48,7 @@ function PublicMeetingCard({token,meeting,onChanged}:{token:string;meeting:Publi
    <button type="button" className="button secondary small" onClick={beginTime}>Предложить перенос</button></>}</div>}
   {upcoming&&editTime&&<div className="meeting-proposal-form"><label>Начало<DateTimePicker value={start} onChange={setStart}/></label><label>Окончание<DateTimePicker value={end} min={start} onChange={setEnd}/></label>{!organizer&&<label>Комментарий<input value={comment} maxLength={2000} onChange={e=>setComment(e.target.value)}/></label>}<div><button type="button" className="button secondary" onClick={()=>setEditTime(false)}>Отмена</button><button type="button" className="button primary" disabled={!validTime||action.isPending} onClick={()=>action.mutate(async()=>{const times={starts_at:new Date(start).toISOString(),ends_at:new Date(end).toISOString()};if(organizer)await api.reschedulePublicMeeting(token,meeting.id,times);else await api.respondPublicMeeting(token,meeting.id,{response:'time_proposed',proposed_start_at:times.starts_at,proposed_end_at:times.ends_at,comment});setEditTime(false)})}>{organizer?'Перенести встречу':'Отправить предложение'}</button></div></div>}
   <button type="button" className="button secondary small" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?'Скрыть участников':'Участники и подробности'}</button>
-  {open&&<MeetingResultEditor meeting={meeting} organizer={organizer} save={input=>api.savePublicMeetingResult(token,meeting.id,input)} onSaved={onChanged} onApprove={organizer&&upcoming?(kind,id)=>action.mutate(()=>api.acceptPublicMeetingProposal(token,meeting.id,kind,id)):undefined}/>}
+  <AnimatedCollapse active={open}>{open&&<MeetingResultEditor meeting={meeting} organizer={organizer} save={input=>api.savePublicMeetingResult(token,meeting.id,input)} onSaved={onChanged} onApprove={organizer&&upcoming?(kind,id)=>action.mutate(()=>api.acceptPublicMeetingProposal(token,meeting.id,kind,id)):undefined}/>}</AnimatedCollapse>
   {action.error&&<p className="form-error">{action.error.message}</p>}
  </article>
 }
