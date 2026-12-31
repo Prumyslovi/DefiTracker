@@ -2851,3 +2851,5 @@ input[type=checkbox]:disabled{opacity:.55;cursor:not-allowed}
 
 .meeting-calendar-scroll-hint{display:none;margin:0;color:var(--text-muted);font-size:12px}
 @media(max-width:850px){.meeting-calendar-scroll-hint{display:block}}
+
+.meeting-create-panel>.meeting-create-error{flex:none;max-height:25vh;overflow:auto;margin:8px 16px;overflow-wrap:anywhere}
