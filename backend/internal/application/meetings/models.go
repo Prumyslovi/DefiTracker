@@ -130,3 +130,13 @@ type PublicDirectory struct {
 	Internal   []SubmitterOption `json:"internal"`
 	Submitters []SubmitterOption `json:"submitters"`
 }
+
+// ScheduleConflict описывает первую найденную занятую встречу.
+type ScheduleConflict struct {
+	Title       string    `json:"title"`
+	StartsAt    time.Time `json:"starts_at"`
+	EndsAt      time.Time `json:"ends_at"`
+	Participant string    `json:"participant"`
+}
+
+func (c *ScheduleConflict) Error() string { return "пересечение встреч" }

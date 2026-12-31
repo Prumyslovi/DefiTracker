@@ -98,7 +98,10 @@ async function request<T>(path:string, init:RequestInit = {}, retry=true):Promis
         serverError: typeof body.error === 'string' ? body.error : undefined,
       },
     })
-    const message = typeof body.error === 'string' ? (ERROR_TRANSLATIONS[body.error] ?? 'Не удалось выполнить запрос. Проверьте данные и повторите попытку.') : 'Не удалось выполнить запрос. Проверьте подключение и повторите попытку.'
+    const conflict=body.conflict
+    const overlap=conflict&&typeof conflict.title==='string'&&typeof conflict.participant==='string'&&typeof conflict.starts_at==='string'&&typeof conflict.ends_at==='string'
+    const localDate=(value:string)=>new Date(value).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'})
+    const message = overlap ? 'Участник '+conflict.participant+' уже занят: «'+conflict.title+'», '+localDate(conflict.starts_at)+' — '+localDate(conflict.ends_at)+'. Измените время или отмените создание.' : typeof body.error === 'string' ? (ERROR_TRANSLATIONS[body.error] ?? 'Не удалось выполнить запрос. Проверьте данные и повторите попытку.') : 'Не удалось выполнить запрос. Проверьте подключение и повторите попытку.'
     const error = new Error(message) as Error & {status:number; requestId?:string}
     error.status=response.status; error.requestId=requestId; if(typeof window!=='undefined')window.dispatchEvent(new CustomEvent('defitracker:toast',{detail:{message}})); throw error
   }

@@ -118,6 +118,13 @@ func (r *MeetingRepository) create(ctx context.Context, actor, token string, in 
 			in.SubmitterIDs = append(in.SubmitterIDs, submitterActor)
 		}
 	}
+	viewer := actor
+	if submitterActor != "" {
+		viewer = "submitter:" + submitterActor
+	}
+	if err = checkScheduleConflict(ctx, tx, viewer, "", in.InternalParticipantIDs, in.SubmitterIDs, in.StartsAt, in.EndsAt); err != nil {
+		return nil, err
+	}
 	err = tx.QueryRow(ctx, `INSERT INTO meetings(title,purpose,description,starts_at,ends_at,created_by,created_by_submitter,location_type,location_details) VALUES($1,$2,$3,$4,$5,NULLIF($6,'')::uuid,NULLIF($7,'')::uuid,$8,$9) RETURNING id::text`, in.Title, in.Purpose, in.Description, in.StartsAt, in.EndsAt, actor, submitterActor, in.LocationType, in.LocationDetails).Scan(&id)
 	if err != nil {
 		return nil, fmt.Errorf("создание встречи: %w", err)
@@ -303,6 +310,9 @@ func (r *MeetingRepository) RespondInternal(ctx context.Context, userID, meeting
 		return err
 	}
 	defer tx.Rollback(ctx)
+	if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(174329881, 1)`); err != nil {
+		return err
+	}
 	var creator, title string
 	err = tx.QueryRow(ctx, `SELECT COALESCE(m.created_by::text,'submitter:'||m.created_by_submitter::text),m.title FROM meetings m JOIN meeting_internal_participants p ON p.meeting_id=m.id WHERE m.id=$1 AND p.user_id=$2 AND m.status='scheduled' AND m.starts_at>NOW()`, meetingID, userID).Scan(&creator, &title)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -310,6 +320,15 @@ func (r *MeetingRepository) RespondInternal(ctx context.Context, userID, meeting
 	}
 	if err != nil {
 		return err
+	}
+	if in.Response != "not_attending" {
+		var start, end time.Time
+		if err = tx.QueryRow(ctx, `SELECT starts_at,ends_at FROM meetings WHERE id=$1`, meetingID).Scan(&start, &end); err != nil {
+			return err
+		}
+		if err = checkScheduleConflict(ctx, tx, userID, meetingID, []string{userID}, nil, start, end); err != nil {
+			return err
+		}
 	}
 	tag, err := tx.Exec(ctx, `UPDATE meeting_internal_participants SET response=$3,proposed_start_at=$4,proposed_end_at=$5,response_comment=$6,responded_at=NOW() WHERE meeting_id=$1 AND user_id=$2`, meetingID, userID, in.Response, in.ProposedStartAt, in.ProposedEndAt, in.Comment)
 	if err != nil {
@@ -341,6 +360,9 @@ func (r *MeetingRepository) RespondSubmitter(ctx context.Context, tokenHash, mee
 		return err
 	}
 	defer tx.Rollback(ctx)
+	if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(174329881, 1)`); err != nil {
+		return err
+	}
 	var creator, title, submitterID string
 	err = tx.QueryRow(ctx, `SELECT COALESCE(m.created_by::text,'submitter:'||m.created_by_submitter::text),m.title,s.id::text FROM meetings m JOIN meeting_submitter_participants p ON p.meeting_id=m.id JOIN helpdesk_submitters s ON s.id=p.submitter_id WHERE m.id=$1 AND s.is_active=TRUE AND (s.access_token_hash=$2 OR EXISTS(SELECT 1 FROM helpdesk_submitter_token_history h WHERE h.submitter_id=s.id AND h.token_hash=$2)) AND m.status='scheduled' AND m.starts_at>NOW()`, meetingID, tokenHash).Scan(&creator, &title, &submitterID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -348,6 +370,15 @@ func (r *MeetingRepository) RespondSubmitter(ctx context.Context, tokenHash, mee
 	}
 	if err != nil {
 		return err
+	}
+	if in.Response != "not_attending" {
+		var start, end time.Time
+		if err = tx.QueryRow(ctx, `SELECT starts_at,ends_at FROM meetings WHERE id=$1`, meetingID).Scan(&start, &end); err != nil {
+			return err
+		}
+		if err = checkScheduleConflict(ctx, tx, "submitter:"+submitterID, meetingID, nil, []string{submitterID}, start, end); err != nil {
+			return err
+		}
 	}
 	tag, err := tx.Exec(ctx, `UPDATE meeting_submitter_participants SET response=$3,proposed_start_at=$4,proposed_end_at=$5,response_comment=$6,responded_at=NOW() WHERE meeting_id=$1 AND submitter_id=$2`, meetingID, submitterID, in.Response, in.ProposedStartAt, in.ProposedEndAt, in.Comment)
 	if err != nil {
@@ -461,6 +492,10 @@ func (r *MeetingRepository) changeMeetingTime(ctx context.Context, actorID, meet
 		return err
 	}
 	defer tx.Rollback(ctx)
+	// Общая блокировка упорядочивает создания и переносы до блокировки строк.
+	if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(174329881, 1)`); err != nil {
+		return err
+	}
 	var organizerID, title string
 	err = tx.QueryRow(ctx, `SELECT COALESCE(created_by::text,'submitter:'||created_by_submitter::text),title FROM meetings WHERE id=$1 AND status='scheduled' AND starts_at>NOW() FOR UPDATE`, meetingID).Scan(&organizerID, &title)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -489,6 +524,13 @@ func (r *MeetingRepository) changeMeetingTime(ctx context.Context, actorID, meet
 	}
 	if !startsAt.After(time.Now()) || !endsAt.After(startsAt) {
 		return meetingapp.ErrConflict
+	}
+	var internalIDs, submitterIDs []string
+	if err = tx.QueryRow(ctx, `SELECT ARRAY(SELECT user_id::text FROM meeting_internal_participants WHERE meeting_id=$1 AND response<>'not_attending'),ARRAY(SELECT submitter_id::text FROM meeting_submitter_participants WHERE meeting_id=$1 AND response<>'not_attending')`, meetingID).Scan(&internalIDs, &submitterIDs); err != nil {
+		return err
+	}
+	if err = checkScheduleConflict(ctx, tx, actorID, meetingID, internalIDs, submitterIDs, startsAt, endsAt); err != nil {
+		return err
 	}
 	if _, err = tx.Exec(ctx, `UPDATE meetings SET starts_at=$2,ends_at=$3,updated_at=NOW() WHERE id=$1`, meetingID, startsAt, endsAt); err != nil {
 		return err
@@ -606,4 +648,34 @@ func (r *MeetingRepository) SaveResult(ctx context.Context, actorID, meetingID s
 		}
 	}
 	return tx.Commit(ctx)
+}
+
+// checkScheduleConflict вызывается под транзакционной блокировкой планирования.
+// Название раскрывается лишь участнику существующей встречи.
+func checkScheduleConflict(ctx context.Context, tx pgx.Tx, viewer, excluded string, users, submitters []string, start, end time.Time) error {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(174329881, 1)`); err != nil {
+		return err
+	}
+	var conflict meetingapp.ScheduleConflict
+	err := tx.QueryRow(ctx, `
+ SELECT CASE WHEN EXISTS(SELECT 1 FROM meeting_internal_participants x WHERE x.meeting_id=m.id AND x.user_id::text=$6)
+ OR EXISTS(SELECT 1 FROM meeting_submitter_participants x WHERE x.meeting_id=m.id AND 'submitter:'||x.submitter_id::text=$6)
+ THEN m.title ELSE 'Встреча' END,m.starts_at,m.ends_at,p.name
+ FROM meetings m
+ JOIN LATERAL (
+ SELECT u.last_name||' '||u.first_name AS name FROM meeting_internal_participants q JOIN users u ON u.id=q.user_id
+ WHERE q.meeting_id=m.id AND q.response<>'not_attending' AND q.user_id::text=ANY($3::text[])
+ UNION ALL
+ SELECT h.last_name||' '||h.first_name FROM meeting_submitter_participants q JOIN helpdesk_submitters h ON h.id=q.submitter_id
+ WHERE q.meeting_id=m.id AND q.response<>'not_attending' AND q.submitter_id::text=ANY($4::text[])
+ ) p ON TRUE
+ WHERE m.status='scheduled' AND m.starts_at<$2 AND m.ends_at>$1 AND m.id::text<>$5
+ ORDER BY m.starts_at,m.id LIMIT 1`, start, end, users, submitters, excluded, viewer).Scan(&conflict.Title, &conflict.StartsAt, &conflict.EndsAt, &conflict.Participant)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("проверка пересечений встреч: %w", err)
+	}
+	return &conflict
 }

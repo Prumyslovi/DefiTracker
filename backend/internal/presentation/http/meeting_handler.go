@@ -125,6 +125,11 @@ func (h *MeetingHandler) RespondSubmitter(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 func meetingError(c *gin.Context, err error) {
+	var conflict *meetingapp.ScheduleConflict
+	if errors.As(err, &conflict) {
+		c.JSON(http.StatusConflict, gin.H{"error": "Пересечение встреч", "conflict": conflict})
+		return
+	}
 	switch {
 	case errors.Is(err, meetingapp.ErrInvalidInput):
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Проверьте данные встречи и время её проведения."})
