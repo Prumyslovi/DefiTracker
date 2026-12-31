@@ -2791,3 +2791,9 @@ input[type=checkbox]:disabled{opacity:.55;cursor:not-allowed}
 .dashboard-work-widget>.dashboard-work-row{width:100%;min-width:0}
 .dashboard-work-widget,.employee-load-objects{animation:date-pop-in 180ms ease-out}
 @media(prefers-reduced-motion:reduce){.dashboard-work-widget,.employee-load-objects{animation:none}}
+
+/* Единое поле даты и времени и устойчивое превью изображения профиля. */
+.app-datetime-picker{display:block;width:100%}
+.datetime-popover-time{display:grid;gap:6px;padding:8px 0}
+.profile-avatar-row>.avatar{width:64px;height:64px;min-width:64px;min-height:64px;aspect-ratio:1;border-radius:50%}
+.profile-avatar-row>.avatar>img{display:block;aspect-ratio:1;border-radius:50%;object-fit:cover}
