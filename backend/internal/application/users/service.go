@@ -59,7 +59,11 @@ func (s *Service) UpdateProfile(ctx context.Context,id string,in ProfileInput)(*
 	in.LastName=strings.TrimSpace(in.LastName)
 	if !validEmail(in.Email)||in.FirstName==""||in.LastName==""||
 		len(in.FirstName)>100||len(in.LastName)>100{return nil,ErrInvalidInput}
-	return s.repo.UpdateProfile(ctx,id,in.Email,in.FirstName,in.LastName)
+	if in.Availability!=nil && *in.Availability!="available" && *in.Availability!="busy" && *in.Availability!="away" {return nil,ErrInvalidInput}
+ if in.Avatar!=nil && *in.Avatar!="" {
+  avatar,err:=normalizeAvatar(*in.Avatar);if err!=nil{return nil,err};in.Avatar=&avatar
+ }
+ return s.repo.UpdateProfile(ctx,id,in.Email,in.FirstName,in.LastName,in.Availability,in.Avatar)
 }
 
 func (s *Service) UpdateAccess(ctx context.Context,id,role string,active *bool)(*User,error) {

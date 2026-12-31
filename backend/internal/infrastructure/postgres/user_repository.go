@@ -24,7 +24,7 @@ func NewUserRepository(pool *pgxpool.Pool) *UserRepository {
 func (r *UserRepository) FindByEmail(ctx context.Context, email string) (*domain.User, error) {
 	const query = `
 		SELECT id::text, email, password_hash, first_name, last_name,
-			avatar_path, role::text, is_active, created_at, updated_at
+			avatar_path, availability, role::text, is_active, created_at, updated_at
 		FROM users
 		WHERE lower(email) = lower($1)
 		LIMIT 1
@@ -32,7 +32,7 @@ func (r *UserRepository) FindByEmail(ctx context.Context, email string) (*domain
 	user := &domain.User{}
 	err := r.pool.QueryRow(ctx, query, email).Scan(
 		&user.ID, &user.Email, &user.PasswordHash, &user.FirstName,
-		&user.LastName, &user.AvatarPath, &user.Role, &user.IsActive,
+		&user.LastName, &user.AvatarPath, &user.Availability, &user.Role, &user.IsActive,
 		&user.CreatedAt, &user.UpdatedAt,
 	)
 	if err != nil {
@@ -47,7 +47,7 @@ func (r *UserRepository) FindByEmail(ctx context.Context, email string) (*domain
 func (r *UserRepository) FindByID(ctx context.Context, userID string) (*domain.User, error) {
 	const query = `
 		SELECT id::text, email, password_hash, first_name, last_name,
-			avatar_path, role::text, is_active, created_at, updated_at
+			avatar_path, availability, role::text, is_active, created_at, updated_at
 		FROM users
 		WHERE id = $1
 		LIMIT 1
@@ -55,7 +55,7 @@ func (r *UserRepository) FindByID(ctx context.Context, userID string) (*domain.U
 	user := &domain.User{}
 	err := r.pool.QueryRow(ctx, query, userID).Scan(
 		&user.ID, &user.Email, &user.PasswordHash, &user.FirstName,
-		&user.LastName, &user.AvatarPath, &user.Role, &user.IsActive,
+		&user.LastName, &user.AvatarPath, &user.Availability, &user.Role, &user.IsActive,
 		&user.CreatedAt, &user.UpdatedAt,
 	)
 	if err != nil {
@@ -146,13 +146,13 @@ func (r *UserRepository) RotateRefreshSession(
 	user := &domain.User{}
 	err = tx.QueryRow(ctx, `
 		SELECT id::text, email, password_hash, first_name, last_name,
-			avatar_path, role::text, is_active, created_at, updated_at
+			avatar_path, availability, role::text, is_active, created_at, updated_at
 		FROM users
 		WHERE id = $1
 		FOR UPDATE
 	`, userID).Scan(
 		&user.ID, &user.Email, &user.PasswordHash, &user.FirstName,
-		&user.LastName, &user.AvatarPath, &user.Role, &user.IsActive,
+		&user.LastName, &user.AvatarPath, &user.Availability, &user.Role, &user.IsActive,
 		&user.CreatedAt, &user.UpdatedAt,
 	)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {

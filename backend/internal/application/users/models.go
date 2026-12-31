@@ -8,6 +8,7 @@ type User struct {
 	FirstName string    `json:"first_name"`
 	LastName  string    `json:"last_name"`
 	AvatarPath *string  `json:"avatar_path,omitempty"`
+	Availability string `json:"availability"`
 	Role      string    `json:"role"`
 	IsActive  bool      `json:"is_active"`
 	CreatedAt time.Time `json:"created_at"`
@@ -22,6 +23,8 @@ type CreateInput struct {
 }
 
 type ProfileInput struct {
+	Availability *string
+	Avatar *string
 	Email string
 	FirstName string
 	LastName string

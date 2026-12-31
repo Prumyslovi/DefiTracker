@@ -134,3 +134,8 @@ func(h *HelpdeskHandler)DeleteAttachment(c *gin.Context) {
 
 func helpdeskError(c *gin.Context,err error){switch{case errors.Is(err,hd.ErrNotFound):c.JSON(404,gin.H{"error":"helpdesk item not found"});case errors.Is(err,hd.ErrInvalidInput):c.JSON(400,gin.H{"error":"invalid helpdesk input"});case errors.Is(err,hd.ErrConflict):c.JSON(409,gin.H{"error":"helpdesk transition conflict"});default:c.JSON(500,gin.H{"error":"helpdesk operation failed"})}}
 var _ = http.StatusOK
+
+func(h *HelpdeskHandler)DeactivateSubmitter(c *gin.Context){
+ if err:=h.service.DeactivateSubmitter(c.Request.Context(),c.Param("id"),c.GetString("user_id"));err!=nil{helpdeskError(c,err);return}
+ c.Status(204)
+}

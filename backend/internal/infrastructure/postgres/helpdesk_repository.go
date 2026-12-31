@@ -36,7 +36,7 @@ func(r *HelpdeskRepository)CreateSubmitter(ctx context.Context,first,last,dept,h
 func(r *HelpdeskRepository)RotateSubmitterToken(ctx context.Context,id,hash string,ciphertext []byte)error{
  tx,err:=r.pool.Begin(ctx);if err!=nil{return err};defer tx.Rollback(ctx)
  var oldHash string
- if err=tx.QueryRow(ctx,`SELECT access_token_hash FROM helpdesk_submitters WHERE id=$1 FOR UPDATE`,id).Scan(&oldHash);err==pgx.ErrNoRows{return hd.ErrNotFound}else if err!=nil{return err}
+ if err=tx.QueryRow(ctx,`SELECT access_token_hash FROM helpdesk_submitters WHERE id=$1 AND is_active=TRUE FOR UPDATE`,id).Scan(&oldHash);err==pgx.ErrNoRows{return hd.ErrNotFound}else if err!=nil{return err}
  if _,err=tx.Exec(ctx,`INSERT INTO helpdesk_submitter_token_history(submitter_id,token_hash) VALUES($1,$2) ON CONFLICT DO NOTHING`,id,oldHash);err!=nil{return err}
  if _,err=tx.Exec(ctx,`UPDATE helpdesk_submitters SET access_token_hash=$2,access_token_ciphertext=$3 WHERE id=$1`,id,hash,ciphertext);err!=nil{return err}
  return tx.Commit(ctx)
@@ -205,3 +205,12 @@ func(r *HelpdeskRepository)ProcessDueReminders(ctx context.Context)(int64,error)
  if err!=nil{return 0,err};if err=tx.Commit(ctx);err!=nil{return 0,err};return tag.RowsAffected(),nil
 }
 var _ hd.Repository=(*HelpdeskRepository)(nil)
+
+func(r *HelpdeskRepository)DeactivateSubmitter(ctx context.Context,id,actor string)error{
+ tx,err:=r.pool.Begin(ctx);if err!=nil{return err};defer tx.Rollback(ctx)
+ tag,err:=tx.Exec(ctx,`UPDATE helpdesk_submitters SET is_active=FALSE,access_token_ciphertext=NULL,updated_at=NOW() WHERE id=$1 AND is_active=TRUE`,id)
+ if err!=nil{return err};if tag.RowsAffected()==0{return hd.ErrNotFound}
+ if _,err=tx.Exec(ctx,`DELETE FROM helpdesk_submitter_token_history WHERE submitter_id=$1`,id);err!=nil{return err}
+ if _,err=tx.Exec(ctx,`INSERT INTO auth_events(user_id,event_type,success,details) VALUES($1,'helpdesk_submitter_deactivated',TRUE,jsonb_build_object('submitter_id',$2::text))`,actor,id);err!=nil{return err}
+ return tx.Commit(ctx)
+}

@@ -26,3 +26,9 @@ func(s *Service)Events(ctx context.Context,id string)([]Event,error){if !domain.
 func(s *Service)PublicNotifications(ctx context.Context,hash string)([]Notification,error){return s.repo.PublicNotifications(ctx,hash)}
 func(s *Service)MarkPublicNotificationsRead(ctx context.Context,hash string)error{return s.repo.MarkPublicNotificationsRead(ctx,hash)}
 func(s *Service)ProcessDueReminders(ctx context.Context)(int64,error){return s.repo.ProcessDueReminders(ctx)}
+
+// Деактивация сохраняет исторические связи сотрудника, но отзывает все ссылки.
+func(s *Service)DeactivateSubmitter(ctx context.Context,id,actor string)error{
+ if !domain.ValidUUID(id)||!domain.ValidUUID(actor){return ErrInvalidInput}
+ return s.repo.DeactivateSubmitter(ctx,id,actor)
+}

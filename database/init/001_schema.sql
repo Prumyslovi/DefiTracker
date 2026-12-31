@@ -66,6 +66,7 @@ CREATE TABLE users (
     first_name VARCHAR(100) NOT NULL,
     last_name VARCHAR(100) NOT NULL,
     avatar_path TEXT,
+    availability VARCHAR(16) NOT NULL DEFAULT 'available' CHECK (availability IN ('available','busy','away')),
 
     role user_role NOT NULL DEFAULT 'user',
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
@@ -737,17 +738,22 @@ CREATE TABLE IF NOT EXISTS meetings (
     purpose TEXT NOT NULL DEFAULT '',
     description TEXT NOT NULL DEFAULT '',
     outcome TEXT NOT NULL DEFAULT '',
+    location_type VARCHAR(16) NOT NULL DEFAULT '' CHECK (location_type IN ('','place','call','video')),
+    location_details VARCHAR(1000) NOT NULL DEFAULT '',
     starts_at TIMESTAMPTZ NOT NULL,
     ends_at TIMESTAMPTZ NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'scheduled'
         CHECK (status IN ('scheduled','cancelled','completed')),
-    created_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    created_by UUID REFERENCES users(id) ON DELETE RESTRICT,
+    created_by_submitter UUID REFERENCES helpdesk_submitters(id) ON DELETE RESTRICT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CHECK (ends_at > starts_at)
+    CHECK (ends_at > starts_at),
+    CONSTRAINT meetings_organizer_check CHECK (num_nonnulls(created_by,created_by_submitter)=1)
 );
 CREATE INDEX IF NOT EXISTS idx_meetings_time ON meetings(starts_at,ends_at) WHERE status='scheduled';
 CREATE INDEX IF NOT EXISTS idx_meetings_creator ON meetings(created_by,starts_at DESC);
+CREATE INDEX IF NOT EXISTS idx_meetings_submitter_creator ON meetings(created_by_submitter,starts_at DESC);
 
 CREATE TABLE IF NOT EXISTS meeting_internal_participants (
     meeting_id UUID NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
@@ -815,4 +821,4 @@ CREATE TABLE IF NOT EXISTS helpdesk_submitter_token_history (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (submitter_id,token_hash)
 );
-GRANT SELECT,INSERT ON helpdesk_submitter_token_history TO defitracker_app;
+GRANT SELECT,INSERT,DELETE ON helpdesk_submitter_token_history TO defitracker_app;

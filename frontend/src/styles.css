@@ -2500,7 +2500,7 @@ button.task-calendar-more:hover{background:color-mix(in srgb,var(--accent) 21%,t
   min-width:0;
   min-height:0;
   box-sizing:border-box;
-  overflow:hidden;
+  overflow:auto;
 }
 .report-director-modal .director-report-editor{
   display:flex;
@@ -2644,12 +2644,12 @@ button.task-calendar-more:hover{background:color-mix(in srgb,var(--accent) 21%,t
 /* Область редактора месячного отчёта: отдельная обёртка TipTap и редактируемый текст. */
 .report-director-modal.create-dialog .director-report-editor{
   display:flex!important;
-  flex:0 0 310px!important;
+  flex:1 1 260px!important;
   flex-direction:column!important;
   width:100%!important;
-  height:310px!important;
+  height:auto!important;
   min-width:0!important;
-  min-height:0!important;
+  min-height:260px!important;
   overflow:hidden!important;
 }
 .report-director-modal.create-dialog .director-report-editor>.notes-rich-editor{
@@ -2693,7 +2693,72 @@ button.task-calendar-more:hover{background:color-mix(in srgb,var(--accent) 21%,t
 }
 @media(max-width:760px){
   .report-director-modal.create-dialog .director-report-editor{
-    flex-basis:310px!important;
-    height:310px!important;
+    flex-basis:260px!important;
+    height:auto!important;
   }
 }
+
+/* История использует существующую колонку карточки задачи. */
+.history-item>div{min-width:0;overflow-wrap:anywhere;display:grid;gap:4px}
+.history-actor,.history-details{font-size:12px;line-height:1.45;color:var(--text);white-space:normal}
+
+/* Общий компонент аватарки: размер задаётся существующими классами avatar/small-avatar. */
+.user-avatar{position:relative;overflow:visible;flex:none}
+.user-avatar>img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.avatar-availability{position:absolute;right:-2px;bottom:-2px;width:11px;height:11px;border:2px solid var(--surface);border-radius:50%;background:var(--text-muted)}
+.avatar-availability.available{background:var(--success,#35B58A)}
+.avatar-availability.busy{background:var(--danger)}
+.profile-avatar-row{display:flex;align-items:center;gap:14px;min-width:0}
+.profile-avatar-row>.avatar{width:64px;height:64px;font-size:24px}
+.profile-avatar-row>div{display:grid;gap:6px;min-width:0}
+.profile-avatar-upload{position:relative;width:fit-content;cursor:pointer}
+.profile-avatar-upload input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.notification-toast{width:min(420px,calc(100vw - 32px));min-width:0}
+.notification-toast b{font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.notification-toast small{font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+
+/* Общие поля выбора и флажки, цвета и размеры наследуются от темы. */
+.app-select{position:relative;min-width:0;width:100%}
+.app-select-trigger{justify-content:space-between;font:inherit}
+.app-select-trigger>span{min-width:0;flex:1}
+.app-select-trigger[aria-expanded=true]>svg{transform:rotate(180deg)}
+.app-select-trigger>svg{transition:transform 180ms var(--ease-ui)}
+.app-select-popover{z-index:1500;display:flex;flex-direction:column;gap:6px;min-width:0;overflow:hidden;padding:7px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:8px;box-shadow:var(--shadow);animation:date-pop-in 180ms ease-out}
+.app-select-search{display:flex;align-items:center;gap:7px;padding:3px 6px;border:1px solid var(--border);border-radius:6px;background:var(--surface-2)}
+.app-select-search input{width:100%;min-width:0;border:0!important;background:transparent!important;box-shadow:none!important;padding:5px!important;color:var(--text)}
+.app-select-options{display:grid;min-height:0;overflow:auto;overscroll-behavior:contain}
+.app-select-options>button{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-width:0;min-height:34px;padding:8px;text-align:left;background:transparent;color:var(--text);border:0;border-radius:6px}
+.app-select-options>button>span{min-width:0;overflow-wrap:anywhere}
+.app-select-options>button>svg{flex:none;color:var(--accent)}
+.app-select-options>button:hover,.app-select-options>button:focus-visible,.app-select-options>button[aria-selected=true]{background:var(--surface-3)}
+.app-select-options>p{margin:8px}
+input[type=checkbox]{appearance:none;-webkit-appearance:none;display:inline-grid;place-content:center;flex:none;width:16px;height:16px;min-width:16px;padding:0!important;border:1px solid var(--border);border-radius:4px;background:var(--surface-2);vertical-align:middle;cursor:pointer;transition:background 160ms ease,border-color 160ms ease;box-shadow:none}
+input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
+input[type=checkbox]:checked::after{content:'';width:8px;height:4px;border-left:2px solid white;border-bottom:2px solid white;transform:rotate(-45deg) translateY(-1px)}
+input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=checkbox]:disabled{opacity:.55;cursor:not-allowed}
+.notes-toolbar-select.app-select{width:auto;min-width:100px}
+.notes-toolbar-select .app-select-trigger{min-height:30px;padding:4px 8px}
+@media(prefers-reduced-motion:reduce){.app-select-popover{animation:none}.app-select-trigger>svg,input[type=checkbox]{transition:none}}
+.meeting-location{display:grid;min-width:0;gap:4px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;overflow-wrap:anywhere}
+.meeting-location a{color:var(--accent);text-decoration:underline}
+.meeting-picker-search{width:100%;min-width:0;margin:6px 0}
+.meeting-attendance-person{width:100%;min-width:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.meeting-attendance-person-name{flex:1 1 160px;min-width:0;overflow-wrap:anywhere}
+.meeting-attendance-control{flex:none}
+.public-meeting-invitation .meeting-attendance-person{display:flex;flex-wrap:wrap}
+.public-meeting-invitation .meeting-participant-section{width:100%;min-width:0}
+.app-time-fields,.app-month-picker{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:4px;min-width:0;width:100%}
+.app-month-picker{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px}
+.app-time-fields .app-select-trigger{padding:7px;gap:2px;min-width:0}
+.app-time-fields .app-select-trigger svg{width:12px}
+.app-datetime-picker{grid-template-columns:minmax(0,1fr) minmax(116px,auto)}
+.helpdesk-list-controls>.app-select{flex:1 1 190px;max-width:260px;min-width:150px}
+.notes-toolbar-select.app-select{border:0;padding:0;height:auto}
+.director-report-month{min-width:240px}
+.director-report-actions{flex-wrap:wrap}
+.report-director-modal.create-dialog>.director-report-dialog-body{display:flex;flex-direction:column;overflow:auto}
+.report-director-modal.create-dialog .director-report-panel{display:flex;flex:1 0 auto;flex-direction:column;min-height:100%;height:auto;overflow:visible}
+.director-report-panel> :not(.director-report-editor){flex-shrink:0}
+.notes-rich-toolbar .notes-toolbar-select .app-select-trigger{display:flex;align-items:center;justify-content:space-between;width:100%;height:30px;white-space:nowrap}
+@media(max-width:680px){.helpdesk-list-controls>.app-select{max-width:none;flex-basis:100%}.app-datetime-picker{grid-template-columns:minmax(0,1fr) minmax(116px,auto)}.director-report-month{min-width:0;width:100%}}

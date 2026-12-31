@@ -1,10 +1,11 @@
+export type Availability = 'available'|'busy'|'away'
 export type Role = 'admin' | 'user'
 export type TaskStatus = 'planned' | 'in_progress' | 'reassessment' | 'testing' | 'successful' | 'not_relevant'
 export type Priority = 'undefined' | 'low' | 'normal' | 'high' | 'critical'
 
 export interface User {
   id: string; email: string; first_name: string; last_name: string
-  role: Role; is_active: boolean; avatar_path?: string | null
+  role: Role; is_active: boolean; avatar_path?: string | null; availability?: Availability
 }
 export interface Task {
   id: string; title: string; description: string; type: 'standard' | 'regular'
@@ -23,7 +24,7 @@ export interface Comment {
 }
 export interface HistoryItem {
   id: string; type: string; old_value?: string; new_value?: string
-  reason?: string; actor_id?: string; created_at: string
+  reason?: string; actor_id?: string; actor_name?: string; created_at: string
 }
 export interface Notification {
   id: string; task_id?: string; request_id?: string; meeting_id?: string; type: string; title: string; message: string
@@ -90,13 +91,16 @@ export interface PublicHelpdeskRequest { id:string; title:string; impact:Helpdes
 export interface HelpdeskRequest { id:string; submitter_id:string; first_name:string; last_name:string; department:string; title:string; description:string; developer_note?:string; impact:'financial_risk'|'work_blocked'|'regulatory'|'time_optimization'|'work_convenience'; status:HelpdeskStatus; rejection_reason?:string; deferred_until?:string; next_reminder_at?:string; submitted_at:string; updated_at:string; tasks:HelpdeskTaskLink[]; attachments?:HelpdeskAttachment[] }
 export interface HelpdeskEvent { id:string; actor_id?:string; event_type:string; old_value?:string; new_value?:string; reason?:string; created_at:string }
 export interface HelpdeskNotification { id:string; request_id?:string; meeting_id?:string; title:string; message:string; created_at:string; read_at?:string }
+export type MeetingLocationType = ''|'place'|'call'|'video'
 export type MeetingResponse = 'pending'|'attending'|'not_attending'|'time_proposed'
 export interface MeetingParticipant { user_id:string; first_name:string; last_name:string; response:MeetingResponse; attended:boolean|null; proposed_start_at?:string; proposed_end_at?:string; response_comment?:string; responded_at?:string }
 export interface MeetingSubmitterParticipant { submitter_id:string; first_name:string; last_name:string; department:string; response:MeetingResponse; attended:boolean|null; proposed_start_at?:string; proposed_end_at?:string; response_comment?:string; responded_at?:string }
 export interface MeetingExternalParticipant { id:string; company:string; first_name:string; last_name:string; contact:string; attended:boolean|null }
-export interface Meeting { id:string; title:string; purpose:string; description:string; starts_at:string; ends_at:string; status:'scheduled'|'cancelled'|'completed'; created_by:string; created_at:string; updated_at:string; is_participant:boolean; outcome:string; internal_participants:MeetingParticipant[]; submitter_participants:MeetingSubmitterParticipant[]; external_participants:MeetingExternalParticipant[] }
-export interface MeetingCreateInput { title:string; purpose:string; description:string; starts_at:string; ends_at:string; internal_participant_ids:string[]; submitter_ids:string[]; external_participants:Omit<MeetingExternalParticipant,'id'|'attended'>[] }
+export interface Meeting { id:string; title:string; purpose:string; description:string; location_type:MeetingLocationType; location_details:string; created_by_submitter?:string; starts_at:string; ends_at:string; status:'scheduled'|'cancelled'|'completed'; created_by:string; created_at:string; updated_at:string; is_participant:boolean; outcome:string; internal_participants:MeetingParticipant[]; submitter_participants:MeetingSubmitterParticipant[]; external_participants:MeetingExternalParticipant[] }
+export interface MeetingCreateInput { title:string; purpose:string; description:string; location_type:MeetingLocationType; location_details:string; starts_at:string; ends_at:string; internal_participant_ids:string[]; submitter_ids:string[]; external_participants:Omit<MeetingExternalParticipant,'id'|'attended'>[] }
 export interface MeetingResponseInput { response:MeetingResponse; proposed_start_at?:string|null; proposed_end_at?:string|null; comment?:string }
 export interface MeetingRescheduleInput { starts_at:string; ends_at:string }
-export interface PublicMeeting { id:string; title:string; purpose:string; description:string; starts_at:string; ends_at:string; status:'scheduled'|'cancelled'; outcome:string; my_response:MeetingResponse; proposed_start_at?:string; proposed_end_at?:string; response_comment?:string; responded_at?:string }
+export interface PublicMeeting { id:string; title:string; purpose:string; description:string; location_type:MeetingLocationType; location_details:string; created_by:string; created_by_submitter?:string; is_organizer:boolean; internal_participants:MeetingParticipant[]; submitter_participants:MeetingSubmitterParticipant[]; external_participants:MeetingExternalParticipant[]; starts_at:string; ends_at:string; status:'scheduled'|'cancelled'|'completed'; outcome:string; my_response:MeetingResponse; proposed_start_at?:string; proposed_end_at?:string; response_comment?:string; responded_at?:string }
 
+
+export type MeetingPersonOption=Pick<User,'id'|'first_name'|'last_name'|'avatar_path'|'availability'> & {department?:string}

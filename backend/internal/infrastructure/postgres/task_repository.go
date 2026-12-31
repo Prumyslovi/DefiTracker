@@ -437,8 +437,8 @@ func (r *TaskRepository) History(ctx context.Context, actor string, admin bool, 
 	if err != nil { return nil, taskapp.ErrInvalidInput }
 	rows, err := r.pool.Query(ctx, `
 		SELECT e.id::text,e.event_type,COALESCE(e.old_value::text,''),COALESCE(e.new_value::text,''),
-			COALESCE(e.reason,''),e.actor_id::text,e.created_at
-		FROM task_events e
+			COALESCE(e.reason,''),e.actor_id::text,e.created_at,COALESCE(concat_ws(' ',u.last_name,u.first_name),'')
+		FROM task_events e LEFT JOIN users u ON u.id=e.actor_id
 		WHERE e.task_id=$1
 			AND EXISTS (SELECT 1 FROM tasks t WHERE t.id=$1 AND ($2::uuid IS NOT NULL AND $3::boolean IS NOT NULL))
 			AND ($4::timestamptz IS NULL OR (e.created_at,e.id)<($4,$5::uuid))
@@ -451,7 +451,7 @@ func (r *TaskRepository) History(ctx context.Context, actor string, admin bool, 
 	for rows.Next() {
 		var item taskapp.HistoryItem
 		var actorID *string
-		if err := rows.Scan(&item.ID,&item.Type,&item.OldValue,&item.NewValue,&item.Reason,&actorID,&item.CreatedAt); err != nil {
+		if err := rows.Scan(&item.ID,&item.Type,&item.OldValue,&item.NewValue,&item.Reason,&actorID,&item.CreatedAt,&item.ActorName); err != nil {
 			return nil, fmt.Errorf("scan task history: %w", err)
 		}
 		item.ActorID=actorID

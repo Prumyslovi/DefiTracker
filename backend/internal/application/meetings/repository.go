@@ -7,6 +7,9 @@ import (
 
 type Repository interface {
 	Create(context.Context,string,CreateInput)(*Meeting,error)
+ CreatePublic(context.Context,string,CreateInput)(*Meeting,error)
+ PublicDirectory(context.Context,string)(*PublicDirectory,error)
+ ResolvePublicActor(context.Context,string)(string,error)
 	List(context.Context,string)([]Meeting,error)
 	PublicList(context.Context,string)([]PublicMeeting,error)
 	ListSubmitters(context.Context)([]SubmitterOption,error)

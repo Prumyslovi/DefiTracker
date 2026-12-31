@@ -132,7 +132,9 @@ func loginResponse(result *authapp.LoginResult) gin.H {
 			"email":      result.User.Email,
 			"first_name": result.User.FirstName,
 			"last_name":  result.User.LastName,
-			"avatar":     result.User.AvatarPath,
+			"avatar_path": result.User.AvatarPath,
+			"availability": result.User.Availability,
+			"is_active": result.User.IsActive,
 			"role":       result.User.Role,
 		},
 	}

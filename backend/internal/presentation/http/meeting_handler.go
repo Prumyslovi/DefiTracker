@@ -77,3 +77,32 @@ func meetingError(c *gin.Context,err error){
 	default:c.JSON(http.StatusInternalServerError,gin.H{"error":"Не удалось выполнить действие со встречей."})
 	}
 }
+
+func(h *MeetingHandler)PublicCreate(c *gin.Context){
+ var in meetingapp.CreateInput
+ if err:=c.ShouldBindJSON(&in);err!=nil{meetingError(c,meetingapp.ErrInvalidInput);return}
+ // Не передаём несвязанные сведения из справочника в ответ.
+ item,err:=h.service.CreatePublic(c.Request.Context(),tokenHash(c.Param("token")),in)
+ if err!=nil{meetingError(c,err);return};c.JSON(http.StatusCreated,gin.H{"id":item.ID})
+}
+func(h *MeetingHandler)PublicDirectory(c *gin.Context){
+ item,err:=h.service.PublicDirectory(c.Request.Context(),tokenHash(c.Param("token")));if err!=nil{meetingError(c,err);return};c.JSON(http.StatusOK,item)
+}
+func(h *MeetingHandler)PublicAttendance(c *gin.Context){
+ var in meetingapp.AttendanceInput
+ if err:=c.ShouldBindJSON(&in);err!=nil{meetingError(c,meetingapp.ErrInvalidInput);return}
+ if err:=h.service.PublicAttendance(c.Request.Context(),tokenHash(c.Param("token")),c.Param("id"),in);err!=nil{meetingError(c,err);return};c.Status(http.StatusNoContent)
+}
+func(h *MeetingHandler)PublicOutcome(c *gin.Context){
+ var in struct{Outcome string `json:"outcome"`}
+ if err:=c.ShouldBindJSON(&in);err!=nil{meetingError(c,meetingapp.ErrInvalidInput);return}
+ if err:=h.service.PublicOutcome(c.Request.Context(),tokenHash(c.Param("token")),c.Param("id"),in.Outcome);err!=nil{meetingError(c,err);return};c.Status(http.StatusNoContent)
+}
+func(h *MeetingHandler)PublicReschedule(c *gin.Context){
+ var in struct{StartsAt time.Time `json:"starts_at"`;EndsAt time.Time `json:"ends_at"`}
+ if err:=c.ShouldBindJSON(&in);err!=nil{meetingError(c,meetingapp.ErrInvalidInput);return}
+ if err:=h.service.PublicReschedule(c.Request.Context(),tokenHash(c.Param("token")),c.Param("id"),in.StartsAt,in.EndsAt);err!=nil{meetingError(c,err);return};c.Status(http.StatusNoContent)
+}
+func(h *MeetingHandler)PublicAcceptProposal(c *gin.Context){
+ if err:=h.service.PublicAcceptProposal(c.Request.Context(),tokenHash(c.Param("token")),c.Param("id"),c.Param("participant_type"),c.Param("participant_id"));err!=nil{meetingError(c,err);return};c.Status(http.StatusNoContent)
+}

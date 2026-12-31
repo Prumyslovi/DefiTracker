@@ -1,3 +1,5 @@
+import {DatePicker} from '../../shared/ui/DatePicker'
+import {AppSelect} from '../../shared/ui/AppSelect'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -266,13 +268,13 @@ export function AnalyticsPage() {
   return <div className="page-stack analytics-page">
     <PageHeading title="Дашборд" subtitle="Текущая рабочая ситуация команды: задачи, сроки, встречи и обращения"/>
     <div className="analytics-toolbar">
-      <label><span>Сотрудник</span><select value={employee} onChange={event => setEmployee(event.target.value)}>
+      <label><span>Сотрудник</span><AppSelect value={employee} onChange={event => setEmployee(event.target.value)}>
         <option value="">Вся команда</option>{directory.data?.items.map(person => <option key={person.id} value={person.id}>{person.first_name} {person.last_name}</option>)}
-      </select></label>
-      <label><span>Период аналитики</span><select value={periodMode} onChange={event => setPeriodMode(event.target.value as typeof periodMode)}>
+      </AppSelect></label>
+      <label><span>Период аналитики</span><AppSelect value={periodMode} onChange={event => setPeriodMode(event.target.value as typeof periodMode)}>
         <option value="day">День</option><option value="week">Неделя</option><option value="two_weeks">Две недели</option><option value="month">Месяц</option><option value="custom">Произвольный период</option><option value="all">За всё время</option>
-      </select></label>
-      {periodMode === 'custom' && <><label><span>С даты</span><input type="date" value={customFrom} max={customTo} onChange={event => setCustomFrom(event.target.value)}/></label><label><span>По дату</span><input type="date" value={customTo} min={customFrom} onChange={event => setCustomTo(event.target.value)}/></label></>}
+      </AppSelect></label>
+      {periodMode === 'custom' && <><label><span>С даты</span><DatePicker value={customFrom} max={customTo} onChange={setCustomFrom}/></label><label><span>По дату</span><DatePicker value={customTo} min={customFrom} onChange={setCustomTo}/></label></>}
       <div className="analytics-period"><small>Период аналитики · московское время</small><b>{period.from} — {period.to}</b><small>Очереди задач и встреч показывают текущее состояние</small></div>
     </div>
 

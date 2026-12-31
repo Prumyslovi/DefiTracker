@@ -21,7 +21,7 @@ func NewUserManagementRepository(pool *pgxpool.Pool) *UserManagementRepository {
 
 func (r *UserManagementRepository) List(ctx context.Context, search string, limit, offset int) ([]userapp.User,error) {
 	rows,err:=r.pool.Query(ctx,`
-		SELECT id::text,email,first_name,last_name,avatar_path,role::text,is_active,created_at,updated_at
+		SELECT id::text,email,first_name,last_name,avatar_path,availability,role::text,is_active,created_at,updated_at
 		FROM users
 		WHERE $1='' OR email ILIKE '%'||$1||'%' OR first_name ILIKE '%'||$1||'%' OR last_name ILIKE '%'||$1||'%'
 		ORDER BY last_name,first_name,id LIMIT $2 OFFSET $3
@@ -31,7 +31,7 @@ func (r *UserManagementRepository) List(ctx context.Context, search string, limi
 	result:=make([]userapp.User,0,limit)
 	for rows.Next(){
 		var u userapp.User
-		if err:=rows.Scan(&u.ID,&u.Email,&u.FirstName,&u.LastName,&u.AvatarPath,&u.Role,&u.IsActive,&u.CreatedAt,&u.UpdatedAt);err!=nil{
+		if err:=rows.Scan(&u.ID,&u.Email,&u.FirstName,&u.LastName,&u.AvatarPath,&u.Availability,&u.Role,&u.IsActive,&u.CreatedAt,&u.UpdatedAt);err!=nil{
 			return nil,fmt.Errorf("scan user: %w",err)
 		}
 		result=append(result,u)
@@ -43,9 +43,9 @@ func (r *UserManagementRepository) List(ctx context.Context, search string, limi
 func (r *UserManagementRepository) Get(ctx context.Context,id string)(*domain.User,error) {
 	u:=&domain.User{}
 	err:=r.pool.QueryRow(ctx,`
-		SELECT id::text,email,password_hash,first_name,last_name,avatar_path,role::text,is_active,created_at,updated_at
+		SELECT id::text,email,password_hash,first_name,last_name,avatar_path,availability,role::text,is_active,created_at,updated_at
 		FROM users WHERE id=$1
-	`,id).Scan(&u.ID,&u.Email,&u.PasswordHash,&u.FirstName,&u.LastName,&u.AvatarPath,&u.Role,&u.IsActive,&u.CreatedAt,&u.UpdatedAt)
+	`,id).Scan(&u.ID,&u.Email,&u.PasswordHash,&u.FirstName,&u.LastName,&u.AvatarPath,&u.Availability,&u.Role,&u.IsActive,&u.CreatedAt,&u.UpdatedAt)
 	if errors.Is(err,pgx.ErrNoRows){return nil,userapp.ErrNotFound}
 	if err!=nil{return nil,fmt.Errorf("get user: %w",err)}
 	return u,nil
@@ -58,8 +58,8 @@ func (r *UserManagementRepository) Create(ctx context.Context,email,passwordHash
 	err=tx.QueryRow(ctx,`
 		INSERT INTO users(email,password_hash,first_name,last_name,role,is_active)
 		VALUES($1,$2,$3,$4,'user',TRUE)
-		RETURNING id::text,email,first_name,last_name,avatar_path,role::text,is_active,created_at,updated_at
-	`,email,passwordHash,firstName,lastName).Scan(&u.ID,&u.Email,&u.FirstName,&u.LastName,&u.AvatarPath,&u.Role,&u.IsActive,&u.CreatedAt,&u.UpdatedAt)
+		RETURNING id::text,email,first_name,last_name,avatar_path,availability,role::text,is_active,created_at,updated_at
+	`,email,passwordHash,firstName,lastName).Scan(&u.ID,&u.Email,&u.FirstName,&u.LastName,&u.AvatarPath,&u.Availability,&u.Role,&u.IsActive,&u.CreatedAt,&u.UpdatedAt)
 	if err!=nil{
 		var pgErr *pgconn.PgError
 		if errors.As(err,&pgErr)&&pgErr.Code=="23505"{return nil,userapp.ErrConflict}
@@ -76,13 +76,13 @@ func (r *UserManagementRepository) Create(ctx context.Context,email,passwordHash
 	return &u,nil
 }
 
-func (r *UserManagementRepository) UpdateProfile(ctx context.Context,id,email,firstName,lastName string)(*userapp.User,error) {
+func (r *UserManagementRepository) UpdateProfile(ctx context.Context,id,email,firstName,lastName string,availability,avatar *string)(*userapp.User,error) {
 	var u userapp.User
 	err:=r.pool.QueryRow(ctx,`
-		UPDATE users SET email=$2,first_name=$3,last_name=$4,updated_at=NOW()
+		UPDATE users SET email=$2,first_name=$3,last_name=$4,availability=COALESCE($5,availability),avatar_path=CASE WHEN $6::text IS NULL THEN avatar_path ELSE NULLIF($6,'') END,updated_at=NOW()
 		WHERE id=$1
-		RETURNING id::text,email,first_name,last_name,avatar_path,role::text,is_active,created_at,updated_at
-	`,id,email,firstName,lastName).Scan(&u.ID,&u.Email,&u.FirstName,&u.LastName,&u.AvatarPath,&u.Role,&u.IsActive,&u.CreatedAt,&u.UpdatedAt)
+		RETURNING id::text,email,first_name,last_name,avatar_path,availability,role::text,is_active,created_at,updated_at
+	`,id,email,firstName,lastName,availability,avatar).Scan(&u.ID,&u.Email,&u.FirstName,&u.LastName,&u.AvatarPath,&u.Availability,&u.Role,&u.IsActive,&u.CreatedAt,&u.UpdatedAt)
 	if errors.Is(err,pgx.ErrNoRows){return nil,userapp.ErrNotFound}
 	if err!=nil{
 		var pgErr *pgconn.PgError
@@ -118,8 +118,8 @@ func (r *UserManagementRepository) UpdateAccess(ctx context.Context,id,role stri
 	var u userapp.User
 	err=tx.QueryRow(ctx,`
 		UPDATE users SET role=$2,is_active=$3,updated_at=NOW() WHERE id=$1
-		RETURNING id::text,email,first_name,last_name,avatar_path,role::text,is_active,created_at,updated_at
-	`,id,newRole,newActive).Scan(&u.ID,&u.Email,&u.FirstName,&u.LastName,&u.AvatarPath,&u.Role,&u.IsActive,&u.CreatedAt,&u.UpdatedAt)
+		RETURNING id::text,email,first_name,last_name,avatar_path,availability,role::text,is_active,created_at,updated_at
+	`,id,newRole,newActive).Scan(&u.ID,&u.Email,&u.FirstName,&u.LastName,&u.AvatarPath,&u.Availability,&u.Role,&u.IsActive,&u.CreatedAt,&u.UpdatedAt)
 	if err!=nil{return nil,fmt.Errorf("update user access: %w",err)}
 	if oldRole!=newRole||oldActive!=newActive{
 		if _,err:=tx.Exec(ctx,`

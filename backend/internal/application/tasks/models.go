@@ -72,6 +72,7 @@ type HistoryItem struct {
 	NewValue  string     `json:"new_value,omitempty"`
 	Reason    string     `json:"reason,omitempty"`
 	ActorID   *string    `json:"actor_id,omitempty"`
+	ActorName string `json:"actor_name,omitempty"`
 	CreatedAt time.Time  `json:"created_at"`
 }
 

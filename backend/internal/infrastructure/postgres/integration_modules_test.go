@@ -569,8 +569,8 @@ func TestMeetingInvitationsResponsesAndReschedulePostgres(t *testing.T) {
 	if !foundInvitee{t.Fatalf("участник не найден в аналитике после отказа: %+v",dashboard.EmployeeLoad)}
 	if err:=service.SaveOutcome(ctx,creator,created.ID,"Слишком рано");err!=meetingapp.ErrConflict{t.Fatalf("итог нельзя сохранять до окончания встречи: %v",err)}
 	if _,err:=pool.Exec(ctx,`UPDATE meetings SET starts_at=NOW()-INTERVAL '1 hour',ends_at=NOW()+INTERVAL '1 hour' WHERE id=$1`,created.ID);err!=nil{t.Fatal(err)}
-	if err:=service.RespondInternal(ctx,invitee,created.ID,meetingapp.ResponseInput{Response:"attending"});err!=nil{t.Fatalf("во время встречи внутренний участник ещё может изменить ответ: %v",err)}
-	if err:=service.Reschedule(ctx,creator,created.ID,directStart,directEnd);err!=nil{t.Fatalf("организатор может изменить время до фактического окончания встречи: %v",err)}
+	if err:=service.RespondInternal(ctx,invitee,created.ID,meetingapp.ResponseInput{Response:"attending"});err!=meetingapp.ErrNotFound{t.Fatalf("предварительный ответ нельзя изменить после начала встречи: %v",err)}
+	if err:=service.Reschedule(ctx,creator,created.ID,directStart,directEnd);err!=meetingapp.ErrNotFound{t.Fatalf("нельзя переносить начавшуюся встречу: %v",err)}
 	if _,err:=pool.Exec(ctx,`UPDATE meetings SET starts_at=NOW()-INTERVAL '1 hour',ends_at=NOW()+INTERVAL '1 hour' WHERE id=$1`,created.ID);err!=nil{t.Fatal(err)}
 	if err:=service.SaveOutcome(ctx,creator,created.ID,"Слишком рано");err!=meetingapp.ErrConflict{t.Fatalf("итог нельзя сохранять до фактического окончания встречи: %v",err)}
 	if _,err:=pool.Exec(ctx,`UPDATE meetings SET ends_at=NOW()-INTERVAL '1 minute' WHERE id=$1`,created.ID);err!=nil{t.Fatal(err)}

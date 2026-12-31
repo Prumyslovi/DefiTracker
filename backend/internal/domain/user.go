@@ -9,6 +9,7 @@ type User struct {
 	FirstName    string
 	LastName     string
 	AvatarPath   *string
+	Availability string
 	Role         string
 	IsActive     bool
 	CreatedAt    time.Time

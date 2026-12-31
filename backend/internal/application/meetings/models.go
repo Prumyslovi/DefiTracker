@@ -13,6 +13,8 @@ type CreateInput struct {
 	Title string `json:"title"`
 	Purpose string `json:"purpose"`
 	Description string `json:"description"`
+	LocationType string `json:"location_type"`
+	LocationDetails string `json:"location_details"`
 	StartsAt time.Time `json:"starts_at"`
 	EndsAt time.Time `json:"ends_at"`
 	InternalParticipantIDs []string `json:"internal_participant_ids"`
@@ -73,10 +75,13 @@ type Meeting struct {
 	Title string `json:"title"`
 	Purpose string `json:"purpose"`
 	Description string `json:"description"`
+	LocationType string `json:"location_type"`
+	LocationDetails string `json:"location_details"`
 	StartsAt time.Time `json:"starts_at"`
 	EndsAt time.Time `json:"ends_at"`
 	Status string `json:"status"`
 	CreatedBy string `json:"created_by"`
+	CreatedBySubmitter string `json:"created_by_submitter,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 	IsParticipant bool `json:"is_participant"`
@@ -94,10 +99,18 @@ type SubmitterOption struct {
 }
 
 type PublicMeeting struct {
+ IsOrganizer bool `json:"is_organizer"`
+ CreatedBy string `json:"created_by"`
+ CreatedBySubmitter string `json:"created_by_submitter,omitempty"`
+ InternalParticipants []InternalParticipant `json:"internal_participants"`
+ SubmitterParticipants []SubmitterParticipant `json:"submitter_participants"`
+ ExternalParticipants []ExternalParticipant `json:"external_participants"`
 	ID string `json:"id"`
 	Title string `json:"title"`
 	Purpose string `json:"purpose"`
 	Description string `json:"description"`
+	LocationType string `json:"location_type"`
+	LocationDetails string `json:"location_details"`
 	StartsAt time.Time `json:"starts_at"`
 	EndsAt time.Time `json:"ends_at"`
 	Status string `json:"status"`
@@ -107,4 +120,9 @@ type PublicMeeting struct {
 	ProposedEndAt *time.Time `json:"proposed_end_at,omitempty"`
 	ResponseComment string `json:"response_comment,omitempty"`
 	RespondedAt *time.Time `json:"responded_at,omitempty"`
+}
+
+type PublicDirectory struct {
+ Internal []SubmitterOption `json:"internal"`
+ Submitters []SubmitterOption `json:"submitters"`
 }

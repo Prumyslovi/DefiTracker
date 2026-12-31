@@ -23,6 +23,8 @@ type createUserRequest struct {
 	LastName string `json:"last_name" binding:"required"`
 }
 type profileRequest struct {
+	Availability *string `json:"availability"`
+	Avatar *string `json:"avatar"`
 	Email string `json:"email" binding:"required"`
 	FirstName string `json:"first_name" binding:"required"`
 	LastName string `json:"last_name" binding:"required"`
@@ -44,6 +46,7 @@ type userResponse struct {
 	FirstName string `json:"first_name"`
 	LastName string `json:"last_name"`
 	AvatarPath *string `json:"avatar_path,omitempty"`
+	Availability string `json:"availability"`
 	Role string `json:"role"`
 	IsActive bool `json:"is_active"`
 	CreatedAt time.Time `json:"created_at"`
@@ -51,10 +54,10 @@ type userResponse struct {
 }
 
 func responseUser(u *userapp.User) userResponse {
-	return userResponse{u.ID,u.Email,u.FirstName,u.LastName,u.AvatarPath,u.Role,u.IsActive,u.CreatedAt,u.UpdatedAt}
+	return userResponse{u.ID,u.Email,u.FirstName,u.LastName,u.AvatarPath,u.Availability,u.Role,u.IsActive,u.CreatedAt,u.UpdatedAt}
 }
 func responseDomainUser(u *domain.User) userResponse {
-	return userResponse{u.ID,u.Email,u.FirstName,u.LastName,u.AvatarPath,u.Role,u.IsActive,u.CreatedAt,u.UpdatedAt}
+	return userResponse{u.ID,u.Email,u.FirstName,u.LastName,u.AvatarPath,u.Availability,u.Role,u.IsActive,u.CreatedAt,u.UpdatedAt}
 }
 
 func (h *UserHandler) List(c *gin.Context) {
@@ -91,7 +94,7 @@ func (h *UserHandler) UpdateProfile(c *gin.Context) {
 	if id!=c.GetString("user_id")&&c.GetString("user_role")!="admin"{c.JSON(http.StatusForbidden,gin.H{"error":"forbidden"});return}
 	var req profileRequest
 	if err:=c.ShouldBindJSON(&req);err!=nil{c.JSON(http.StatusBadRequest,gin.H{"error":"invalid request"});return}
-	u,err:=h.service.UpdateProfile(c.Request.Context(),id,userapp.ProfileInput{Email:req.Email,FirstName:req.FirstName,LastName:req.LastName})
+	u,err:=h.service.UpdateProfile(c.Request.Context(),id,userapp.ProfileInput{Email:req.Email,FirstName:req.FirstName,LastName:req.LastName,Availability:req.Availability,Avatar:req.Avatar})
 	if err!=nil{userError(c,err);return}
 	c.JSON(http.StatusOK,responseUser(u))
 }
@@ -132,6 +135,7 @@ type directoryUserResponse struct {
 	FirstName string `json:"first_name"`
 	LastName string `json:"last_name"`
 	AvatarPath *string `json:"avatar_path,omitempty"`
+	Availability string `json:"availability"`
 	Role string `json:"role"`
 }
 
@@ -141,7 +145,7 @@ func (h *UserHandler) Directory(c *gin.Context) {
 	result := make([]directoryUserResponse, 0, len(items))
 	for _, u := range items {
 		if !u.IsActive { continue }
-		result = append(result, directoryUserResponse{ID:u.ID,FirstName:u.FirstName,LastName:u.LastName,AvatarPath:u.AvatarPath,Role:u.Role})
+		result = append(result, directoryUserResponse{ID:u.ID,FirstName:u.FirstName,LastName:u.LastName,AvatarPath:u.AvatarPath,Availability:u.Availability,Role:u.Role})
 	}
 	c.JSON(http.StatusOK, gin.H{"items":result})
 }
