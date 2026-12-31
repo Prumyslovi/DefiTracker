@@ -2781,3 +2781,13 @@ input[type=checkbox]:disabled{opacity:.55;cursor:not-allowed}
   .app-datetime-picker .app-date-trigger>.full-date{display:none}
   .app-datetime-picker .app-date-trigger>.compact-date{display:block}
 }
+
+/* Раскрытие списка в исходном виджете, без нового окна и без растягивания соседних карточек. */
+.dashboard-primary-grid{align-items:start}
+.employee-load-entry{min-width:0;display:grid;gap:4px}
+.employee-load-entry>.dashboard-employee-button{width:100%;min-width:0}
+.employee-load-objects{min-width:0;display:grid;gap:4px;padding:0 12px 8px}
+.employee-load-objects .dashboard-work-row{width:100%;min-width:0}
+.dashboard-work-widget>.dashboard-work-row{width:100%;min-width:0}
+.dashboard-work-widget,.employee-load-objects{animation:date-pop-in 180ms ease-out}
+@media(prefers-reduced-motion:reduce){.dashboard-work-widget,.employee-load-objects{animation:none}}

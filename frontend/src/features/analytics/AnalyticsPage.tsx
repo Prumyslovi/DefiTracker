@@ -1,7 +1,6 @@
 import {DatePicker} from '../../shared/ui/DatePicker'
 import {AppSelect} from '../../shared/ui/AppSelect'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
+import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { AlertTriangle, BadgeCheck, CalendarClock, CalendarDays, CirclePlay, CircleX, ClipboardList, ClipboardPenLine, Clock3, FlaskConical, ListTodo } from 'lucide-react'
@@ -98,7 +97,8 @@ function DeadlineChart({ tasks, loading, error }: { tasks: Task[]; loading: bool
     return { key, label: date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }), items }
   })
   const max = Math.max(1, ...days.map(day => day.items.length))
-  return <section className={'panel dashboard-work-widget deadline-chart-widget'+(!loading&&!error&&tasks.length===0?' is-empty':'')}>
+  if(!loading&&!error&&tasks.length===0)return null
+  return <section className="panel dashboard-work-widget deadline-chart-widget">
     <header><div><h2>Ближайшие сроки</h2>{(loading||error||tasks.length>0)&&<p className="muted">Количество задач по дате дедлайна и приоритету</p>}</div><b>{loading || error ? '—' : tasks.length}</b></header>
     {loading ? <p className="muted">Загружаем задачи…</p> : error ? <p className="form-error">Не удалось загрузить задачи.</p> : tasks.length === 0 ? null : <>
       <div className="deadline-chart">{days.map(day => <div className="deadline-chart-column" key={day.key} title={day.items.map(task => task.title).join('\n')}>
@@ -120,38 +120,6 @@ function MetricCard({ label, value, detail, icon: Icon, tone }: {
   </article>
 }
 
-function ExpandedWidgetDialog({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
-  const dialogRef = useRef<HTMLElement>(null)
-  useEffect(() => {
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    dialogRef.current?.querySelector<HTMLElement>('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])')?.focus()
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { event.preventDefault(); onClose(); return }
-      if (event.key !== 'Tab' || !dialogRef.current) return
-      const focusable = [...dialogRef.current.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex]:not([tabindex="-1"])')]
-      if (!focusable.length) { event.preventDefault(); dialogRef.current.focus(); return }
-      const first = focusable[0]
-      const last = focusable[focusable.length - 1]
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown)
-      document.body.style.overflow = previousOverflow
-      previousFocus?.focus()
-    }
-  }, [onClose])
-  return createPortal(<div className="modal-backdrop dashboard-widget-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
-    <section ref={dialogRef} className="filter-modal dashboard-widget-dialog" role="dialog" aria-modal="true" aria-labelledby="dashboard-widget-dialog-title" tabIndex={-1}>
-      <header className="dialog-header"><div><div className="eyebrow">ПОЛНЫЙ СПИСОК</div><h2 id="dashboard-widget-dialog-title">{title}</h2></div><button type="button" className="icon-btn" onClick={onClose} aria-label="Закрыть">×</button></header>
-      <div className="dashboard-widget-dialog-content">{children}</div>
-    </section>
-  </div>, document.body)
-}
-
 function TaskWidget({ title, description, tasks, loading, error, onOpen }: {
   title: string; description: string; tasks: Task[]; loading: boolean; error: boolean; onOpen: (id: string) => void
 }) {
@@ -160,10 +128,10 @@ function TaskWidget({ title, description, tasks, loading, error, onOpen }: {
     <span><b><DashboardTaskStatusIcon status={task.status}/>{task.title}</b><small>{STATUS_LABELS[task.status]} · {PRIORITY_LABELS[task.priority]}{task.planned_due_date ? ' · срок ' + String(task.planned_due_date).slice(0, 10) : ' · без срока'}</small></span>
     <i className={`priority-dot priority-${task.priority}`}/>
   </button>)
-  return <section className={'panel dashboard-work-widget'+(!loading&&!error&&tasks.length===0?' is-empty':'')}>
+  if(!loading&&!error&&tasks.length===0)return null
+  return <section className="panel dashboard-work-widget">
     <header><div><h2>{title}</h2>{(loading||error||tasks.length>0)&&<p className="muted">{description}</p>}</div><b>{loading || error ? '—' : tasks.length}</b></header>
-    {loading ? <p className="muted">Загружаем задачи…</p> : error ? <p className="form-error">Не удалось загрузить задачи.</p> : tasks.length === 0 ? null : <>{rows(tasks.slice(0, 4))}{tasks.length > 4 && <button type="button" className="task-calendar-more" onClick={() => setExpanded(true)}>Ещё ({tasks.length - 4})</button>}</>}
-    {expanded && <ExpandedWidgetDialog title={title} onClose={() => setExpanded(false)}>{rows(tasks)}</ExpandedWidgetDialog>}
+    {loading ? <p className="muted">Загружаем задачи…</p> : error ? <p className="form-error">Не удалось загрузить задачи.</p> : tasks.length === 0 ? null : <>{rows(expanded?tasks:tasks.slice(0, 3))}{tasks.length > 3 && <button type="button" className="task-calendar-more" aria-expanded={expanded} onClick={() => setExpanded(current=>!current)}>{expanded?'Свернуть':'Ещё ('+(tasks.length-3)+')'}</button>}</>}
   </section>
 }
 
@@ -175,10 +143,10 @@ function MeetingWidget({ title, description, meetings, loading, error, onOpen }:
   const rows = (items: Meeting[]) => items.map(meeting => <button type="button" className="dashboard-work-row" key={meeting.id} onClick={() => { setExpanded(false); onOpen(meeting.id) }}>
     <span><b><CalendarClock size={13}/>{meeting.title}</b><small>{new Date(meeting.starts_at).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })} · {Math.round((new Date(meeting.ends_at).getTime() - new Date(meeting.starts_at).getTime()) / 60000)} мин.</small></span>
   </button>)
-  return <section className={'panel dashboard-work-widget'+(!loading&&!error&&meetings.length===0?' is-empty':'')}>
+  if(!loading&&!error&&meetings.length===0)return null
+  return <section className="panel dashboard-work-widget">
     <header><div><h2>{title}</h2>{(loading||error||meetings.length>0)&&<p className="muted">{description}</p>}</div><b>{loading || error ? '—' : meetings.length}</b></header>
-    {loading ? <p className="muted">Загружаем встречи…</p> : error ? <p className="form-error">Не удалось загрузить встречи.</p> : meetings.length === 0 ? null : <>{rows(meetings.slice(0, 4))}{meetings.length > 4 && <button type="button" className="task-calendar-more" onClick={() => setExpanded(true)}>Ещё ({meetings.length - 4})</button>}</>}
-    {expanded && <ExpandedWidgetDialog title={title} onClose={() => setExpanded(false)}>{rows(meetings)}</ExpandedWidgetDialog>}
+    {loading ? <p className="muted">Загружаем встречи…</p> : error ? <p className="form-error">Не удалось загрузить встречи.</p> : meetings.length === 0 ? null : <>{rows(expanded?meetings:meetings.slice(0, 3))}{meetings.length > 3 && <button type="button" className="task-calendar-more" aria-expanded={expanded} onClick={() => setExpanded(current=>!current)}>{expanded?'Свернуть':'Ещё ('+(meetings.length-3)+')'}</button>}</>}
   </section>
 }
 
@@ -189,10 +157,10 @@ function HelpdeskWidget({ requests, loading, error, onOpen }: {
   const rows = (items: HelpdeskRequest[]) => items.map(request => <button type="button" className="dashboard-work-row" key={request.id} onClick={() => { setExpanded(false); onOpen(request.id) }}>
     <span><b>{request.title}</b><small>{request.first_name} {request.last_name} · {HELPDESK_STATUS_LABELS[request.status] ?? request.status} · {request.impact}{(request.next_reminder_at || request.deferred_until) ? ' · напомнить ' + String(request.next_reminder_at || request.deferred_until).slice(0, 10) : ''}</small></span>
   </button>)
-  return <section className={'panel dashboard-work-widget'+(!loading&&!error&&requests.length===0?' is-empty':'')}>
+  if(!loading&&!error&&requests.length===0)return null
+  return <section className="panel dashboard-work-widget">
     <header><div><h2>Заявки, требующие внимания</h2>{(loading||error||requests.length>0)&&<p className="muted">Новые, рассматриваемые и отложенные с наступившим напоминанием</p>}</div><b>{loading || error ? '—' : requests.length}</b></header>
-    {loading ? <p className="muted">Загружаем заявки…</p> : error ? <p className="form-error">Не удалось загрузить заявки.</p> : requests.length === 0 ? null : <>{rows(requests.slice(0, 4))}{requests.length > 4 && <button type="button" className="task-calendar-more" onClick={() => setExpanded(true)}>Ещё ({requests.length - 4})</button>}</>}
-    {expanded && <ExpandedWidgetDialog title="Заявки, требующие внимания" onClose={() => setExpanded(false)}>{rows(requests)}</ExpandedWidgetDialog>}
+    {loading ? <p className="muted">Загружаем заявки…</p> : error ? <p className="form-error">Не удалось загрузить заявки.</p> : requests.length === 0 ? null : <>{rows(expanded?requests:requests.slice(0, 3))}{requests.length > 3 && <button type="button" className="task-calendar-more" aria-expanded={expanded} onClick={() => setExpanded(current=>!current)}>{expanded?'Свернуть':'Ещё ('+(requests.length-3)+')'}</button>}</>}
   </section>
 }
 
@@ -203,6 +171,7 @@ export function AnalyticsPage() {
   const currentUser = getStoredUser()
   const [employee, setEmployee] = useState(() => currentUser?.role === 'admin' ? '' : currentUser?.id ?? '')
   const navigate = useNavigate()
+  const [expandedEmployees,setExpandedEmployees]=useState<string[]>([])
   const directory = useQuery({ queryKey: ['directory'], queryFn: api.directory })
   const dashboardTasksQuery = useQuery({ queryKey: ['dashboard-tasks'], queryFn: () => fetchAllTasks(new URLSearchParams({ type: 'standard' })), refetchInterval: 60000 })
   const meetingsQuery = useQuery({ queryKey: ['dashboard-meetings'], queryFn: api.meetings, refetchInterval: 60000 })
@@ -292,7 +261,11 @@ export function AnalyticsPage() {
           const total = taskTotal(person)
           const meetings = person.meetings_count
           const meetingHours = (person.meetings_minutes / 60).toLocaleString('ru-RU', { maximumFractionDigits: 1 })
-          return <button type="button" className="employee-load-row dashboard-employee-button" key={person.user_id} onClick={() => setEmployee(person.user_id)}>
+          const personTasks=allTasks.filter(task=>isOpenTask(task)&&task.assignee_ids.includes(person.user_id)).sort(dueOrder)
+          const personMeetings=teamMeetings.filter(meeting=>meeting.internal_participants.some(participant=>participant.user_id===person.user_id)&&toLocalDate(new Date(meeting.starts_at))<=period.to&&toLocalDate(new Date(meeting.ends_at))>=period.from).sort((a,b)=>a.starts_at.localeCompare(b.starts_at))
+          const objects=[...personTasks.map(task=>({id:task.id,title:task.title,details:STATUS_LABELS[task.status],type:'task' as const})),...personMeetings.map(meeting=>({id:meeting.id,title:meeting.title,details:new Date(meeting.starts_at).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'}),type:'meeting' as const}))]
+          const expanded=expandedEmployees.includes(person.user_id)
+          return <div key={person.user_id} className="employee-load-entry"><button type="button" className="employee-load-row dashboard-employee-button" onClick={() => setEmployee(person.user_id)}>
             <div className="employee-load-heading"><b>{person.first_name} {person.last_name}</b><span>{person.open_tasks} активных задач · {meetings} встреч · {meetingHours} ч.</span></div>
             <div className="employee-load-track" role="img" aria-label={person.last_name + ' ' + person.first_name + ': ' + activeStatuses.map(status => STATUS_LABELS[status] + ' — ' + (person.tasks_by_status?.[status] ?? 0)).join(', ')}>
               {activeStatuses.map(status => { const count = person.tasks_by_status?.[status] ?? 0; return count > 0 ? <i key={status} title={STATUS_LABELS[status] + ': ' + count} style={{ width: (count / Math.max(1, total) * 100) + '%', background: STATUS_COLORS[status] }}/> : null })}
@@ -301,6 +274,9 @@ export function AnalyticsPage() {
             {Object.values(person.meetings_by_status ?? {}).some(count => (count ?? 0) > 0) && <div className="employee-load-counts">{Object.entries(MEETING_STATUS_LABELS).map(([status, label]) => { const count = person.meetings_by_status?.[status as keyof typeof MEETING_STATUS_LABELS] ?? 0; return count > 0 ? <span key={status}><i style={{ background: MEETING_STATUS_COLORS[status as keyof typeof MEETING_STATUS_LABELS] }}/>{label}: <b>{count}</b></span> : null })}</div>}
             {Object.values(person.meetings_by_response ?? {}).some(count => (count ?? 0) > 0) && <div className="employee-load-counts">{Object.entries(MEETING_RESPONSE_LABELS).map(([response, label]) => { const count = person.meetings_by_response?.[response as keyof typeof MEETING_RESPONSE_LABELS] ?? 0; return count > 0 ? <span key={response}><i style={{ background: MEETING_RESPONSE_COLORS[response as keyof typeof MEETING_RESPONSE_LABELS] }}/>{label}: <b>{count}</b></span> : null })}</div>}
           </button>
+          {objects.length>0&&<div className="employee-load-objects">{(expanded?objects:objects.slice(0,3)).map(object=><button type="button" className="dashboard-work-row" key={object.type+object.id} onClick={()=>object.type==='task'?openTask(object.id):openMeeting(object.id)}><span><b>{object.type==='meeting'?<CalendarClock size={13}/>:<ListTodo size={13}/>} {object.title}</b><small>{object.details}</small></span></button>)}
+          {objects.length>3&&<button type="button" className="task-calendar-more" aria-expanded={expanded} onClick={()=>setExpandedEmployees(current=>expanded?current.filter(id=>id!==person.user_id):[...current,person.user_id])}>{expanded?'Свернуть':'Ещё ('+(objects.length-3)+')'}</button>}</div>}
+          </div>
         })}</div>}
       </section>
 
