@@ -2762,3 +2762,22 @@ input[type=checkbox]:disabled{opacity:.55;cursor:not-allowed}
 .director-report-panel> :not(.director-report-editor){flex-shrink:0}
 .notes-rich-toolbar .notes-toolbar-select .app-select-trigger{display:flex;align-items:center;justify-content:space-between;width:100%;height:30px;white-space:nowrap}
 @media(max-width:680px){.helpdesk-list-controls>.app-select{max-width:none;flex-basis:100%}.app-datetime-picker{grid-template-columns:minmax(0,1fr) minmax(116px,auto)}.director-report-month{min-width:0;width:100%}}
+
+/* Узкий экран: название задачи не сжимается кнопками, строки фильтров не обрезаются. */
+@media(max-width:700px){
+  .task-dialog>.dialog-header{flex-wrap:wrap;align-items:flex-start}
+  .task-dialog>.dialog-header>.dialog-title{flex:1 1 100%;min-width:0;width:100%}
+  .task-dialog>.dialog-header>.dialog-title h2{overflow-wrap:anywhere;white-space:normal}
+  .task-dialog>.dialog-header>.dialog-header-actions{flex:1 1 100%;width:100%;justify-content:flex-start}
+  .task-dialog>.dialog-header>.dialog-header-actions>.icon-btn{margin-left:auto}
+  .task-dialog .dialog-title-edit{width:100%;min-width:0}
+  .task-dialog .task-helpdesk-links{padding:12px 16px}
+  .report-director-modal .director-report-filters fieldset:last-child,
+  .report-director-modal .director-report-filters fieldset:last-child .director-report-filter-list{max-height:none;overflow:visible}
+  .report-director-modal .director-report-filter-list label{height:auto;min-height:30px;white-space:normal}
+}
+.app-date-trigger>.compact-date{display:none}
+@media(max-width:520px){
+  .app-datetime-picker .app-date-trigger>.full-date{display:none}
+  .app-datetime-picker .app-date-trigger>.compact-date{display:block}
+}

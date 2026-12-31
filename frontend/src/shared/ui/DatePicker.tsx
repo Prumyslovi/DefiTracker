@@ -37,7 +37,7 @@ export function DatePicker({value,onChange,min,max,placeholder='Выберите
   const label=selected?selected.toLocaleDateString('ru-RU',{day:'2-digit',month:'long',year:'numeric'}):''
   return <div className="app-date-picker" ref={root}>
     <button type="button" className="app-date-trigger" aria-label={ariaLabel} aria-expanded={open} disabled={disabled} onClick={()=>setOpen(current=>!current)}>
-      <CalendarDays size={15}/><span className={value?'':'placeholder'}>{label||placeholder}</span>
+      <CalendarDays size={15}/><span className={'full-date'+(value?'':' placeholder')}>{label||placeholder}</span><span className={'compact-date'+(value?'':' placeholder')}>{selected?selected.toLocaleDateString('ru-RU'):placeholder}</span>
     </button>
     {open&&createPortal(<div ref={popup} style={position} className="app-date-popover" role="dialog" aria-label="Календарь">
       <header><button type="button" className="icon-btn" onClick={()=>setMonth(current=>new Date(current.getFullYear(),current.getMonth()-1,1))} aria-label="Предыдущий месяц"><ChevronLeft size={17}/></button><strong>{month.toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</strong><button type="button" className="icon-btn" onClick={()=>setMonth(current=>new Date(current.getFullYear(),current.getMonth()+1,1))} aria-label="Следующий месяц"><ChevronRight size={17}/></button></header>
