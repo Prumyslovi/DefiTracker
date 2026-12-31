@@ -2811,3 +2811,43 @@ input[type=checkbox]:disabled{opacity:.55;cursor:not-allowed}
   details[open]::details-content{block-size:auto;opacity:1}
 }
 @media(prefers-reduced-motion:reduce){details::details-content{transition:none!important}}
+
+/* Календарь встреч использует общие цвета, кнопки и параметры темы. */
+.meetings-calendar{display:grid;gap:14px;min-width:0}
+.meetings-calendar-toolbar,.meetings-calendar-navigation,.meetings-calendar-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.meetings-calendar-toolbar{justify-content:space-between}
+.meetings-calendar-navigation strong{text-transform:capitalize;min-width:150px}
+.meetings-calendar-controls>label:not(.meeting-calendar-weekends){display:grid;gap:4px;min-width:155px;font-size:12px}
+.meeting-calendar-weekends{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.meeting-hours-scroll{max-height:620px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--border);border-radius:8px}
+.meeting-hours-grid{display:grid;min-width:max-content;position:relative}
+.meeting-hours-header{position:sticky;top:0;z-index:3;padding:10px 8px;text-align:center;text-transform:capitalize;background:var(--surface-2);border-bottom:1px solid var(--border);border-right:1px solid var(--border);font-weight:700}
+.meeting-hours-header.is-today{color:var(--accent)}
+.meeting-hours-corner{left:0;z-index:4}
+.meeting-hour-labels{position:sticky;left:0;z-index:2;background:var(--surface);color:var(--text-muted);font-size:11px}
+.meeting-hour-labels>div{padding:5px;border-right:1px solid var(--border);border-bottom:1px solid var(--border)}
+.meeting-hour-day{position:relative;border-right:1px solid var(--border);background:repeating-linear-gradient(to bottom,transparent 0,transparent 55px,var(--border) 55px,var(--border) 56px)}
+.meeting-hour-event,.meeting-month-event{display:grid;align-content:start;gap:2px;min-width:0;overflow:hidden;text-align:left;background:color-mix(in srgb,var(--accent) 16%,var(--surface-2));color:var(--text);border:1px solid color-mix(in srgb,var(--accent) 65%,var(--border));border-radius:6px;cursor:pointer;transition:background .25s ease,border-color .25s ease,box-shadow .25s ease}
+.meeting-hour-event{position:absolute;padding:4px 6px;font-size:11px;z-index:1}
+.meeting-hour-event span,.meeting-month-event span{font-size:10px}
+.meeting-hour-event b,.meeting-month-event b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meeting-hour-event:hover,.meeting-month-event:hover,.meeting-hour-event.is-selected,.meeting-month-event.is-selected{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.meeting-hour-event.is-cancelled,.meeting-month-event.is-cancelled{opacity:.55;text-decoration:line-through}
+.meeting-month-scroll{overflow:auto}
+.meeting-month-grid{display:grid;grid-template-columns:repeat(7,minmax(120px,1fr));min-width:840px;border-top:1px solid var(--border);border-left:1px solid var(--border)}
+.meeting-month-weekday,.meeting-month-day{border-right:1px solid var(--border);border-bottom:1px solid var(--border);padding:7px;min-width:0}
+.meeting-month-weekday{text-align:center;background:var(--surface-2);font-weight:700}
+.meeting-month-day{min-height:110px}
+.meeting-month-day.is-outside{opacity:.55}
+.meeting-month-day.is-today>b{color:var(--accent)}
+.meeting-month-day>div{display:grid;gap:4px;margin-top:6px}
+.meeting-month-event{width:100%;padding:5px}
+@media(max-width:700px){.meetings-calendar-controls{width:100%}.meetings-calendar-controls>label:not(.meeting-calendar-weekends){flex:1 1 145px}.meeting-hours-scroll{max-height:65vh}}
+@media(prefers-reduced-motion:reduce){.meeting-hour-event,.meeting-month-event{transition:none}}
+@media(max-width:700px){
+ .meetings-list-panel .meeting-list-item{grid-template-columns:minmax(0,1fr)!important;gap:4px!important}
+ .meetings-list-panel .meeting-list-item>b,.meetings-list-panel .meeting-list-item>span,.meetings-list-panel .meeting-list-item>small{min-width:0;white-space:normal;overflow-wrap:anywhere}
+}
+
+.meeting-calendar-scroll-hint{display:none;margin:0;color:var(--text-muted);font-size:12px}
+@media(max-width:850px){.meeting-calendar-scroll-hint{display:block}}

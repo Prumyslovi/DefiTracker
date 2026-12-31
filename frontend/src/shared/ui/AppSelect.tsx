@@ -26,9 +26,11 @@ export function AppSelect({value,onChange,children,disabled,required,id,classNam
   const place=()=>{
    const r=button.current?.getBoundingClientRect();if(!r)return
    const width=Math.min(Math.max(r.width,220),window.innerWidth-24)
-   const below=window.innerHeight-r.bottom,above=r.top
+   const below=Math.max(0,window.innerHeight-r.bottom),above=Math.max(0,r.top)
    const up=below<240&&above>below
-   setPosition({position:'fixed',left:Math.max(12,Math.min(r.left,window.innerWidth-width-12)),width,top:up?undefined:r.bottom+5,bottom:up?window.innerHeight-r.top+5:undefined,maxHeight:Math.max(90,Math.min(360,(up?above:below)-17))})
+   const available=Math.max(90,Math.min(360,window.innerHeight-24,(up?above:below)-17))
+   const top=Math.max(12,Math.min(up?r.top-available-5:r.bottom+5,window.innerHeight-available-12))
+   setPosition({position:'fixed',left:Math.max(12,Math.min(r.left,window.innerWidth-width-12)),width,top,bottom:'auto',maxHeight:available})
   }
   place()
   const outside=(event:PointerEvent)=>{if(!button.current?.contains(event.target as Node)&&!popup.current?.contains(event.target as Node))close()}

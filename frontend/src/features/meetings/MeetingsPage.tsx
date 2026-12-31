@@ -9,6 +9,7 @@ import {DateTimePicker} from '../../shared/ui/DateTimePicker'
 import {MeetingCreateDialog,localDateTime} from './MeetingCreateDialog'
 import {MeetingLocation} from './MeetingLocation'
 import {MeetingResultEditor} from './MeetingResultEditor'
+import {MeetingsCalendar} from './MeetingsCalendar'
 
 function formatMeetingTime(value:string){return new Date(value).toLocaleString('ru-RU',{dateStyle:'medium',timeStyle:'short'})}
 
@@ -51,6 +52,7 @@ export function MeetingsPage({user}:{user:User}){
   <div className="meeting-summary-grid"><article><span>Всего встреч</span><b>{allMeetings.length}</b></article><article><span>Сегодня</span><b>{todayCount}</b></article><article><span>На этой рабочей неделе</span><b>{weekCount}</b></article></div>
   <div className="meetings-toolbar"><button className="button primary" onClick={()=>setShowCreate(value=>!value)}><Plus size={15}/> Создать встречу</button></div>
   {showCreate&&<MeetingCreateDialog internalOptions={directory.data?.items??[]} submitterOptions={submitters.data?.items??[]} internalSelf={user.id} onCreate={api.createMeeting} onClose={()=>setShowCreate(false)} onCreated={id=>{qc.invalidateQueries({queryKey:['meetings']});qc.invalidateQueries({queryKey:['dashboard-meetings']});qc.invalidateQueries({queryKey:['dashboard']});qc.invalidateQueries({queryKey:['notifications']});setShowCreate(false);setSearchParams({meeting:id})}}/>}
+  <MeetingsCalendar meetings={allMeetings} users={directory.data?.items??[]} submitters={submitters.data?.items??[]} userId={user.id} selectedId={selectedId} onSelect={id=>setSearchParams(selectedId===id?{}:{meeting:id})}/>
   <div className="meetings-layout">
    <section className="panel meetings-list-panel"><div className="panel-heading"><h2>Все встречи</h2><span>{meetings.data?.items.length??0}</span></div>
     {meetings.isLoading?<p className="muted">Загружаем встречи…</p>:meetings.error?<p className="form-error">Не удалось загрузить встречи.</p>:(meetings.data?.items??[]).length===0?<p className="muted">Пока нет встреч.</p>:(meetings.data?.items??[]).map(meeting=><button type="button" className={'meeting-list-item'+(selectedId===meeting.id?' active':'')+(new Date(meeting.starts_at)<=new Date()&&new Date(meeting.ends_at)>new Date()?' is-started':new Date(meeting.starts_at)>new Date()&&new Date(meeting.starts_at).getTime()-Date.now()<=2*60*60*1000?' is-soon':'')} key={meeting.id} onClick={()=>setSearchParams(selectedId===meeting.id?{}:{meeting:meeting.id})}><b><CalendarClock size={14}/>{meeting.is_participant?meeting.title:'Встреча'}</b><span><CalendarClock size={13}/>{formatMeetingTime(meeting.starts_at)}</span><small>{meeting.internal_participants.length+meeting.submitter_participants.length+meeting.external_participants.length} участников</small></button>)}
