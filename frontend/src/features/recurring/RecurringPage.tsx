@@ -13,28 +13,35 @@ import { DatePicker } from '../../shared/ui/DatePicker'
 
 function localToday(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
 
+function ReopenReason({busy,onConfirm,onCancel}:{busy:boolean;onConfirm:(reason:string)=>void;onCancel:()=>void}){
+ const [reason,setReason]=useState('')
+ return <div className="recurring-reopen-reason"><label>Причина повторного открытия<input autoFocus maxLength={500} value={reason} onChange={event=>setReason(event.target.value)} placeholder="Например, отметили выполнение по ошибке"/></label><div><button type="button" className="button secondary small" onClick={onCancel}>Отмена</button><button type="button" className="button primary small" disabled={!reason.trim()||busy} onClick={()=>onConfirm(reason.trim())}>Подтвердить</button></div></div>
+}
+
 function OccurrenceRow({occurrence,onOpen,onContinue,onSkip}:{occurrence:RecurringOccurrence;onOpen:(id:string)=>void;onContinue:()=>void;onSkip:()=>void}){
  const qc=useQueryClient()
+ const [reasonOpen,setReasonOpen]=useState(false)
  const task=useQuery({queryKey:['task',occurrence.task_id],queryFn:()=>api.task(occurrence.task_id)})
  const complete=useMutation({
-  mutationFn:async(checked:boolean)=>{
+  mutationFn:async({checked,reason}:{checked:boolean;reason?:string})=>{
    const current=task.data
    if(!current)throw new Error('Задача ещё загружается.')
    if(checked){
     const steps:TaskStatus[]=current.status==='planned'?['in_progress','testing','successful']:current.status==='reassessment'?['in_progress','testing','successful']:current.status==='in_progress'?['testing','successful']:current.status==='testing'?['successful']:[]
     for(const next of steps)await api.transition(current.id,next)
-   }else if(current.status==='successful'){await api.transition(current.id,'in_progress')}
+   }else if(current.status==='successful'){await api.transition(current.id,'in_progress',reason??'')}
    return api.task(current.id)
   },
-  onSuccess:updated=>{qc.setQueryData(['task',occurrence.task_id],updated);qc.invalidateQueries({queryKey:['tasks']});qc.invalidateQueries({queryKey:['recurring-occurrences',occurrence.series_id]})},onError:()=>{qc.invalidateQueries({queryKey:['task',occurrence.task_id]})}
+  onSuccess:updated=>{setReasonOpen(false);qc.setQueryData(['task',occurrence.task_id],updated);qc.invalidateQueries({queryKey:['tasks']});qc.invalidateQueries({queryKey:['recurring-occurrences',occurrence.series_id]})},onError:()=>{qc.invalidateQueries({queryKey:['task',occurrence.task_id]})}
  })
  const canToggle=occurrence.continuation==='pending'&&Boolean(task.data)&&['planned','in_progress','reassessment','testing','successful'].includes(task.data?.status??'')
  return <div className="occurrence-row">
   <div className="occurrence-period"><b>Период {occurrence.period_number}</b><small>{new Date(occurrence.period_start).toLocaleDateString('ru-RU')} — {new Date(occurrence.period_due).toLocaleDateString('ru-RU')}</small></div>
-  <label className="occurrence-complete"><input type="checkbox" checked={task.data?.status==='successful'} disabled={!canToggle||complete.isPending||task.isLoading} onChange={event=>complete.mutate(event.target.checked)}/><span>Выполнено</span></label>
+  <label className="occurrence-complete"><input type="checkbox" checked={task.data?.status==='successful'} disabled={!canToggle||complete.isPending||task.isLoading} onChange={event=>{if(event.target.checked)complete.mutate({checked:true});else setReasonOpen(true)}}/><span>Выполнено</span></label>
   <button type="button" className="text-button" onClick={()=>onOpen(occurrence.task_id)}>Открыть задачу</button>
   <span className="muted">{occurrence.continuation==='pending'?'Ожидает решения':occurrence.continuation==='continued'?'Продолжен':'Пропущен'}</span>
   {occurrence.continuation==='pending'&&<><button className="text-button" disabled={task.data?.status!=='successful'} onClick={onContinue}>Продолжить</button><button className="text-button" disabled={!["successful","not_relevant"].includes(task.data?.status??"")} onClick={onSkip}>Пропустить</button></>}
+  {reasonOpen&&<ReopenReason busy={complete.isPending} onCancel={()=>setReasonOpen(false)} onConfirm={reason=>complete.mutate({checked:false,reason})}/>}
   {complete.error&&<small className="form-error">{complete.error.message}</small>}
  </div>
 }
@@ -42,27 +49,29 @@ function OccurrenceRow({occurrence,onOpen,onContinue,onSkip}:{occurrence:Recurri
 
 function UpcomingCompletion({seriesId}:{seriesId:string}){
  const qc=useQueryClient()
+ const [reasonOpen,setReasonOpen]=useState(false)
  const occurrences=useQuery({queryKey:['recurring-occurrences',seriesId],queryFn:()=>api.recurringOccurrences(seriesId)})
  const occurrence=occurrences.data?.items.find(item=>item.continuation==='pending')??occurrences.data?.items[0]
  const task=useQuery({queryKey:['task',occurrence?.task_id],queryFn:()=>api.task(occurrence!.task_id),enabled:Boolean(occurrence)})
  const complete=useMutation({
-  mutationFn:async(checked:boolean)=>{
+  mutationFn:async({checked,reason}:{checked:boolean;reason?:string})=>{
    if(!task.data)throw new Error('Задача ещё не создана.')
    const current=task.data
    if(checked){
     const steps:TaskStatus[]=current.status==='planned'?['in_progress','testing','successful']:current.status==='reassessment'?['in_progress','testing','successful']:current.status==='in_progress'?['testing','successful']:current.status==='testing'?['successful']:[]
     for(const next of steps)await api.transition(current.id,next)
-   }else if(current.status==='successful')await api.transition(current.id,'in_progress')
+   }else if(current.status==='successful')await api.transition(current.id,'in_progress',reason??'')
    return api.task(current.id)
   },
-  onSuccess:updated=>{qc.setQueryData(['task',updated.id],updated);qc.invalidateQueries({queryKey:['tasks']});qc.invalidateQueries({queryKey:['recurring-occurrences',seriesId]})},
+  onSuccess:updated=>{setReasonOpen(false);qc.setQueryData(['task',updated.id],updated);qc.invalidateQueries({queryKey:['tasks']});qc.invalidateQueries({queryKey:['recurring-occurrences',seriesId]})},
   onError:()=>{if(occurrence)qc.invalidateQueries({queryKey:['task',occurrence.task_id]})}
  })
  const enabled=Boolean(occurrence&&occurrence.continuation==='pending'&&task.data&&['planned','in_progress','reassessment','testing','successful'].includes(task.data.status))
- return <label className="recurring-completion" title={occurrence?'Отметить выполнение текущего периода':'Задача периода ещё не сформирована'}>
-  <input type="checkbox" checked={task.data?.status==='successful'} disabled={!enabled||complete.isPending||task.isLoading||occurrences.isLoading} onChange={event=>complete.mutate(event.target.checked)}/>
+ return <><label className="recurring-completion" title={occurrence?'Отметить выполнение текущего периода':'Задача периода ещё не сформирована'}>
+  <input type="checkbox" checked={task.data?.status==='successful'} disabled={!enabled||complete.isPending||task.isLoading||occurrences.isLoading} onChange={event=>{if(event.target.checked)complete.mutate({checked:true});else setReasonOpen(true)}}/>
   <span>{task.data?.status==='successful'?'Выполнено':occurrence?'Отметить выполнение':'Задача периода ещё не создана'}</span>
- </label>
+ </label>{reasonOpen&&<ReopenReason busy={complete.isPending} onCancel={()=>setReasonOpen(false)} onConfirm={reason=>complete.mutate({checked:false,reason})}/>}
+ {complete.error&&<small className="form-error">{complete.error.message}</small>}</>
 }
 
 export function RecurringPage({user,onOpenTask}:{user:User;onOpenTask:(id:string)=>void}) {

@@ -2924,3 +2924,8 @@ input[type=checkbox]:disabled{opacity:.55;cursor:not-allowed}
 .meeting-detail-panel .animated-collapse-content{display:grid;gap:12px}
 @starting-style{.animated-collapse{grid-template-rows:0fr;opacity:0}}
 @media(prefers-reduced-motion:reduce){.animated-collapse{transition:none}}
+
+.recurring-reopen-reason{grid-column:1/-1;display:grid;gap:8px;min-width:0;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2)}
+.recurring-reopen-reason label{display:grid;gap:5px;min-width:0;font-size:12px}
+.recurring-reopen-reason input{width:100%;min-width:0}
+.recurring-reopen-reason>div{display:flex;flex-wrap:wrap;gap:6px}
