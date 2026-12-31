@@ -2797,3 +2797,9 @@ input[type=checkbox]:disabled{opacity:.55;cursor:not-allowed}
 .datetime-popover-time{display:grid;gap:6px;padding:8px 0}
 .profile-avatar-row>.avatar{width:64px;height:64px;min-width:64px;min-height:64px;aspect-ratio:1;border-radius:50%}
 .profile-avatar-row>.avatar>img{display:block;aspect-ratio:1;border-radius:50%;object-fit:cover}
+
+.sidebar-navigation-label{padding:0 12px 10px;color:var(--text-muted);font-size:12px}
+.sidebar.collapsed .sidebar-navigation-label{display:none}
+@media(max-width:700px){.sidebar.collapsed .sidebar-navigation-label{display:block}}
+.helpdesk-state-item{width:100%;font:inherit;text-align:left;cursor:pointer;transition:background .3s ease,border-color .3s ease}
+.helpdesk-state-item:hover{background:var(--surface-3);border-color:var(--accent)}
