@@ -29,7 +29,7 @@ const sections = [
   { title: 'Заметки', icon: BookOpen, items: [
     ['Личные заметки', 'Заметки видны только их автору. Откройте заметку, чтобы редактировать её в отдельном плавающем окне. Изменения сохраняются автоматически; отдельная кнопка сохранения не нужна. Окно можно перемещать за шапку, сворачивать до шапки и держать открытым при переходе между разделами.'],
     ['Форматирование и вложения', 'Панель редактора поддерживает полужирный текст, подчёркивание, маркированные и нумерованные списки. Файлы и изображения прикрепляются к заметке; поддерживаемые форматы открываются для просмотра, остальные скачиваются. Вложение можно удалить отдельно. Перемещение заметки в архив требует подтверждения; администратор может восстановить её вместе с вложениями.'],
-    ['Ссылки на объекты', 'Чтобы создать ссылку прямо в тексте заметки, начните вводить `д.задачи`, `д.сотрудники` или `д.заявки`. После точки можно указать часть названия, например `д.задачи.демо`. Выберите результат из подсказок — редактор вставит внутреннюю ссылку. Она открывает карточку задачи, профиль сотрудника или заявку Helpdesk. Ссылка хранит идентификатор объекта, поэтому её подпись можно менять независимо от цели.'],
+    ['Ссылки на объекты', 'В общем текстовом редакторе введите «д.»: появятся категории «Встречи», «Сотрудники», «Задачи», «Заявки» и «Заметки». Наведите указатель или выберите категорию, затем объект. Можно набрать, например, д.задачи.отчёт. Доступны только объекты, которые разрешено видеть текущему пользователю; заявки доступны администраторам, чужие закрытые встречи не предлагаются. Стрелками можно перейти к списку, Escape закрывает подсказку.'],
   ]},
   { title: 'Вложения', icon: Paperclip, items: [
     ['Единый список файлов', 'В задачах, заметках и заявках используется одинаковый список вложений: можно добавить несколько файлов, открыть или скачать каждый, удалить ненужный и прикрепить новые. Размер одного файла — от 1 байта до 50 МБ.'],
@@ -91,6 +91,33 @@ const sections = [
   ]},
 ]
 
+const paths:Record<string,string>={
+ 'Работа с задачами':'Меню навигации → Задачи',
+ 'Поиск, фильтры и представления':'Меню навигации → Задачи',
+ 'Повторяющиеся задачи и счета':'Меню навигации → Повторяющиеся',
+ 'Настройки и темы':'Меню навигации → Настройки',
+ 'Заметки':'Меню навигации → Заметки',
+ 'Заявки':'Меню навигации → Заявки',
+ 'Уведомления':'Меню навигации → Уведомления',
+ 'Аналитика и Dashboard':'Меню навигации → Дашборд',
+ 'Встречи':'Меню навигации → Встречи',
+ 'Отчёты':'Меню навигации → Отчёты',
+}
+function demonstration(section:string,item:string){
+ if(section==='Работа с задачами'&&item==='Создание и заготовки')return {base:'task',gif:'task-create',alt:'Открытие формы и ввод названия задачи'}
+ if(section==='Встречи'&&item==='Создание и место')return {base:'meeting',gif:'meeting-create',alt:'Открытие формы и ввод названия встречи'}
+ if(section==='Заметки'&&item==='Личные заметки')return {base:'note',gif:'note-create',alt:'Создание и редактирование заметки'}
+ return null
+}
+function instructionPath(section:string,item:string){
+ if(section==='Работа с задачами'&&item==='Создание и заготовки')return 'Меню навигации → Задачи → Создать задачу'
+ if(section==='Работа с задачами'&&item==='Архив')return 'Меню навигации → Архив'
+ if(section==='Заметки'&&item==='Личные заметки')return 'Меню навигации → Заметки → Новая заметка'
+ if(section==='Встречи'&&item==='Создание и место')return 'Меню навигации → Встречи → Создать встречу'
+ if(section==='Заявки'&&(item==='Кабинет заявителя'||item==='Регистрация сотрудником'))return 'Персональная ссылка заявителя → Заявки и уведомления'
+ return paths[section]
+}
+
 export function DocumentationPage() {
   return <div className="page-stack documentation-page">
     <PageHeading title="Документация" subtitle="Инструкция по работе с ДефиТрекером" />
@@ -99,7 +126,7 @@ export function DocumentationPage() {
     <div className="documentation-sections">
       {sections.map(section => { const Icon = section.icon; return <section className="documentation-section" key={section.title}>
         <h2><Icon size={18}/>{section.title}</h2>
-        <div className="documentation-items">{section.items.map(([title, description]) => <details key={title} className="documentation-item"><summary>{title}</summary><p>{description}</p></details>)}</div>
+        <div className="documentation-items">{section.items.map(([title, description]) => <details key={title} className="documentation-item"><summary>{title}</summary>{instructionPath(section.title,title)&&<p className="documentation-path"><b>Путь:</b> {instructionPath(section.title,title)}</p>}<p>{description}</p>{demonstration(section.title,title)&&<figure className="documentation-demo"><picture><source media="(prefers-reduced-motion: reduce)" srcSet={'/docs/'+demonstration(section.title,title)!.base+'-still.png'}/><img src={'/docs/'+demonstration(section.title,title)!.gif+'.gif'} alt={demonstration(section.title,title)!.alt}/></picture><figcaption>Пример на тестовых данных.</figcaption></figure>}</details>)}</div>
       </section> })}
     </div>
     <p className="documentation-footnote">Инструкция будет дополняться по мере появления новых возможностей. Если поведение в интерфейсе отличается от описания, ориентируйтесь на фактические доступные действия и сообщите администратору.</p>

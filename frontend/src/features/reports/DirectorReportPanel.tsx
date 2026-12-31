@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useState} from 'react'
+import {useEffect,useMemo,useRef,useState} from 'react'
 import './DirectorReportPanel.css'
 import {createPortal} from 'react-dom'
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query'
@@ -6,6 +6,7 @@ import {Printer,Save} from 'lucide-react'
 import {api,fetchAllTasks} from '../../api'
 import {type MonthlyReportTask,type Task,type TaskStatus} from '../../types'
 import {NotesRichEditor} from '../notes/NotesRichEditor'
+import {NoteBody} from '../notes/NotesWindowHost'
 import {toLocalDate} from '../../shared/lib/date'
 import {MonthPicker} from '../../shared/ui/MonthPicker'
 
@@ -60,39 +61,13 @@ function buildDirectorReport(month:string,completedTasks:MonthlyReportTask[],tas
   }
   return lines.join('\n').trim()
 }
-type PrintTask={title:string;description:string}
-type PrintGroup={title:string;tasks:PrintTask[]}
-type PrintParticipant={name:string;groups:PrintGroup[]}
-function DirectorReportPrintBody({content}:{content:string}){
-  const lines=content.replace(/\r\n?/g,'\n').split('\n').slice(2)
-  const participants:PrintParticipant[]=[]
-  let participant:PrintParticipant|undefined
-  let group:PrintGroup|undefined
-  let task:PrintTask|undefined
-  for(const rawLine of lines){
-    const line=rawLine.trimEnd()
-    if(line.startsWith('## ')){
-      participant={name:line.slice(3).trim(),groups:[]}
-      participants.push(participant);group=undefined;task=undefined
-    }else if(line.startsWith('### ')){
-      if(!participant){participant={name:'Без исполнителя',groups:[]};participants.push(participant)}
-      group={title:line.slice(4).trim(),tasks:[]};participant.groups.push(group);task=undefined
-    }else if(/^\s*-\s+/.test(line)){
-      if(!participant){participant={name:'Без исполнителя',groups:[]};participants.push(participant)}
-      if(!group){group={title:'Задачи',tasks:[]};participant.groups.push(group)}
-      task={title:line.replace(/^\s*-\s+/,'').trim(),description:''};group.tasks.push(task)
-    }else if(task&&line.trim()){
-      task.description+=(task.description?'\n':'')+line.trim()
-    }
-  }
-  return <div className="director-report-print-content">{participants.map((person,index)=><section className="director-report-print-person" key={person.name+'-'+index}><h2>{person.name}</h2>{person.groups.map((section,groupIndex)=><div className="director-report-print-group" key={section.title+'-'+groupIndex}><h3>{section.title}</h3><ul>{section.tasks.map((item,itemIndex)=><li key={item.title+'-'+itemIndex}><strong className="director-report-print-task-title">{item.title}</strong>{item.description&&<div className="director-report-print-task-description">{item.description.split('\n').map((paragraph,pIndex)=><p key={pIndex}>{paragraph}</p>)}</div>}</li>)}</ul></div>)}</section>)}</div>
-}
 export function DirectorReportPanel(){
   const queryClient=useQueryClient()
   const [month,setMonth]=useState(()=>toLocalDate(new Date()).slice(0,7))
   const [content,setContent]=useState('')
   const [savedContent,setSavedContent]=useState('')
   const [manualEdit,setManualEdit]=useState(false)
+  const allowAutoGenerate=useRef(false)
   const [confirmRegenerate,setConfirmRegenerate]=useState(false)
   const [pendingMonth,setPendingMonth]=useState('')
   const [selectedUserIds,setSelectedUserIds]=useState<string[]|null>(null)
@@ -102,7 +77,7 @@ export function DirectorReportPanel(){
   const completedTasks=useQuery({queryKey:['director-report-completed-tasks',month],queryFn:()=>api.monthlyReportTasks(month)})
   const directory=useQuery({queryKey:['directory'],queryFn:api.directory})
   const report=useQuery({queryKey:['director-report',month],queryFn:()=>api.directorReport(month),refetchOnWindowFocus:false})
-  useEffect(()=>{if(report.data?.month===month){setContent(report.data.content);setSavedContent(report.data.content);setManualEdit(Boolean(report.data.content))}},[month,report.data?.month,report.data?.content])
+  useEffect(()=>{if(report.data?.month===month){allowAutoGenerate.current=!report.data.content;setContent(report.data.content);setSavedContent(report.data.content);setManualEdit(Boolean(report.data.content))}},[month,report.data?.month,report.data?.content])
   const save=useMutation({mutationFn:()=>api.saveDirectorReport(month,content),onSuccess:result=>{setContent(result.content);setSavedContent(result.content);queryClient.invalidateQueries({queryKey:['director-report',month]});window.dispatchEvent(new CustomEvent('defitracker:toast',{detail:{kind:'success',message:'Месячный отчёт сохранён.'}}))}})
   function toggleUser(id:string,checked:boolean){
     const all=directory.data?.items.map(user=>user.id)??[]
@@ -118,7 +93,7 @@ export function DirectorReportPanel(){
     setSelectedStatuses(current=>checked?[...new Set([...current,status])]:current.filter(item=>item!==status))
   }
   useEffect(()=>{
-    if(!tasks.data||!directory.data||!completedTasks.data||report.isFetching||manualEdit)return
+    if(!tasks.data||!directory.data||!completedTasks.data||report.isFetching||manualEdit||!allowAutoGenerate.current)return
     const users=directory.data.items.filter(user=>selectedUserIds===null||selectedUserIds.includes(user.id))
     setContent(buildDirectorReport(month,completedTasks.data.items,tasks.data,users,selectedStatuses))
   },[month,tasks.data,directory.data,completedTasks.data,selectedUserIds,selectedStatuses,manualEdit,report.isFetching])
@@ -138,10 +113,10 @@ export function DirectorReportPanel(){
     {save.error&&<p className="form-error">Не удалось сохранить отчёт.</p>}
     {report.data?.updated_at&&<p className="director-report-saved">Последнее сохранение: {new Date(report.data.updated_at).toLocaleString('ru-RU')}</p>}
     {pendingMonth&&<div className="reason-panel" role="alert"><b>Переключить месяц?</b><p>Несохранённые изменения будут потеряны.</p><div className="director-report-actions"><button type="button" className="button secondary" onClick={()=>setPendingMonth('')}>Отмена</button><button type="button" className="button primary" onClick={()=>{setMonth(pendingMonth);setPendingMonth('')}}>Переключить</button></div></div>}
-    {confirmRegenerate&&<div className="reason-panel" role="alert"><b>Переформировать отчёт?</b><p>Ручные изменения текста будут заменены выбранными задачами.</p><div className="director-report-actions"><button className="button secondary" onClick={()=>setConfirmRegenerate(false)}>Отмена</button><button className="button primary" onClick={()=>{setConfirmRegenerate(false);setManualEdit(false)}}>Сформировать</button></div></div>}
+    {confirmRegenerate&&<div className="reason-panel" role="alert"><b>Переформировать отчёт?</b><p>Ручные изменения текста будут заменены выбранными задачами.</p><div className="director-report-actions"><button className="button secondary" onClick={()=>setConfirmRegenerate(false)}>Отмена</button><button className="button primary" onClick={()=>{setConfirmRegenerate(false);allowAutoGenerate.current=true;setManualEdit(false)}}>Сформировать</button></div></div>}
     <div className="director-report-editor"><NotesRichEditor className="director-report-rich-editor" value={content} onChange={value=>{setContent(value);setManualEdit(true)}}/></div>
     <p className={reportCharacterCount>MAX_REPORT_CHARACTERS?'director-report-character-count is-over-limit':'director-report-character-count'}>{reportCharacterCount.toLocaleString('ru-RU')} / {MAX_REPORT_CHARACTERS.toLocaleString('ru-RU')} символов</p>
     <p className={content===savedContent?'director-report-saved':'director-report-dirty'}>{content===savedContent?'Все изменения сохранены':'Есть несохранённые изменения'}</p>
-    {createPortal(<div className="director-report-print director-report-browser-print"><h1>Месячный отчёт деятельности команды</h1><p className="director-report-print-period">За {new Date(month+'-01T00:00:00').toLocaleDateString('ru-RU',{month:'long',year:'numeric'})}</p><DirectorReportPrintBody content={content}/></div>,document.body)}
+    {createPortal(<div className="director-report-print director-report-browser-print"><NoteBody content={content} onOpen={()=>{}}/></div>,document.body)}
   </section>
 }

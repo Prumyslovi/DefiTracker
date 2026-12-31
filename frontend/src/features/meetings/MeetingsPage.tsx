@@ -9,6 +9,7 @@ import {DateTimePicker} from '../../shared/ui/DateTimePicker'
 import {MeetingCreateDialog,localDateTime} from './MeetingCreateDialog'
 import {MeetingLocation} from './MeetingLocation'
 import {MeetingResultEditor} from './MeetingResultEditor'
+import {NoteBody} from '../notes/NotesWindowHost'
 import {MeetingsCalendar} from './MeetingsCalendar'
 
 function formatMeetingTime(value:string){return new Date(value).toLocaleString('ru-RU',{dateStyle:'medium',timeStyle:'short'})}
@@ -62,7 +63,7 @@ export function MeetingsPage({user}:{user:User}){
      <div className="panel-heading"><div><h2>{selected.is_participant?selected.title:'Встреча'}</h2>{selected.is_participant&&selected.purpose&&<p className="muted">{selected.purpose}</p>}</div>{selected.is_participant&&<span className="meeting-status">{new Date(selected.starts_at)<=new Date()&&new Date(selected.ends_at)>new Date()?'Идёт':new Date(selected.ends_at)<=new Date()?'Завершена':selected.status==='scheduled'?'Запланирована':'Отменена'}</span>}</div>
      <div className="meeting-time-card"><Clock size={16}/><div><b>{formatMeetingTime(selected.starts_at)} — {formatMeetingTime(selected.ends_at)}</b><small>{Math.round((new Date(selected.ends_at).getTime()-new Date(selected.starts_at).getTime())/60000)} мин.</small></div></div>
      {selected.is_participant&&<MeetingLocation meeting={selected}/>}
-     {selected.is_participant&&selected.description&&<p className="meeting-description">{selected.description}</p>}
+     {selected.is_participant&&selected.description&&<div className="meeting-description"><NoteBody content={selected.description} onOpen={(kind,id)=>window.dispatchEvent(new CustomEvent('defitracker:open-'+kind,{detail:{id}}))}/></div>}
      {canApprove(selected)&&<div className="meeting-response-actions"><b>Управление временем</b><div><button type="button" className="button secondary" onClick={()=>beginReschedule(selected)}>Изменить время встречи</button></div></div>}
      {showReschedule&&canApprove(selected)&&<div className="meeting-proposal-form"><label>Новое начало<DateTimePicker value={rescheduleStart} onChange={setRescheduleStart}/></label><label>Новое окончание<DateTimePicker value={rescheduleEnd} min={rescheduleStart} onChange={setRescheduleEnd}/></label><div><button type="button" className="button secondary" onClick={()=>setShowReschedule(false)}>Отмена</button><button type="button" className="button primary" disabled={!rescheduleStart||!rescheduleEnd||new Date(rescheduleStart).getTime()<=Date.now()||new Date(rescheduleEnd)<=new Date(rescheduleStart)||new Date(rescheduleEnd).getTime()-new Date(rescheduleStart).getTime()>24*60*60*1000||reschedule.isPending} onClick={()=>reschedule.mutate({id:selected.id,input:{starts_at:new Date(rescheduleStart).toISOString(),ends_at:new Date(rescheduleEnd).toISOString()}})}>{reschedule.isPending?'Переносим…':'Перенести встречу'}</button></div></div>}
      <MeetingResultEditor meeting={selected} organizer={selected.created_by===user.id} save={input=>api.saveMeetingResult(selected.id,input)} onSaved={()=>qc.invalidateQueries({queryKey:['meetings']})} onApprove={canApprove(selected)?(type,participantId)=>acceptProposal.mutate({type,participantId}):undefined}/>

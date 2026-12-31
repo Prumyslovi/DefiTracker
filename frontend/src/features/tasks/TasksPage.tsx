@@ -1,4 +1,5 @@
 import {AppSelect} from '../../shared/ui/AppSelect'
+import {modalExitDelay} from '../../shared/lib/motion'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -415,7 +416,7 @@ function AssigneePicker({ selected, users, onChange }: {
 export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }: { task: Task; user: User; onClose: () => void; onChanged: () => void; shortcutsEnabled: boolean }) {
   const queryClient = useQueryClient()
   const [closing,setClosing]=useState(false)
-  const requestClose=useCallback(()=>{if(closing)return;setClosing(true);window.setTimeout(onClose,180)},[closing,onClose])
+  const requestClose=useCallback(()=>{if(closing)return;setClosing(true);window.setTimeout(onClose,modalExitDelay())},[closing,onClose])
   const [currentTask, setCurrentTask] = useState(task)
   const [comment, setComment] = useState('')
   const [reason, setReason] = useState('')
@@ -605,7 +606,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
         <aside className="dialog-comments">
           <section className="dialog-section comments-section">
             <div className="section-heading"><h3>Комментарии</h3><span>{comments.data?.items.length ?? 0}</span></div>
-            <div className="comment-composer"><textarea rows={2} maxLength={10000} placeholder="Написать комментарий…" value={comment} onChange={event => setComment(event.target.value)} /><button type="button" className="button primary" disabled={!comment.trim() || addComment.isPending} onClick={() => addComment.mutate()}>Отправить</button></div>
+            <div className="comment-composer"><NotesRichEditor value={comment} onChange={value=>setComment(value.slice(0,10000))}/><button type="button" className="button primary" disabled={!comment.trim() || addComment.isPending} onClick={() => addComment.mutate()}>Отправить</button></div>
             {addComment.error && <p className="form-error">{addComment.error.message}</p>}
             {editComment.error && <p className="form-error">{editComment.error.message}</p>}
             {comments.isLoading ? <p className="muted">Загружаем комментарии…</p> : comments.error ? <p className="form-error">Не удалось загрузить комментарии.</p> : comments.data?.items.slice().reverse().map(item => {
@@ -614,7 +615,7 @@ export function TaskDialog({ task, user, onClose, onChanged, shortcutsEnabled }:
               const isEditingComment = editingCommentId === item.id
               return <article className="comment" key={item.id}><UserAvatar user={author} small/><div className="comment-content">
                 <div className="comment-meta"><b>{item.author_id === user.id ? 'Вы' : author ? author.first_name + ' ' + author.last_name : 'Участник команды'}</b><time>{new Date(item.created_at).toLocaleString('ru-RU')}{item.updated_at !== item.created_at ? ' · изменён' : ''}</time></div>
-                {isEditingComment ? <div className="comment-edit"><textarea rows={3} maxLength={10000} value={editingCommentText} onChange={event => setEditingCommentText(event.target.value)} /><div className="comment-edit-actions"><button type="button" className="button secondary" onClick={() => { setEditingCommentId(null); setEditingCommentText('') }}>Отмена</button><button type="button" className="button primary" disabled={!editingCommentText.trim() || editComment.isPending} onClick={() => editComment.mutate()}>Сохранить</button></div></div> : <p>{item.content}</p>}
+                {isEditingComment ? <div className="comment-edit"><NotesRichEditor value={editingCommentText} onChange={value=>setEditingCommentText(value.slice(0,10000))}/><div className="comment-edit-actions"><button type="button" className="button secondary" onClick={() => { setEditingCommentId(null); setEditingCommentText('') }}>Отмена</button><button type="button" className="button primary" disabled={!editingCommentText.trim() || editComment.isPending} onClick={() => editComment.mutate()}>Сохранить</button></div></div> : <TaskDescription value={item.content}/>}
                 {canEditComment && !isEditingComment && <button type="button" className="comment-edit-trigger" onClick={() => { setEditingCommentId(item.id); setEditingCommentText(item.content); editComment.reset() }}><Pencil size={12}/>Изменить</button>}
               </div></article>
             })}
@@ -639,7 +640,7 @@ export function CreateTask({ onClose, onCreated, initialStatus='planned', initia
     return () => window.removeEventListener('keydown', closeOnEscape)
   }, [onClose])
   const [closing,setClosing]=useState(false)
-  const requestClose=()=>{if(closing)return;setClosing(true);window.setTimeout(onClose,180)}
+  const requestClose=()=>{if(closing)return;setClosing(true);window.setTimeout(onClose,modalExitDelay())}
   const currentUser = getStoredUser()
   const [title, setTitle] = useState('')
   const [initialReason,setInitialReason]=useState('')
@@ -663,7 +664,7 @@ export function CreateTask({ onClose, onCreated, initialStatus='planned', initia
       for(const status of paths[initialStatus]) await api.transition(created.id,status,reason)
       return created
     },
-    onSuccess: () => { queryClient.invalidateQueries({queryKey:['helpdesk','requests']}); setClosing(true); window.setTimeout(onCreated,180) },
+    onSuccess: () => { queryClient.invalidateQueries({queryKey:['helpdesk','requests']}); setClosing(true); window.setTimeout(onCreated,modalExitDelay()) },
   })
   function submit() {
     if (!title.trim()) { setFormError('Укажите название задачи.'); return }
@@ -677,7 +678,7 @@ export function CreateTask({ onClose, onCreated, initialStatus='planned', initia
       <div className="create-dialog-body">
         <p className="task-skeleton-hint">Можно начать с одной строки — название обязательно, остальные сведения добавите позже. {initialStatus!=='planned'&&<>Новая задача будет добавлена в колонку «{STATUS_LABELS[initialStatus]}».</>}</p>
         <label>Название<input autoFocus required maxLength={255} placeholder="Например, подготовить отчёт" value={title} onChange={event => setTitle(event.target.value)} /></label>
-        <label>Описание<textarea rows={5} maxLength={50000} placeholder="Добавьте подробности и ожидаемый результат…" value={description} onChange={event => setDescription(event.target.value)} /><small className="field-hint">{description.length.toLocaleString('ru-RU')} / 50 000</small></label>
+        <div className="task-create-description"><b>Описание</b><NotesRichEditor value={description} onChange={value=>setDescription(value.slice(0,50000))}/><small className="field-hint">{description.length.toLocaleString('ru-RU')} / 50 000</small></div>
         <div className="form-row">
           <label>Приоритет<AppSelect value={priority} onChange={event => setPriority(event.target.value as Priority)}>{Object.entries(PRIORITY_LABELS).map(([value, label]) => <option key={value} value={value} style={{color:PRIORITY_OPTION_COLORS[value as Priority],fontWeight:650}}>{label}</option>)}</AppSelect></label>
           <label><span><CalendarDays size={13} />Плановое начало</span><DatePicker value={start} max={due || undefined} onChange={setStart} /></label>

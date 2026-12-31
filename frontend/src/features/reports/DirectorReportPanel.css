@@ -26,4 +26,13 @@
   .director-report-print-task-description{margin:1mm 0 0!important;padding:0!important;color:#4b5563!important;font-size:9.5pt!important}
   .director-report-print-task-description p{margin:0 0 1mm!important;padding:0!important;color:#4b5563!important;font-size:9.5pt!important;line-height:1.35!important}
   .director-report-print button,.director-report-print input{display:none!important}
+  .director-report-print .note-object-link{display:inline!important;padding:0!important;margin:0!important;border:0!important;background:transparent!important;color:#111!important;font:inherit!important}
+  .director-report-print .note-object-link svg{display:none!important}
+  .director-report-print .note-md-checklist{display:block;list-style:disc;padding-left:7mm}
+  .director-report-print .note-md-check{display:list-item;padding:0;border:0;background:transparent}
+  .director-report-print .note-md-check input{display:none!important}
+  .director-report-print .note-md-check span{display:inline!important}
+  .director-report-print .note-window-markdown{color:#111!important}
+  .director-report-print .note-window-markdown p,.director-report-print .note-window-markdown li{overflow-wrap:anywhere}
+
 }

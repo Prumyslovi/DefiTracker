@@ -861,8 +861,8 @@ button:active:not(:disabled){transform:scale(.985)}
 
 @keyframes overlay-out{to{opacity:0}}
 @keyframes dialog-out{to{opacity:0;transform:translateY(7px) scale(.99)}}
-.modal-backdrop.closing{animation:overlay-out 180ms ease-in both}
-.task-dialog.closing,.create-dialog.closing{animation:dialog-out 180ms cubic-bezier(.4,0,1,1) both}
+.modal-backdrop.closing{animation:overlay-out var(--motion-exit,300ms) ease-in both}
+.task-dialog.closing,.create-dialog.closing{animation:dialog-out var(--motion-exit,300ms) cubic-bezier(.4,0,1,1) both}
 .comment,.history-item{animation:record-enter 220ms var(--ease-ui) both}
 
 /* Calendar timeline, work-free days, and full-width settings */
@@ -2173,7 +2173,7 @@ button.task-calendar-more:hover{background:color-mix(in srgb,var(--accent) 21%,t
 
 
 /* Единая система коротких переходов и состояний интерфейса. */
-:root{--motion-fast:140ms;--motion-normal:200ms;--motion-emphasis:cubic-bezier(.2,.75,.25,1)}
+:root{--motion-fast:220ms;--motion-normal:320ms;--motion-exit:300ms;--motion-emphasis:cubic-bezier(.2,.75,.25,1)}
 @keyframes ui-fade-in{from{opacity:0}to{opacity:1}}
 @keyframes ui-dialog-in{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes ui-toast-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
@@ -2877,3 +2877,34 @@ input[type=checkbox]:disabled{opacity:.55;cursor:not-allowed}
 .public-portal-section:not([hidden]),.public-portal-settings:not([hidden]){animation:portal-section-enter .35s ease both}
 @keyframes portal-section-enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.public-portal-section:not([hidden]),.public-portal-settings:not([hidden]){animation:none}}
+
+
+/* Подсказки ссылок доступны в общем редакторе и наследуют параметры темы. */
+.notes-rich-editor{position:relative}
+.smart-link-picker{position:fixed;z-index:1600;display:flex;min-width:0;max-height:250px;overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:var(--shadow)}
+.smart-link-types,.smart-link-results{display:grid;align-content:start;gap:3px;min-width:0;padding:6px;flex:1}
+.smart-link-results{border-left:1px solid var(--border)}
+.smart-link-picker button{width:100%;min-width:0;padding:8px;text-align:left;background:transparent;color:var(--text);border:0;border-radius:6px;overflow-wrap:anywhere}
+.smart-link-picker button:hover,.smart-link-picker button:focus-visible,.smart-link-picker button.is-active{background:var(--surface-3);color:var(--accent)}
+.smart-link-picker p{padding:8px;margin:0;color:var(--text-muted)}
+
+.documentation-path{padding:9px 12px;border-left:3px solid var(--accent);background:var(--surface-2);border-radius:4px;overflow-wrap:anywhere}
+.documentation-demo{margin:12px 0 0}.documentation-demo img{display:block;width:100%;height:auto;border:1px solid var(--border);border-radius:8px}.documentation-demo figcaption{margin-top:5px;color:var(--text-muted);font-size:12px}
+
+.comment-composer .notes-rich-editor,.comment-edit .notes-rich-editor{min-width:0;width:100%;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);overflow:visible}
+.comment-composer .notes-rich-editor-content,.comment-edit .notes-rich-editor-content{min-height:64px;padding:8px}
+.comment-composer .notes-rich-toolbar,.comment-edit .notes-rich-toolbar{flex-wrap:wrap}
+
+.task-create-description,.meeting-description-editor{display:grid;gap:7px;min-width:0}
+.task-create-description>b,.meeting-description-editor>b{font-size:12px;color:var(--text-muted)}
+.task-create-description .notes-rich-editor,.meeting-description-editor .notes-rich-editor{min-width:0;width:100%;border:1px solid var(--border);border-radius:8px;background:var(--surface-2)}
+.task-create-description .notes-rich-editor-content,.meeting-description-editor .notes-rich-editor-content{min-height:110px;padding:12px}
+
+.recurring-description-editor{display:grid;gap:7px;min-width:0}
+.recurring-description-editor .notes-rich-editor,.series-comments .notes-rich-editor{min-width:0;width:100%;border:1px solid var(--border);border-radius:8px;background:var(--surface-2)}
+.recurring-description-editor .notes-rich-editor-content,.series-comments .notes-rich-editor-content{min-height:80px;padding:10px}
+.helpdesk-detail-field>.notes-rich-editor{min-width:0;width:100%;border:1px solid var(--border);border-radius:8px;background:var(--surface-2)}
+.helpdesk-detail-field>.notes-rich-editor .notes-rich-editor-content{min-height:100px;padding:10px}
+
+.meeting-create-panel.closing{animation:dialog-out var(--motion-exit,300ms) cubic-bezier(.4,0,1,1) both}
+@media(prefers-reduced-motion:reduce){.meeting-create-panel.closing{animation:none!important}}

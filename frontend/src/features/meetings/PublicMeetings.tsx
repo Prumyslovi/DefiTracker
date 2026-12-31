@@ -7,6 +7,7 @@ import {DateTimePicker} from '../../shared/ui/DateTimePicker'
 import {MeetingLocation} from './MeetingLocation'
 import {responseLabels} from './MeetingParticipants'
 import {MeetingResultEditor} from './MeetingResultEditor'
+import {NoteBody} from '../notes/NotesWindowHost'
 import {MeetingCreateDialog,localDateTime} from './MeetingCreateDialog'
 
 export function PublicMeetings({token,submitterId}:{token:string;submitterId:string}){
@@ -39,7 +40,7 @@ function PublicMeetingCard({token,meeting,onChanged}:{token:string;meeting:Publi
   <div><b>{meeting.title}</b><span>{new Date(meeting.starts_at).toLocaleString('ru-RU',{dateStyle:'medium',timeStyle:'short'})} — {new Date(meeting.ends_at).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'})}</span></div>
   <small className={'meeting-response response-'+meeting.my_response}>{organizer?'Вы организатор':responseLabels[meeting.my_response]}</small>
   <MeetingLocation meeting={meeting}/>
-  {meeting.purpose&&<p>{meeting.purpose}</p>}{meeting.description&&<p>{meeting.description}</p>}
+  {meeting.purpose&&<p>{meeting.purpose}</p>}{meeting.description&&<NoteBody content={meeting.description} onOpen={()=>{}}/>}
   {upcoming&&<div className="meeting-response-actions">{organizer?<button type="button" className="button secondary small" onClick={beginTime}>Изменить время</button>:<>
    <button type="button" className="button primary small" disabled={action.isPending} onClick={()=>action.mutate(()=>api.respondPublicMeeting(token,meeting.id,{response:'attending'}))}>Буду</button>
    <button type="button" className="button secondary small" disabled={action.isPending} onClick={()=>action.mutate(()=>api.respondPublicMeeting(token,meeting.id,{response:'not_attending'}))}>Не буду</button>

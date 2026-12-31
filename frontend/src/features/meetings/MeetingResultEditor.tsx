@@ -15,7 +15,7 @@ export function MeetingResultEditor({meeting,organizer,save,onSaved,onApprove}:{
  return <section className="meeting-results">
   {editable&&<button type="button" className="button secondary" onClick={()=>{setEditing(v=>!v);setDraft({});setOutcome(meeting.outcome??'')}}>{editing?'Отмена':'Отметить присутствие и итог'}</button>}
   <MeetingParticipants meeting={meeting} visible={'is_participant' in meeting?meeting.is_participant:true} started={started} busy={mutation.isPending} onApprove={onApprove} draft={draft} onAttendance={editing?(type,id,attended)=>setDraft(current=>({...current,[type+':'+id]:attended})):undefined} onAll={editing?all:undefined}/>
-  {finished&&<section className="meeting-outcome-section"><h3>Итог встречи</h3>{editing?<NotesRichEditor value={outcome} onChange={setOutcome}/>:meeting.outcome?<NoteBody content={meeting.outcome} onOpen={()=>{}}/>:<p className="muted">Итог пока не заполнен.</p>}</section>}
+  {finished&&<section className="meeting-outcome-section"><h3>Итог встречи</h3>{editing?<NotesRichEditor value={outcome} onChange={setOutcome}/>:meeting.outcome?<NoteBody content={meeting.outcome} onOpen={(kind,id)=>window.dispatchEvent(new CustomEvent('defitracker:open-'+kind,{detail:{id}}))}/>:<p className="muted">Итог пока не заполнен.</p>}</section>}
   {editing&&<button type="button" className="button primary" disabled={mutation.isPending} onClick={()=>mutation.mutate()}>{mutation.isPending?'Сохраняем…':'Сохранить'}</button>}
   {mutation.error&&<p className="form-error">Не удалось сохранить результат встречи. Проверьте данные и повторите попытку.</p>}
  </section>
