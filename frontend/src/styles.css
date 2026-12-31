@@ -2908,3 +2908,8 @@ input[type=checkbox]:disabled{opacity:.55;cursor:not-allowed}
 
 .meeting-create-panel.closing{animation:dialog-out var(--motion-exit,300ms) cubic-bezier(.4,0,1,1) both}
 @media(prefers-reduced-motion:reduce){.meeting-create-panel.closing{animation:none!important}}
+
+.note-floating-window{overflow:hidden;transition:height var(--motion-normal,320ms) var(--motion-emphasis,ease),min-height var(--motion-normal,320ms) var(--motion-emphasis,ease)}
+.note-floating-window>:not(.note-floating-header){transition:opacity var(--motion-normal,320ms) ease,visibility 0s linear}
+.note-floating-window.minimized>:not(.note-floating-header){opacity:0;visibility:hidden;pointer-events:none;transition:opacity var(--motion-normal,320ms) ease,visibility 0s linear var(--motion-normal,320ms)}
+@media(prefers-reduced-motion:reduce){.note-floating-window,.note-floating-window>:not(.note-floating-header){transition:none!important}}
