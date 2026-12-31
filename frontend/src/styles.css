@@ -2803,3 +2803,11 @@ input[type=checkbox]:disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:700px){.sidebar.collapsed .sidebar-navigation-label{display:block}}
 .helpdesk-state-item{width:100%;font:inherit;text-align:left;cursor:pointer;transition:background .3s ease,border-color .3s ease}
 .helpdesk-state-item:hover{background:var(--surface-3);border-color:var(--accent)}
+
+/* Плавное раскрытие поддерживается браузерами с анимацией содержимого details. */
+@supports (interpolate-size: allow-keywords){
+  :root{interpolate-size:allow-keywords}
+  details::details-content{block-size:0;overflow:clip;opacity:0;transition:block-size .55s ease,opacity .45s ease,content-visibility .55s allow-discrete}
+  details[open]::details-content{block-size:auto;opacity:1}
+}
+@media(prefers-reduced-motion:reduce){details::details-content{transition:none!important}}
